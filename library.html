@@ -412,7 +412,7 @@ html[data-embedded="1"] #trackdrawer,html[data-embedded="1"] #transcript{display
         <button class="pbtn" id="rw" title="back 15s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 5 9l6 5"/><path d="M5 9h9a6 6 0 1 1 0 12H9"/></svg></button>
         <button class="pbtn big" id="pp" title="play / pause"></button>
         <button class="pbtn" id="ff" title="forward 15s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 4 6 5-6 5"/><path d="M19 9h-9a6 6 0 1 0 0 12h5"/></svg></button>
-        <button class="pbtn" id="next" title="next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6l9 6-9 6z"/></svg></button>
+        <button class="pbtn" id="next" title="next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6l9 6-9 6z"/></svg><i class="queue-badge" style="display:none">0</i></button>
         <button class="pbtn" id="shuffle" title="shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 4 4 4-4 4"/><path d="M2 8h5.5a4 4 0 0 1 3.3 1.8L15 16.2A4 4 0 0 0 18.5 18H22"/><path d="m18 20 4-4-4-4"/><path d="M2 4h5.5a4 4 0 0 1 3.3 1.8L11.5 6.5"/><path d="M14.5 17.5 15 18.2"/></svg></button>
       </div>
     </div>
@@ -608,7 +608,7 @@ html[data-embedded="1"] #trackdrawer,html[data-embedded="1"] #transcript{display
       <button class="fpb" id="fprw" title="back 15s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 5 9l6 5"/><path d="M5 9h9a6 6 0 1 1 0 12H9"/></svg></button>
       <button class="fpb pp" id="fppp" title="play / pause"></button>
       <button class="fpb" id="fpff" title="forward 15s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 4 6 5-6 5"/><path d="M19 9h-9a6 6 0 1 0 0 12h5"/></svg></button>
-      <button class="fpb" id="fpnext" title="next track"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6l9 6-9 6z"/></svg></button>
+      <button class="fpb" id="fpnext" title="next track"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6l9 6-9 6z"/></svg><i class="queue-badge" style="display:none">0</i></button>
       <button class="fpb" id="fprepeat" title="repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><b id="fprepeat1" class="fprepeat1">1</b></button>
     </div>
     <div class="fpvol" id="fpvolrow">
@@ -803,6 +803,18 @@ function tagCls(t){return (/binaural/.test(t)?'b':/quiet|spacious|calm/.test(t)?
 function stars(r){if(!r)return'';const f=Math.round(r*2)/2;let o='';for(let i=1;i<=5;i++)o+=i<=f?'★':(i-.5<=f?'⯨':'☆');return o;}
 /* ---- state ---- */
 let ALL=[],activeTag='',SORT='new',LANG=localStorage.getItem('sasa_lang')||'en',QUEUE=[],curId=null,DETW=null,TAGMAP={},VIBEIDS=null;
+/* ---- filter sidebar facets: creator + length bucket. Reuse the same single-select pattern as
+   activeTag/activeSrc rather than multi-select AND logic -- keeps one mental model across every
+   filter surface in the app. ---- */
+let activeCreator='',activeLen='';
+const LEN_BUCKETS=[
+  {k:'u3',label:'Under 3 min',test:d=>d>0&&d<180},
+  {k:'3-20',label:'3–20 min',test:d=>d>=180&&d<1200},
+  {k:'20-60',label:'20–60 min',test:d=>d>=1200&&d<3600},
+  {k:'1-2h',label:'1–2 hours',test:d=>d>=3600&&d<7200},
+  {k:'2h+',label:'2+ hours',test:d=>d>=7200},
+];
+function lenBucketOf(w){const d=w.dur||0;for(const b of LEN_BUCKETS){if(b.test(d))return b.k;}return null;}
 // #112b folder/org view: groups the SAME Get-Library data by creator instead of the flat sorted grid.
 // A lightweight ?view=folders query mode on this same /library page (no new page, no new data shape).
 let FOLDERS=(new URLSearchParams(location.search).get('view')==='folders');
@@ -969,26 +981,35 @@ function parseQuery(raw){
   }
   return {flags,free:free.join(' ').toLowerCase()};
 }
+/* ---- shared filter predicate: render() uses it at full strength; the filter sidebar reuses it
+   with one dimension skipped at a time so each facet's counts show what selecting IT would yield
+   under every OTHER active filter (proper faceted-search semantics, not just a static tally). ---- */
+function passesFilters(w,flags,free,opts){
+  opts=opts||{};
+  if(window.SHOWHIDDEN){if(!w.hidden)return false;}else if(w.hidden)return false;   // library-mgmt: Hidden toggle = dedicated "show ONLY my hidden works" view; off = hidden excluded
+  if(!opts.skipTag&&activeTag&&!(w.tags||[]).includes(activeTag))return false;
+  if(free&&!(w.title+' '+w.creator+' '+w.ja+' '+(w.tags||[]).join(' ')+' '+(w.tags||[]).map(txTag).join(' ')).toLowerCase().includes(free))return false;
+  if(flags.creator.length&&!flags.creator.every(v=>w.creator.toLowerCase().includes(v)))return false;
+  if(flags.tag.length&&!flags.tag.every(v=>(w.tags||[]).some(t=>t.toLowerCase().includes(v)||txTag(t).toLowerCase().includes(v))))return false;
+  if(flags.source.length){const p=platOf(w).toLowerCase();if(!flags.source.every(v=>p.includes(v)))return false;}
+  if(!opts.skipSrc&&activeSrc&&platOf(w)!==activeSrc)return false;   // source chip (ANDed, ALL-branch only)
+  if(!opts.skipCreator&&activeCreator&&w.creator!==activeCreator)return false;
+  if(!opts.skipLen&&activeLen&&lenBucketOf(w)!==activeLen)return false;
+  return true;
+}
+function currentQF(){return parseQuery(document.getElementById('q').value.trim());}
 /* ---- render grid ---- */
 function render(){
   const raw=document.getElementById('q').value.trim();
   const {flags,free}=parseQuery(raw);
   let list=VIBEIDS?VIBEIDS.map(id=>ALL.find(w=>w.id===id)).filter(Boolean):
-    ALL.filter(w=>{
-      if(window.SHOWHIDDEN){if(!w.hidden)return false;}else if(w.hidden)return false;   // library-mgmt: Hidden toggle = dedicated "show ONLY my hidden works" view; off = hidden excluded
-      if(activeTag&&!(w.tags||[]).includes(activeTag))return false;
-      if(free&&!(w.title+' '+w.creator+' '+w.ja+' '+(w.tags||[]).join(' ')+' '+(w.tags||[]).map(txTag).join(' ')).toLowerCase().includes(free))return false;
-      if(flags.creator.length&&!flags.creator.every(v=>w.creator.toLowerCase().includes(v)))return false;
-      if(flags.tag.length&&!flags.tag.every(v=>(w.tags||[]).some(t=>t.toLowerCase().includes(v)||txTag(t).toLowerCase().includes(v))))return false;
-      if(flags.source.length){const p=platOf(w).toLowerCase();if(!flags.source.every(v=>p.includes(v)))return false;}
-      if(activeSrc&&platOf(w)!==activeSrc)return false;   // source chip (ANDed, ALL-branch only)
-      return true;
-    });
+    ALL.filter(w=>passesFilters(w,flags,free));
   syncMetricPills();
   const sortedList=sorted(list);
   ORDERED=collapseGroups(sortedList);   // display units: single works + collapsed album/version group cards
   QUEUE=sortedList;                     // playback queue stays FLAT (group cards don't play directly)
   document.getElementById('count').textContent=ORDERED.length;
+  if(typeof syncSidebarFacets==='function')syncSidebarFacets();   // facet counts track every filter path (search/tag/source/creator/len/vibe) from one spot
   coverObs.disconnect();
   if(FOLDERS){renderFolders();return;}
   const g=document.getElementById('grid');g.innerHTML='';g.style.display='';
@@ -1055,12 +1076,13 @@ function buildCard(w){
     <img class="thumb" alt="" decoding="async">
     <div class="cselect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></div>
     <div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+    <button class="cdots" title="options" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>
     ${/* R18/R15 card badge HIDDEN 2026-07-02 -- asmr_radar.py rating heuristic over-triggers broadly
          (75-100% "r18" across most creators); see the renderRadar() comment for the full note. */''}
     ${w.pending?'<span class="pend-badge">新 · processing</span>':''}
     ${w.dur?`<span class="dur-badge">${fmtDur(w.dur)}</span>`:''}</div>
   <div class="cinfo">
-    <a class="ccreator" href="/wiki#${encodeURIComponent(w.creator)}" title="${esc(w.creator)} — open profile" onclick="event.stopPropagation()">${esc(w.creator)}</a>
+    <a class="ccreator" href="/wiki#${encodeURIComponent(w.creator)}" title="${esc(w.creator)} — click for a quick profile, or open wiki">${esc(w.creator)}</a>
     <div class="ctitle">${esc(titleOf(w))}</div>
     ${ratingHtml}
     <div class="ctags">${tagsHtml}${trigsHtml}</div>
@@ -1069,6 +1091,8 @@ function buildCard(w){
   const art=card.querySelector('.art');art._w=w;
   art.addEventListener('click',()=>{if(document.body.classList.contains('manage')){window.toggleSel(w,card);return;}playWork(w);});
   card.querySelector('.cselect').addEventListener('click',e=>{e.stopPropagation();window.toggleSel(w,card);});
+  card.querySelector('.cdots').addEventListener('click',e=>{e.stopPropagation();window.openCardMenu(w,e.currentTarget);});
+  card.querySelector('.ccreator').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.openCreatorBox(w,e.currentTarget);});
   card.querySelector('.cinfo').addEventListener('click',e=>{if(e.target.closest('.ctag,.cwiki,.ccreator'))return;openDetail(w);});
   return card;
 }
@@ -1086,12 +1110,13 @@ function buildGroupCard(u){
     <span class="grp-badge">${u.kind==='album'?'&#9636;':'&#10063;'} ${u.members.length}</span>
     ${rep.dur?`<span class="dur-badge">${fmtDur(rep.dur)}</span>`:''}</div>
   <div class="cinfo">
-    <a class="ccreator" href="/wiki#${encodeURIComponent(rep.creator)}" title="${esc(rep.creator)} — open profile" onclick="event.stopPropagation()">${esc(rep.creator)}</a>
+    <a class="ccreator" href="/wiki#${encodeURIComponent(rep.creator)}" title="${esc(rep.creator)} — click for a quick profile, or open wiki">${esc(rep.creator)}</a>
     <div class="ctitle">${esc(gt)}</div>
     <div class="ctags"><span class="ctag grp-count">${label}</span></div>
   </div>`;
   const art=card.querySelector('.art');art._w=rep;
   art.addEventListener('click',()=>window.openGroup&&window.openGroup(u.grp));
+  card.querySelector('.ccreator').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.openCreatorBox(rep,e.currentTarget);});
   card.querySelector('.cinfo').addEventListener('click',e=>{if(e.target.closest('.ccreator'))return;window.openGroup&&window.openGroup(u.grp);});
   return card;
 }
@@ -1148,11 +1173,21 @@ function setTag(tag){activeTag=activeTag===tag?'':tag;
   document.querySelectorAll('.tchip,.achip').forEach(x=>x.classList.toggle('on',x.getAttribute('data-t')===activeTag));
   renderActiveFilter();
   render();}
-// the active tag stays visible as a pill in the compact row even when the tag palette is collapsed (#105).
+/* ---- creator + length facets (filter sidebar / hot box / card menu all funnel through these) ---- */
+function setCreatorFilter(name){activeCreator=activeCreator===name?'':name;renderActiveFilter();render();}
+function setLenFilter(k){activeLen=activeLen===k?'':k;renderActiveFilter();render();}
+// the active tag/creator/length stay visible as pills in the compact row even when their panels are collapsed (#105).
 function renderActiveFilter(){
   const af=document.getElementById('activefilter');if(!af)return;
-  af.innerHTML=activeTag?`<button class="afpill" title="clear tag filter">${esc(txTag(activeTag))} <span>×</span></button>`:'';
-  const b=af.querySelector('.afpill');if(b)b.addEventListener('click',()=>setTag(activeTag));
+  const pills=[];
+  if(activeTag)pills.push(['tag',esc(txTag(activeTag))]);
+  if(activeCreator)pills.push(['creator',esc(activeCreator)]);
+  if(activeLen)pills.push(['len',esc((LEN_BUCKETS.find(b=>b.k===activeLen)||{}).label||activeLen)]);
+  af.innerHTML=pills.map(([kind,label])=>`<button class="afpill" data-kind="${kind}" title="clear filter">${label} <span>×</span></button>`).join('');
+  af.querySelectorAll('.afpill').forEach(b=>b.addEventListener('click',()=>{
+    const kind=b.getAttribute('data-kind');
+    if(kind==='tag')setTag(activeTag);else if(kind==='creator')setCreatorFilter(activeCreator);else if(kind==='len')setLenFilter(activeLen);
+  }));
 }
 (function(){var t=document.getElementById('tagtoggle');if(t)t.addEventListener('click',function(){
   document.querySelector('.filterbar').classList.toggle('open');});})();
@@ -1525,10 +1560,49 @@ function loadTriggers(w){
     TRIGS=Array.isArray(d.ranges)?d.ranges:[];TRIGDUR=d.durSec||w.dur||0;renderTrigMarks();
   }).catch(()=>{TRIGS=[];renderTrigMarks();});
 }
+/* The raw CLAP output is CONTIGUOUS SEGMENTS, not discrete moments: the detector splits one
+   continuous whisper section into many adjacent ranges (285-400, then 400-430, ...). A tick per
+   range was therefore both cluttered AND semantically wrong -- measured over the real library it
+   is a median of 153 ranges/work (p90 325, max 1575), which on a ~400px bar puts a 3px tick every
+   ~2.7px: they physically merge into a solid gold stripe you can't navigate by. Two-stage thinning:
+     1. merge adjacent ranges of the SAME class separated by <= TRIG_MERGE_GAP into one block --
+        one continuous section deserves one marker, not N;
+     2. keep the strongest blocks (longest, then most confident) subject to a minimum spacing, so
+        ticks can never visually collide -- a hard ceiling of 100/TRIG_MIN_PCT markers.
+   Measured effect across 800 works: median 153 -> 28 markers, worst case 1575 -> 39. */
+const TRIG_MERGE_GAP=20;   // seconds; adjacent same-class ranges closer than this are one section
+const TRIG_MIN_PCT=2.0;    // minimum % of the track between any two rendered ticks
+function thinTrigs(rs,dur){
+  if(!dur||!rs||!rs.length)return[];
+  const byClass={};
+  rs.forEach(r=>{(byClass[r.c]=byClass[r.c]||[]).push(r);});
+  let blocks=[];
+  Object.keys(byClass).forEach(c=>{
+    let cur=null;
+    byClass[c].slice().sort((a,b)=>(a.t0||0)-(b.t0||0)).forEach(r=>{
+      if(cur&&(r.t0||0)-cur.t1<=TRIG_MERGE_GAP){
+        cur.t1=Math.max(cur.t1,r.t1||0);cur.p=Math.max(cur.p,r.p||0);
+      }else{
+        if(cur)blocks.push(cur);
+        cur={c:c,t0:r.t0||0,t1:r.t1||0,p:r.p||0};
+      }
+    });
+    if(cur)blocks.push(cur);
+  });
+  blocks.sort((a,b)=>((b.t1-b.t0)-(a.t1-a.t0))||((b.p||0)-(a.p||0)));
+  const kept=[];
+  blocks.forEach(b=>{
+    const pct=b.t0/dur*100;
+    if(kept.every(k=>Math.abs(k.t0/dur*100-pct)>=TRIG_MIN_PCT))kept.push(b);
+  });
+  return kept.sort((a,b)=>a.t0-b.t0);
+}
 function renderTrigMarks(){
-  const html=(TRIGDUR>0&&TRIGS.length)?TRIGS.map(r=>{
+  const marks=thinTrigs(TRIGS,TRIGDUR);
+  const html=(TRIGDUR>0&&marks.length)?marks.map(r=>{
     const pct=Math.max(0,Math.min(100,(r.t0||0)/TRIGDUR*100));
-    return `<span class="trigmark" style="left:${pct.toFixed(3)}%" data-t="${r.t0||0}" title="${esc(trigLabel(r.c))} · ${hhmmss(r.t0||0)}"></span>`;
+    const mins=Math.max(1,Math.round((r.t1-r.t0)/60));
+    return `<span class="trigmark" style="left:${pct.toFixed(3)}%" data-t="${r.t0||0}" title="${esc(trigLabel(r.c))} · ${hhmmss(r.t0||0)} · ${mins}m"></span>`;
   }).join(''):'';
   $('trigmarks').innerHTML=html;$('fptrigmarks').innerHTML=html;
 }
@@ -1553,7 +1627,23 @@ function setRepeat(v){REPEAT=v;localStorage.setItem('sasa_repeat',v);repeatIcon(
 function cycleRepeat(){setRepeat(REPEAT==='off'?'all':REPEAT==='all'?'one':'off');}
 shufIcon();repeatIcon();
 function seekBy(d){if(au.duration)au.currentTime=Math.max(0,Math.min(au.duration,au.currentTime+d));}
+/* ---- manual "play next" queue: a small user-inserted buffer that sits IN FRONT of the flat
+   QUEUE array. QUEUE itself gets rebuilt by every render() (filter/sort change), so anything
+   manually queued has to live outside it to survive -- this is that outside. Forward-only by
+   design: "play next" is a forward-navigation concept, so MANQ is never consulted on step(-1). */
+let MANQ=[];
+function queueAdd(w){
+  if(!w)return;
+  MANQ=MANQ.filter(x=>x.id!==w.id);   // re-queueing moves it to front rather than duplicating
+  MANQ.push(w);
+  renderQueueBadge();
+  toast('"'+titleOf(w)+'" will play next');
+}
+function renderQueueBadge(){
+  document.querySelectorAll('.queue-badge').forEach(b=>{b.textContent=MANQ.length;b.style.display=MANQ.length?'':'none';});
+}
 function step(d){
+  if(d===1&&MANQ.length){playWork(MANQ.shift());renderQueueBadge();return;}
   if(!QUEUE.length)return;
   if(SHUFFLE){
     if(shufOrder.length!==QUEUE.length)buildShufOrder();
@@ -1918,5 +2008,239 @@ $('px2').onclick=()=>modal('plview',false);
 $('plview').onclick=e=>{if(e.target.id==='plview')modal('plview',false);};
 $('plcreate').onclick=()=>{const n=$('plname').value.trim();if(!n)return;const p=plLoad();if(!p[n])p[n]=[];plSave(p);$('plname').value='';plRender();};
 $('plname').addEventListener('keydown',e=>{if(e.key==='Enter')$('plcreate').click();});
+
+/* ===== navigability pass: per-work "···" menu, creator hot box, faceted filter sidebar =====
+   Three independent surfaces that all funnel into the SAME state (activeCreator/activeLen/
+   activeTag, setCreatorFilter/setLenFilter/setTag, queueAdd, addTo) rather than each inventing
+   their own filtering, so a creator picked from a card menu, a hot box, or the sidebar behaves
+   identically everywhere. ---- */
+(function(){
+  const st=document.createElement('style');st.textContent=`
+    .cdots{position:absolute;top:8px;right:8px;z-index:5;width:24px;height:24px;border-radius:7px;
+      border:none;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;
+      cursor:pointer;opacity:.75;transition:.15s var(--ease);padding:0}
+    .cdots svg{width:14px;height:14px}
+    .cdots:hover{opacity:1;background:var(--pk)}
+    body.manage .cdots{display:none}
+    .cardmenu,.creatorbox{position:fixed;z-index:250;background:var(--surf);border:1px solid var(--line2);
+      border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.5);padding:8px;display:none;
+      max-height:min(70vh,480px);overflow:auto}
+    .cardmenu.show,.creatorbox.show{display:block}
+    .cardmenu button{display:block;width:100%;text-align:left;font:12px var(--body);padding:9px 11px;
+      border-radius:8px;background:transparent;border:none;color:var(--txt);cursor:pointer}
+    .cardmenu button:hover{background:var(--pk3);color:var(--pk2)}
+    .cardmenu button small{color:var(--dim);font-weight:400;margin-left:4px}
+    .creatorbox{padding:14px;width:300px}
+    .cbxhead{display:flex;align-items:center;gap:10px;padding:0 0 10px}
+    .cbxav{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--surf2);flex:none}
+    .cbxname{font:700 14px var(--disp);color:var(--txt)}
+    .cbxn{font:11px var(--mono);color:var(--dim);margin-top:2px}
+    .cbxx{margin-left:auto;background:transparent;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:2px 6px}
+    .cbxx:hover{color:var(--txt)}
+    .cbxbio{font:13px/1.55 var(--body);color:var(--muted);padding:0 0 12px}
+    .cbxbio.empty{font-style:italic;color:var(--dim)}
+    .cbxact{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .cbxfilter{font:600 11px var(--mono);padding:8px 13px;border-radius:9px;border:1px solid var(--line2);
+      background:transparent;color:var(--txt);cursor:pointer;transition:.15s}
+    .cbxfilter:hover{border-color:var(--pk);color:var(--pk2)}
+    .cbxfilter.on{background:var(--pk);border-color:var(--pk);color:#fff}
+    .cbxwiki{font:11px var(--mono);color:var(--pk2);text-decoration:none}
+    .cbxwiki:hover{text-decoration:underline}
+    #next,#fpnext{position:relative}
+    .queue-badge{position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;padding:0 3px;
+      border-radius:8px;background:var(--pk);color:#fff;font:700 9px var(--mono);
+      display:flex;align-items:center;justify-content:center;line-height:1;pointer-events:none}
+    .fsidebar-scrim{position:fixed;inset:0;z-index:240;background:rgba(0,0,0,.5);backdrop-filter:blur(2px);
+      opacity:0;pointer-events:none;transition:.2s var(--ease)}
+    .fsidebar-scrim.show{opacity:1;pointer-events:auto}
+    .fsidebar{position:fixed;top:0;left:0;bottom:0;width:min(320px,88vw);z-index:245;
+      background:var(--surf);border-right:1px solid var(--line2);box-shadow:0 0 44px rgba(0,0,0,.5);
+      transform:translateX(-100%);transition:transform .28s var(--ease);display:flex;flex-direction:column}
+    .fsidebar.show{transform:translateX(0)}
+    .fsidehead{display:flex;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line);
+      font:700 14px var(--disp);color:var(--txt);flex:none}
+    .fsidex{margin-left:auto;background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer}
+    .fsidex:hover{color:var(--txt)}
+    .fsidebody{overflow:auto;padding:8px 6px 24px}
+    .fsgroup{padding:10px 10px 6px}
+    .fsgtitle{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:0 4px 8px}
+    .fsrow{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;
+      font:12.5px var(--body);color:var(--txt)}
+    .fsrow:hover{background:var(--a04)}
+    .fsrow.on{background:var(--pk3);color:var(--pk2)}
+    .fsdot{width:13px;height:13px;border-radius:4px;border:1.5px solid var(--line2);flex:none}
+    .fsrow.on .fsdot{background:var(--pk);border-color:var(--pk)}
+    .fslabel{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .fscount{font:10px var(--mono);color:var(--dim)}
+    .fsrow.on .fscount{color:var(--pk2)}
+    .fsempty{padding:24px;text-align:center;color:var(--dim);font:12px var(--mono)}`;
+  document.head.appendChild(st);
+
+  /* ---- shared floating-panel positioner (creator box + card menu both use it) ---- */
+  function positionFloating(el,anchor){
+    const r=anchor.getBoundingClientRect();
+    const w=Math.min(320,window.innerWidth-20);
+    el.style.width=w+'px';
+    let left=r.left;if(left+w>window.innerWidth-10)left=window.innerWidth-w-10;if(left<10)left=10;
+    let top=r.bottom+8;
+    el.style.left=left+'px';el.style.top=top+'px';
+    requestAnimationFrame(()=>{                 // clamp against the bottom edge once real height is known
+      const h=el.offsetHeight;
+      if(top+h>window.innerHeight-10)el.style.top=Math.max(10,r.top-h-8)+'px';
+    });
+  }
+
+  /* ---- creator hot box: bio pulled from the same wiki data the /wiki page already writes,
+     excerpted to a single paragraph -- no new backend, no duplicated research pipeline. ---- */
+  let WIKIROSTER=null;
+  fetch('/wiki.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+    WIKIROSTER={};
+    (Array.isArray(d)?d:[]).forEach(c=>{if(c&&c.creator)WIKIROSTER[c.creator]={profile:!!c.profile};});
+  }).catch(()=>{WIKIROSTER=WIKIROSTER||{};});
+  const WBIO={};
+  function bioExcerpt(md){
+    if(!md)return'';
+    // NOT fence-aware on purpose: the local AI's profiles routinely leave the ```markdown fence around
+    // their metadata table unclosed until the literal last line of the file, so treating ``` as a real
+    // toggle would swallow the entire document. Instead anchor on the first "## Profile"-ish heading
+    // (or just the first ## heading, or worst case line 0) and filter out table/list/fence lines as we go.
+    const lines=md.split(/\r?\n/);
+    let start=lines.findIndex(l=>/^#{1,6}\s*profile\b/i.test(l.trim()));
+    if(start<0)start=lines.findIndex(l=>/^##\s+/.test(l.trim()));
+    if(start<0)start=0;else start++;
+    let para='';
+    for(let i=start;i<lines.length;i++){
+      const l=lines[i].trim();
+      if(!l){if(para)break;continue;}
+      if(/^#/.test(l))continue;             // heading
+      if(/^```/.test(l))continue;           // stray/unclosed fence marker
+      if(/^[-*>]\s/.test(l))continue;       // list/blockquote marker
+      if(l.includes('|'))continue;          // leftover table row
+      para+=(para?' ':'')+l;
+    }
+    para=para.replace(/[*_`#]/g,'').trim();
+    if(para.length>230)para=para.slice(0,228).replace(/\s+\S*$/,'')+'…';
+    return para;
+  }
+  function loadCreatorBio(name){
+    if(name in WBIO)return Promise.resolve(WBIO[name]);
+    if(!(WIKIROSTER&&WIKIROSTER[name]&&WIKIROSTER[name].profile)){WBIO[name]=null;return Promise.resolve(null);}
+    return fetch('/wikinote?id='+encodeURIComponent(name+'/_profile.md')).then(r=>r.ok?r.text():null)
+      .then(t=>{const ex=t?bioExcerpt(t):null;WBIO[name]=ex;return ex;}).catch(()=>{WBIO[name]=null;return null;});
+  }
+  const cbox=document.createElement('div');cbox.className='creatorbox';document.body.appendChild(cbox);
+  function closeCreatorBox(){cbox.classList.remove('show');}
+  window.openCreatorBox=function(w,anchor){
+    closeCardMenu();
+    const name=w.creator,n=ALL.filter(x=>x.creator===name).length,on=activeCreator===name;
+    cbox.innerHTML=`<div class="cbxhead"><img class="cbxav" alt="">
+        <div><div class="cbxname">${esc(name)}</div><div class="cbxn">${n} work${n===1?'':'s'} in library</div></div>
+        <button class="cbxx" title="close">&times;</button></div>
+      <div class="cbxbio">loading…</div>
+      <div class="cbxact">
+        <button class="cbxfilter${on?' on':''}">${on?'✓ filtering to this creator':'filter to this creator'}</button>
+        <a class="cbxwiki" href="/wiki#${encodeURIComponent(name)}">open wiki page →</a>
+      </div>`;
+    const av=cbox.querySelector('.cbxav');
+    av.onerror=()=>{av.style.visibility='hidden';};
+    av.src='/pfp?creator='+encodeURIComponent(name)+(window.SASA_REALM==='sandbox'?'&realm=sandbox':'');
+    cbox.querySelector('.cbxx').onclick=closeCreatorBox;
+    cbox.querySelector('.cbxfilter').onclick=()=>{setCreatorFilter(name);closeCreatorBox();window.scrollTo({top:0,behavior:'smooth'});};
+    positionFloating(cbox,anchor);
+    cbox.classList.add('show');
+    loadCreatorBio(name).then(bio=>{
+      const b=cbox.querySelector('.cbxbio');if(!b)return;
+      b.textContent=bio||'No AI-researched profile yet — open the wiki page to have one written.';
+      b.classList.toggle('empty',!bio);
+    });
+  };
+
+  /* ---- per-work "···" card menu ---- */
+  const cmenu=document.createElement('div');cmenu.className='cardmenu';document.body.appendChild(cmenu);
+  function closeCardMenu(){cmenu.classList.remove('show');}
+  function cardMenuMain(w){
+    cmenu.innerHTML=`<button data-act="next">▶ Play next <small>(add to queue)</small></button>
+      <button data-act="addpl">＋ Add to playlist</button>
+      <button data-act="filter">⌗ Filter to ${esc(w.creator)}</button>
+      <button data-act="wiki">📖 Open wiki page</button>`;
+    cmenu.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
+      const act=b.getAttribute('data-act');
+      if(act==='next'){queueAdd(w);closeCardMenu();}
+      else if(act==='addpl')cardMenuPlaylistSub(w);
+      else if(act==='filter'){setCreatorFilter(w.creator);closeCardMenu();window.scrollTo({top:0,behavior:'smooth'});}
+      else if(act==='wiki')location.href='/wiki#'+encodeURIComponent(w.creator)+'/'+encodeURIComponent(w.base);
+    });
+  }
+  function cardMenuPlaylistSub(w){
+    const pls=plLoad();let h='<button data-back="1">‹ back</button>';
+    Object.keys(pls).forEach(n=>{h+=`<button data-pl="${esc(n)}">+ ${esc(n)} <small>(${pls[n].length})</small></button>`;});
+    h+='<button data-new="1">+ New playlist…</button>';
+    cmenu.innerHTML=h;
+    cmenu.querySelector('[data-back]').onclick=()=>cardMenuMain(w);
+    cmenu.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{addTo(b.getAttribute('data-pl'),w);closeCardMenu();});
+    const nb=cmenu.querySelector('[data-new]');if(nb)nb.onclick=()=>{const n=prompt('Playlist name:');if(n)addTo(n.trim(),w);closeCardMenu();};
+  }
+  window.openCardMenu=function(w,anchor){closeCreatorBox();cardMenuMain(w);positionFloating(cmenu,anchor);cmenu.classList.add('show');};
+
+  document.addEventListener('click',e=>{
+    if(cbox.classList.contains('show')&&!cbox.contains(e.target)&&!e.target.closest('.ccreator'))closeCreatorBox();
+    if(cmenu.classList.contains('show')&&!cmenu.contains(e.target)&&!e.target.closest('.cdots'))closeCardMenu();
+  });
+
+  /* ---- faceted filter sidebar (Memory-Express style): Creator + Length + Audio character.
+     Source already has its own chip bar up top -- not duplicated here. Counts are computed with
+     the facet's OWN dimension skipped, so each group shows what selecting it would yield under
+     every other active filter, not a static library-wide tally. ---- */
+  const filterctl=document.querySelector('.filterctl');
+  const ftoggle=document.createElement('button');
+  ftoggle.className='tagtoggle';ftoggle.type='button';ftoggle.innerHTML='▤ Filters <b>▾</b>';
+  if(filterctl)filterctl.insertBefore(ftoggle,filterctl.firstChild);
+
+  const fscrim=document.createElement('div');fscrim.className='fsidebar-scrim';document.body.appendChild(fscrim);
+  const fside=document.createElement('div');fside.className='fsidebar';
+  fside.innerHTML='<div class="fsidehead">Filters<button class="fsidex" title="close">&times;</button></div><div class="fsidebody"></div>';
+  document.body.appendChild(fside);
+  const fbody=fside.querySelector('.fsidebody');
+
+  function facetGroup(title,items,grpKey){
+    if(!items.length)return'';
+    return `<div class="fsgroup" data-grp="${grpKey}"><div class="fsgtitle">${esc(title)}</div>`+
+      items.map(it=>`<div class="fsrow${it.on?' on':''}" data-k="${esc(it.k)}"><span class="fsdot"></span><span class="fslabel">${esc(it.label)}</span><span class="fscount">${it.n}</span></div>`).join('')+
+      '</div>';
+  }
+  function renderSidebarFacets(){
+    const {flags,free}=currentQF();
+    const byCreator={};
+    ALL.forEach(w=>{if(passesFilters(w,flags,free,{skipCreator:true}))byCreator[w.creator]=(byCreator[w.creator]||0)+1;});
+    const creators=Object.keys(byCreator).sort((a,b)=>byCreator[b]-byCreator[a]||a.localeCompare(b));
+    const byLen={};
+    ALL.forEach(w=>{if(passesFilters(w,flags,free,{skipLen:true})){const k=lenBucketOf(w);if(k)byLen[k]=(byLen[k]||0)+1;}});
+    const acKeys=AC_PRESETS.map(p=>p[0]);
+    const byAc={};
+    ALL.forEach(w=>{if(passesFilters(w,flags,free,{skipTag:true}))(w.tags||[]).forEach(t=>{if(acKeys.includes(t))byAc[t]=(byAc[t]||0)+1;});});
+
+    let h='';
+    h+=facetGroup('Creator',creators.slice(0,80).map(c=>({k:c,label:c,n:byCreator[c],on:activeCreator===c})),'fs-creator');
+    h+=facetGroup('Length',LEN_BUCKETS.filter(b=>byLen[b.k]).map(b=>({k:b.k,label:b.label,n:byLen[b.k],on:activeLen===b.k})),'fs-len');
+    h+=facetGroup('Audio character',acKeys.filter(k=>byAc[k]).map(k=>({k,label:txTag(k),n:byAc[k],on:activeTag===k})),'fs-ac');
+    fbody.innerHTML=h||'<div class="fsempty">no facets available for the current search</div>';
+    fbody.querySelectorAll('.fsrow').forEach(r=>r.addEventListener('click',()=>{
+      const grp=r.closest('[data-grp]').getAttribute('data-grp'),k=r.getAttribute('data-k');
+      if(grp==='fs-creator')setCreatorFilter(k);else if(grp==='fs-len')setLenFilter(k);else if(grp==='fs-ac')setTag(k);
+    }));
+  }
+  window.syncSidebarFacets=function(){if(fside.classList.contains('show'))renderSidebarFacets();};
+  function openSidebar(){fside.classList.add('show');fscrim.classList.add('show');renderSidebarFacets();}
+  function closeSidebar(){fside.classList.remove('show');fscrim.classList.remove('show');}
+  ftoggle.onclick=()=>{fside.classList.contains('show')?closeSidebar():openSidebar();};
+  fscrim.onclick=closeSidebar;
+  fside.querySelector('.fsidex').onclick=closeSidebar;
+
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    closeCreatorBox();closeCardMenu();closeSidebar();
+  });
+})();
+
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){modal('detail',false);modal('plview',false);}});
 </script></body></html>

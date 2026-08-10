@@ -167,6 +167,25 @@ def sidecar_art(sidecar, out_ext, make=False):
     return os.path.join(d, out_ext)
 
 
+def resolve_tier(audio, lang):
+    """Serving-tier resolution matching subs_for.py's precedence: official > claude > rseg > plain
+    (claude/rseg are non-DLsite only -- DLsite's shipped subs are the 'official' ground truth
+    tier already). Each tier is itself mirror-first-then-legacy via find_sub. Returns the resolved
+    path or None. Readers that need "is this work servable" (not just "does the bare <lang>.srt
+    kind exist") should use this instead of a raw find_sub(audio, f"{lang}.srt") call -- otherwise
+    a work whose sub lives at e.g. official.en.srt reads as unsubbed."""
+    is_dlsite = creator_of(audio) == "DLsite"
+    tiers = [f"official.{lang}.srt"]
+    if not is_dlsite:
+        tiers += [f"claude.{lang}.srt", f"rseg.{lang}.srt"]
+    tiers.append(f"{lang}.srt")
+    for kind in tiers:
+        p = find_sub(audio, kind)
+        if p:
+            return p
+    return None
+
+
 def find_sub(audio, kind):
     """Resolve an existing sidecar mirror-first, then legacy sibling; None if neither exists.
     `kind` e.g. 'ja.srt', 'en.srt', 'rseg.ja.srt', 'txt'."""
@@ -177,6 +196,35 @@ def find_sub(audio, kind):
     if os.path.exists(leg):
         return leg
     return None
+
+
+def bench_dir(creator, kind="aw", make=False):
+    """App-owned home for benchmark output: <DATA>/bench/<creator>/<kind>. Replaces the old
+    convention of a creator-folder-local `_aw_benchmark`/`_ab_base`/`_ab_ft` dir -- benchmarks
+    are app-generated test artifacts, not part of the hand-curated library."""
+    d = os.path.join(DATA, "bench", _win_safe(creator), kind)
+    if make:
+        os.makedirs(d, exist_ok=True)
+    return d
+
+
+def hyp_dir(creator, kind="aw"):
+    """Where to READ benchmark hypotheses for a creator: the new bench_dir if it exists,
+    else the legacy in-library `_aw_benchmark`-style dir (transition fallback, mirrors the
+    mirror-first-then-legacy shape of find_sub). `kind` is 'aw' for the anime-whisper ASR
+    bench, or 'ab_base'/'ab_ft' for the abliteration base/fine-tune benches."""
+    new = bench_dir(creator, kind)
+    if os.path.isdir(new):
+        return new
+    legacy_name = {"aw": "_aw_benchmark", "ab_base": "_ab_base", "ab_ft": "_ab_ft"}.get(kind, f"_{kind}")
+    return os.path.join(ROOT, creator, legacy_name)
+
+
+def official_sub_dest(audio, lang, make=False):
+    """Mirror destination for a downloaded CREATOR-authored subtitle (e.g. yt-dlp --write-subs),
+    as opposed to an app-generated translation/transcript. Lands in the 'official' serving tier
+    (see subs_for.py) -- ground truth, served ahead of anything the app itself produced."""
+    return art(audio, f"official.{lang}.srt", make)
 
 
 def iter_works(root=None):
@@ -225,5 +273,88 @@ def _report():
             print(f"     write: {art(a, 'ja.srt')}")
 
 
+def work_id_full(audio):
+    """Extension-stripped relpath -- a dedup key for 'the same work' across format twins
+    (track.wav / track.mp3 sharing one sub). Community works: creator+stem. DLsite: the full
+    circle/product/variant/stem path (DLsite stems alone collide across products)."""
+    return os.path.splitext(os.path.relpath(audio, ROOT))[0].lower()
+
+
+def _rollup():
+    """Per-creator JA/EN resolved-WORK counts (serving-tier, mirror-first-then-legacy, twin-format
+    deduped). Backs Show-SubtitlerLog.ps1's Get-LibraryRollup -- one python launch computes what
+    would otherwise need the same tier-precedence logic re-implemented in PowerShell."""
+    from collections import defaultdict
+    seen = set()
+    counts = defaultdict(lambda: {"ja": 0, "en": 0})
+    def count_one(a):
+        wid = work_id_full(a)
+        if wid in seen:
+            return
+        seen.add(wid)
+        c = creator_of(a)
+        if resolve_tier(a, "ja"):
+            counts[c]["ja"] += 1
+        if resolve_tier(a, "en"):
+            counts[c]["en"] += 1
+    for a in iter_works():
+        count_one(a)
+    dla = os.path.join(ROOT, "DLsite")     # iter_works() skips DLsite (see SKIP); walk it directly
+    if os.path.isdir(dla):
+        for dp, _, fs in os.walk(dla):
+            for f in fs:
+                if os.path.splitext(f)[1].lower() in AUD and ".subbed." not in f:
+                    count_one(os.path.join(dp, f))
+    for c in sorted(counts.keys()):
+        v = counts[c]
+        print(f"{c}\t{v['ja']}\t{v['en']}")
+
+
+def _cli():
+    """PowerShell-callable subcommands (bare `python paths.py` keeps the read-only report):
+
+      python paths.py art <audio> <ext> [--make]
+          -> prints the single mirror path for one audio+ext pair.
+
+      python paths.py art-batch <ext> [<ext2> ...] [--make]
+          -> reads audio paths on stdin (one per line), prints '<audio>\\t<ext>\\t<mirror-path>'
+             per (audio, ext) pair. One process launch handles a whole plan instead of one
+             `python paths.py art ...` per file -- the PowerShell writers use this.
+
+      python paths.py rollup
+          -> prints '<creator>\\t<ja-count>\\t<en-count>' per creator, serving-tier resolved."""
+    import sys
+    argv = sys.argv[1:]
+    if not argv:
+        _report()
+        return
+    cmd = argv[0]
+    make = "--make" in argv
+    rest = [a for a in argv[1:] if a != "--make"]
+    if cmd == "art":
+        if len(rest) != 2:
+            print("usage: python paths.py art <audio> <ext> [--make]", file=sys.stderr)
+            raise SystemExit(2)
+        audio, ext = rest
+        print(art(audio, ext, make=make))
+    elif cmd == "art-batch":
+        exts = rest
+        if not exts:
+            print("usage: python paths.py art-batch <ext> [<ext2> ...] [--make]", file=sys.stderr)
+            raise SystemExit(2)
+        for line in sys.stdin:
+            audio = line.rstrip("\r\n")
+            if not audio:
+                continue
+            for ext in exts:
+                print(f"{audio}\t{ext}\t{art(audio, ext, make=make)}")
+    elif cmd == "rollup":
+        _rollup()
+    else:
+        print(f"unknown subcommand: {cmd!r} (expected 'art', 'art-batch', 'rollup', "
+              "or no args for the report)", file=sys.stderr)
+        raise SystemExit(2)
+
+
 if __name__ == "__main__":
-    _report()
+    _cli()

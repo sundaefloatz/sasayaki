@@ -89,20 +89,35 @@ function Parse-State {
 }
 
 function Get-LibraryRollup {
-    # durable "what's subtitled" view: outputs grouped by top-level creator/source folder
+    # durable "what's subtitled" view: outputs grouped by top-level creator/source folder.
+    # Ja/En counts come from `paths.py rollup` (serving-tier: official > claude > rseg > plain,
+    # mirror-first-then-legacy, twin-format deduped) -- most sidecars now live in the _data mirror,
+    # not beside media, so a bare '*.ja.srt'/'*.en.srt' filename glob here would badly under-count.
+    # Mp4/Total stay a plain filesystem walk: burned .subbed.mp4 and raw track counts never moved.
     if (-not (Test-Path -LiteralPath $Root)) { return @() }
     $tops = Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'Sasayaki' }
     $media = '.mp3', '.wav', '.m4a', '.flac', '.opus', '.ogg', '.aac', '.wma', '.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v', '.ts'
+
+    $jaEn = @{}
+    $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+    if ($python) {
+        $pathsPy = Join-Path $PSScriptRoot 'paths.py'
+        foreach ($line in (& $python $pathsPy rollup 2>$null)) {
+            $parts = $line -split "`t"
+            if ($parts.Count -eq 3) { $jaEn[$parts[0]] = @{ Ja = [int]$parts[1]; En = [int]$parts[2] } }
+        }
+    }
+
     foreach ($t in $tops) {
-        $mp4 = 0; $ja = 0; $en = 0
+        $mp4 = 0
         $bases = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($f in Get-ChildItem -LiteralPath $t.FullName -Recurse -File -ErrorAction SilentlyContinue) {
             $n = $f.Name
             if ($n -like '*.subbed.mp4') { $mp4++ }
-            elseif ($n -like '*.ja.srt') { $ja++ }
-            elseif ($n -like '*.en.srt') { $en++ }
             elseif ($media -contains $f.Extension.ToLower()) { [void]$bases.Add([IO.Path]::GetFileNameWithoutExtension($n)) }  # distinct track (wav/mp3 & mp4/m4a twins share basename)
         }
+        $ja = if ($jaEn.ContainsKey($t.Name)) { $jaEn[$t.Name].Ja } else { 0 }
+        $en = if ($jaEn.ContainsKey($t.Name)) { $jaEn[$t.Name].En } else { 0 }
         if ($mp4 -or $ja -or $en -or $bases.Count) { [pscustomobject]@{ Name = $t.Name; Mp4 = $mp4; Ja = $ja; En = $en; Total = $bases.Count } }
     }
 }
@@ -2427,8 +2442,15 @@ function Resolve-AudioPath {
 
 function Get-WorkThumb {
     # real cover art for a library work: a sibling <base>.webp/jpg (yt-dlp thumbnail, in the work
-    # folder OR the creator root), else the cover embedded in the .m4a/.mp4 (extracted once + cached
-    # under _wiki\thumbs). Returns an image path, or $null so the library falls back to its canvas.
+    # folder OR the creator root), else a DATE-MATCHED cover in the creator's _covers\ folder (some
+    # creators keep a hand-curated cover set there named by release title, not by any audio's exact
+    # basename, so it can't be found by the sibling-name check above), else the cover embedded in the
+    # .m4a/.mp4 (extracted once + cached under _wiki\thumbs), else a frame grabbed from a SIBLING
+    # video matched by date (raw stream archives often split into an audio-only track sitting in its
+    # own per-work subfolder + a video release flat in the creator root with no shared filename or
+    # folder -- the audio has nothing to grab a frame from, but the video does; search the creator
+    # root, not just the audio's own folder, for exactly this reason).
+    # Returns an image path, or $null so the library falls back to its canvas.
     param([string]$Id)
     $audio = Resolve-AudioPath $Id
     if (-not $audio) { return $null }
@@ -2443,14 +2465,65 @@ function Get-WorkThumb {
             }
         }
     }
+    # Creator root = the ancestor of $audio whose name matches $Id's first path segment. Walking up
+    # from $audio rather than trusting a single fixed depth, since some works sit flat in the
+    # creator root and others sit one level deeper in a per-work subfolder.
+    $creatorName = (($Id -replace '\\', '/') -split '/')[0]
+    $creatorRoot = $null
+    for ($p = $dir; $p; $p = Split-Path $p -Parent) {
+        if ((Split-Path $p -Leaf) -eq $creatorName) { $creatorRoot = $p; break }
+    }
+    $dateMatch0 = [regex]::Match($base, '^\d{4}-\d{2}-\d{2}')
+    if ($creatorRoot -and $dateMatch0.Success) {
+        $coversDir = Join-Path $creatorRoot '_covers'
+        if (Test-Path -LiteralPath $coversDir) {
+            $cov = Get-ChildItem -LiteralPath $coversDir -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name.StartsWith($dateMatch0.Value) -and $_.Extension -match '^\.(webp|jpe?g|png)$' } |
+                Select-Object -First 1
+            if ($cov) { return $cov.FullName }
+        }
+    }
     $cacheDir = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\thumbs'
     if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory -Force $cacheDir | Out-Null }
     $h = [BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Id))).Replace('-', '').Substring(0, 16)
     $cache = Join-Path $cacheDir "$h.jpg"
     if (Test-Path -LiteralPath $cache) { return $(if ((Get-Item -LiteralPath $cache).Length -gt 0) { $cache } else { $null }) }  # 0-byte = "no art, don't re-probe"
+    $frameSource = $audio
+    $seek = $false
     try {
-        $v = & ffprobe -v error -select_streams v -show_entries stream=codec_name -of csv=p=0 -- "$audio" 2>$null
-        if ($v) { & ffmpeg -v error -y -i "$audio" -an -frames:v 1 -vf 'scale=420:-1' -- "$cache" 2>$null | Out-Null }
+        # Probe codec AND attached_pic disposition: an embedded cover (attached_pic=1) has its
+        # single frame at t=0, so seeking past it grabs NOTHING while ffmpeg still exits 0 -- this
+        # is how a naive -ss seek can silently poison a whole batch of works with permanent
+        # negative markers. Seek only when there's a REAL video stream (attached_pic=0) or a
+        # sibling video.
+        $probe = & ffprobe -v error -select_streams v -show_entries 'stream=codec_name:stream_disposition=attached_pic' -of csv=p=0 -- "$audio" 2>$null
+        $v = [bool]$probe
+        if ($v) { $seek = [bool]($probe | Where-Object { $_ -match ',0$' }) }
+        if (-not $v) {
+            # audio itself has no picture/video stream -- try a sibling video matched by the SAME
+            # LEADING DATE (yyyy-MM-dd), not just "any video in the folder" -- these raw-archive
+            # folders are flat, so an unscoped match can grab a totally unrelated work. Search the
+            # audio's own folder first, then the creator root -- some works sit in a per-work
+            # subfolder while the matching video release sits flat in the creator root one level up.
+            $dateMatch = [regex]::Match($base, '^\d{4}-\d{2}-\d{2}')
+            if ($dateMatch.Success) {
+                $datePrefix = $dateMatch.Value
+                $searchDirs = @($dir); if ($creatorRoot -and $creatorRoot -ne $dir) { $searchDirs += $creatorRoot }
+                $sibVid = $searchDirs | ForEach-Object {
+                    Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Extension -match '^\.(mp4|mkv|mov|m4v|webm)$' -and $_.BaseName.StartsWith($datePrefix) }
+                } | Select-Object -First 1
+                if ($sibVid) { $frameSource = $sibVid.FullName; $v = 'sibling'; $seek = $true }
+            }
+        }
+        if ($v) {
+            if ($seek) { & ffmpeg -v error -y -ss 30 -i "$frameSource" -an -frames:v 1 -vf 'scale=420:-1,format=yuvj420p' -- "$cache" 2>$null | Out-Null }
+            # Retry without the seek when the seeked grab produced nothing (video shorter than
+            # 30s), and as the primary path for embedded covers (frame lives at t=0).
+            if (-not $seek -or -not ((Test-Path -LiteralPath $cache) -and (Get-Item -LiteralPath $cache).Length -gt 0)) {
+                & ffmpeg -v error -y -i "$frameSource" -an -frames:v 1 -vf 'scale=420:-1,format=yuvj420p' -- "$cache" 2>$null | Out-Null
+            }
+        }
     } catch {}
     if ((Test-Path -LiteralPath $cache) -and (Get-Item -LiteralPath $cache).Length -gt 0) { return $cache }
     try { Set-Content -LiteralPath $cache -Value $null -NoNewline } catch {}   # marker: no art
@@ -3208,6 +3281,14 @@ function Start-Server {
     if ($tsHost) { $t1.Add("http://$tsHost`:$Port/") }
     $tiers.Add($t1.ToArray())
     if ($lan) { $tiers.Add(@("http://localhost:$Port/", "http://+:$Port/")) }   # tier 2: drop ts.net, keep LAN
+    # tier 2.5: strong wildcard ALONE. When an http://+:PORT urlacl already exists (enable-lan.ps1
+    # created one for Everyone on this box), HTTP.SYS gives that reservation ownership of the port
+    # and DENIES specific-host prefixes (localhost/127.0.0.1) to non-admin processes -- which
+    # poisons every tier above AND the localhost-only tier below, so the server can't start at all
+    # from a normal shell ('+' binds fine, localhost -> Access denied). A wildcard listener serves
+    # localhost requests anyway, so nothing is lost; on machines WITHOUT the urlacl this tier fails
+    # for non-admins and falls through to localhost as before.
+    $tiers.Add(@("http://+:$Port/"))
     $tiers.Add(@("http://localhost:$Port/"))                                    # tier 3: localhost only
     $listener = $null
     foreach ($prefixes in $tiers) {
