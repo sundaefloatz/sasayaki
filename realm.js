@@ -189,6 +189,8 @@
     { label: 'CHAT',      path: '/ai-chat' },
     { label: 'IMPORT',    path: '/import' },
     { label: 'DASHBOARD', path: '/' },
+    { label: 'STATS',     path: '/stats' },
+    { label: 'HEALTH',    path: '/health' },
     { label: 'INTEL',     path: '/metrics' },
     { label: 'DEBUG',     path: '/debug' },
     { label: 'SETTINGS',  path: '/settings' }

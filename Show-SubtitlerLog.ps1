@@ -674,7 +674,7 @@ $ServeShell = @'
   <!-- AI console removed from the dashboard 2026-07-10: it lives on its own page now -> /ai-chat.
        The JS below keeps null-guards so the missing #aiprompt/#airun/#aijobs ids are harmless. -->
   <h2 id="clh">cluster &middot; jacked-in workers</h2>
-  <div class="panel" id="clwrap"><div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run JACK-IN.bat</div></div>
+  <div class="panel" id="clwrap"><div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run START-WORKER-DOCKER.bat</div></div>
   <div class="actgrid">
     <div>
       <h2 id="acth">system activity &middot; all processes</h2>
@@ -733,7 +733,7 @@ $ServeShell = @'
   function renderWorkers(d){
     var w=((d&&d.workers)||[]).filter(function(x){return x.live;});
     var el=q("#clwrap"),hd=q("#clh");
-    if(!w.length){el.innerHTML='<div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run JACK-IN.bat</div>';hd.innerHTML='cluster &middot; jacked-in workers';return;}
+    if(!w.length){el.innerHTML='<div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run START-WORKER-DOCKER.bat</div>';hd.innerHTML='cluster &middot; jacked-in workers';return;}
     hd.innerHTML='cluster &middot; '+w.length+' worker'+(w.length>1?'s':'')+' jacked in';
     el.innerHTML=w.map(function(x){
       var r=(x.role==='asr'?'asr':(x.role==='both'?'both':'llm'));
@@ -1665,6 +1665,206 @@ function Invoke-PlaylistSave($o) {
     @{ ok = $true; count = $h.Keys.Count } | ConvertTo-Json -Compress
 }
 
+# --- smart playlists: _data/smart_playlists.json, shape { name -> {match,groups,sort,limit} } -- a
+# declarative rule set evaluated CLIENT-SIDE against the live library (never a fixed id list, so it
+# stays current as new works land). Separate store from regular playlists.json since the value shape
+# is a rule object, not an array of ids -- keeping them apart means neither's save path has to guess
+# which kind of value it's looking at.
+function Get-SmartPlaylistsPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\smart_playlists.json' }
+function Get-SmartPlaylists {
+    $p = Get-SmartPlaylistsPath
+    if (Test-Path -LiteralPath $p) {
+        try { return (Get-Content -LiteralPath $p -Raw | ConvertFrom-Json) } catch {}
+    }
+    return [ordered]@{}
+}
+function Save-SmartPlaylists($obj) {
+    $p = Get-SmartPlaylistsPath; $d = Split-Path $p -Parent
+    if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    ($obj | ConvertTo-Json -Depth 8 -Compress) | Set-Content -LiteralPath $p -Encoding UTF8
+    Set-HostWritable $p
+}
+function Invoke-SmartPlaylistSave($o) {
+    # POST { playlists: { name: {match,groups,sort,limit} } } -- whole-map replace, same rationale as
+    # regular playlists (client already holds the full rule set; one code path for add/edit/delete).
+    if ($null -eq $o -or $null -eq $o.playlists) { return (@{ ok = $false; error = 'no playlists' } | ConvertTo-Json -Compress) }
+    Save-SmartPlaylists $o.playlists
+    @{ ok = $true } | ConvertTo-Json -Compress
+}
+
+# --- playback progress: _data/progress.json, shape { workId -> {sec,dur,pct,finished,hidden,updated} }.
+# UPSERT, not whole-map-replace like playlists: the player writes its OWN work's position every
+# ~20s while playing, so making the client resend the full map (hundreds of entries) on every tick
+# would be wasteful and risks a stale/partial client clobbering entries it never loaded. One id per
+# POST; only that key changes.
+function Get-ProgressPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\progress.json' }
+function Get-Progress {
+    $p = Get-ProgressPath
+    if (Test-Path -LiteralPath $p) {
+        try {
+            $o = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json
+            $h = [ordered]@{}
+            foreach ($pr in $o.PSObject.Properties) { $h[$pr.Name] = $pr.Value }
+            return $h
+        }
+        catch {}
+    }
+    return [ordered]@{}
+}
+function Save-Progress($h) {
+    $p = Get-ProgressPath; $d = Split-Path $p -Parent
+    if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    ($h | ConvertTo-Json -Depth 4 -Compress) | Set-Content -LiteralPath $p -Encoding UTF8
+    Set-HostWritable $p
+}
+function Invoke-ProgressSave($o) {
+    # POST {id, sec, dur, finished?, hidden?} -- upserts just this work's entry.
+    # finished defaults to sec/dur >= 0.9 (matches the 80%+ "listened" convention used elsewhere,
+    # biased slightly higher here since finishing near the very end is what "done" means for resume).
+    $id = "$($o.id)".Trim()
+    if (-not $id -or $null -eq $o.sec) { return (@{ ok = $false; error = 'need id + sec' } | ConvertTo-Json -Compress) }
+    $sec = [double]$o.sec; $dur = if ($o.dur) { [double]$o.dur } else { 0 }
+    $pct = if ($dur -gt 0) { [math]::Round($sec / $dur, 4) } else { 0 }
+    $finished = if ($null -ne $o.finished) { [bool]$o.finished } else { $pct -ge 0.9 }
+    $h = Get-Progress
+    $h[$id] = [ordered]@{
+        sec      = $sec; dur = $dur; pct = $pct; finished = $finished
+        hidden   = if ($null -ne $o.hidden) { [bool]$o.hidden } elseif ($h[$id]) { [bool]$h[$id].hidden } else { $false }
+        updated  = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    }
+    Save-Progress $h
+    @{ ok = $true; id = $id } | ConvertTo-Json -Compress
+}
+
+# --- personal review state: _data/reviews.json, shape { workId -> {state,liked,stars,updated} }.
+# state in 'listening'|'listened'|'replay'|'postponed'|$null (unset = never touched). Same upsert
+# rationale as progress -- liked/stars/state each change independently and often, never as a batch.
+function Get-ReviewsPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\reviews.json' }
+function Get-Reviews {
+    $p = Get-ReviewsPath
+    if (Test-Path -LiteralPath $p) {
+        try {
+            $o = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json
+            $h = [ordered]@{}
+            foreach ($pr in $o.PSObject.Properties) { $h[$pr.Name] = $pr.Value }
+            return $h
+        }
+        catch {}
+    }
+    return [ordered]@{}
+}
+function Save-Reviews($h) {
+    $p = Get-ReviewsPath; $d = Split-Path $p -Parent
+    if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    ($h | ConvertTo-Json -Depth 4 -Compress) | Set-Content -LiteralPath $p -Encoding UTF8
+    Set-HostWritable $p
+}
+function Invoke-ReviewSave($o) {
+    # POST {id, state?, liked?, stars?} -- only provided fields change; omitted fields keep their
+    # current value (so toggling the heart never wipes a star rating and vice versa).
+    $id = "$($o.id)".Trim()
+    if (-not $id) { return (@{ ok = $false; error = 'need id' } | ConvertTo-Json -Compress) }
+    $validStates = @('listening', 'listened', 'replay', 'postponed', '')
+    $h = Get-Reviews
+    $cur = if ($h[$id]) { $h[$id] } else { [ordered]@{ state = ''; liked = $false; stars = 0 } }
+    $state = if ($null -ne $o.state) { "$($o.state)" } else { $cur.state }
+    if ($state -notin $validStates) { return (@{ ok = $false; error = 'bad state' } | ConvertTo-Json -Compress) }
+    $liked = if ($null -ne $o.liked) { [bool]$o.liked } else { [bool]$cur.liked }
+    $stars = if ($null -ne $o.stars) { [math]::Round([double]$o.stars * 2) / 2 } else { [double]$cur.stars }
+    if ($stars -lt 0) { $stars = 0 }; if ($stars -gt 5) { $stars = 5 }
+    $h[$id] = [ordered]@{ state = $state; liked = $liked; stars = $stars; updated = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
+    Save-Reviews $h
+    @{ ok = $true; id = $id } | ConvertTo-Json -Compress
+}
+
+# --- bookmarks/clips: _data/bookmarks.json, shape { workId -> [{id,t,end,text,updated}] }. `end`
+# absent/null = a plain timestamp bookmark; `end` set = a clip (start=t, end). Array-per-work (not
+# upsert-one-object like reviews/progress) since a single work can carry many of these.
+function Get-BookmarksPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\bookmarks.json' }
+function Get-Bookmarks {
+    $p = Get-BookmarksPath
+    if (Test-Path -LiteralPath $p) {
+        try {
+            $o = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json
+            $h = [ordered]@{}
+            foreach ($pr in $o.PSObject.Properties) { $h[$pr.Name] = $pr.Value }
+            return $h
+        }
+        catch {}
+    }
+    return [ordered]@{}
+}
+function Save-Bookmarks($h) {
+    $p = Get-BookmarksPath; $d = Split-Path $p -Parent
+    if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    ($h | ConvertTo-Json -Depth 6 -Compress) | Set-Content -LiteralPath $p -Encoding UTF8
+    Set-HostWritable $p
+}
+function Invoke-BookmarkSave($o) {
+    # POST {id(workId), bookmarkId?, t, end?, text} -- the CLIENT mints bookmarkId (like a UUID) so it
+    # can optimistically render the new bookmark immediately, same as reviews/progress; this is an
+    # upsert on that id, not a server-assigned one, so a bookmarkId with no matching entry yet is a
+    # plain insert rather than an error.
+    $wid = "$($o.id)".Trim()
+    if (-not $wid) { return (@{ ok = $false; error = 'need id' } | ConvertTo-Json -Compress) }
+    $t = [double]$o.t
+    $text = "$($o.text)".Trim()
+    $end = if ($null -ne $o.end -and "$($o.end)" -ne '') { [double]$o.end } else { $null }
+    $h = Get-Bookmarks
+    $list = @(); if ($h[$wid]) { $list = @($h[$wid]) }
+    $bid = "$($o.bookmarkId)".Trim()
+    if (-not $bid) { $bid = [Guid]::NewGuid().ToString('N').Substring(0, 10) }
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if ($list | Where-Object { "$($_.id)" -eq $bid }) {
+        $list = @($list | ForEach-Object {
+                if ("$($_.id)" -eq $bid) { [ordered]@{ id = $bid; t = $t; end = $end; text = $text; updated = $now } }
+                else { $_ }
+            })
+    }
+    else {
+        $list += [ordered]@{ id = $bid; t = $t; end = $end; text = $text; updated = $now }
+    }
+    $h[$wid] = @($list | Sort-Object t)
+    Save-Bookmarks $h
+    @{ ok = $true; id = $bid } | ConvertTo-Json -Compress
+}
+function Invoke-BookmarkDelete($o) {
+    $wid = "$($o.id)".Trim(); $bid = "$($o.bookmarkId)".Trim()
+    if (-not $wid -or -not $bid) { return (@{ ok = $false; error = 'need id + bookmarkId' } | ConvertTo-Json -Compress) }
+    $h = Get-Bookmarks
+    if ($h[$wid]) {
+        $h[$wid] = @($h[$wid] | Where-Object { "$($_.id)" -ne $bid })
+        if (-not $h[$wid].Count) { $h.Remove($wid) }
+        Save-Bookmarks $h
+    }
+    @{ ok = $true } | ConvertTo-Json -Compress
+}
+
+# --- listen ledger: append-only heartbeat, _data/logs/listen/<yyyy-MM>.jsonl, one line per beat.
+# Records ACTUAL seconds heard (delta), not just position -- position alone can't distinguish
+# "listened to the whole thing" from "opened it once and left it paused at 0:03 for an hour".
+# Read-side aggregation is deliberately client-side (single-user, a few thousand lines/month tops).
+function Get-ListenLogPath {
+    $dir = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\logs\listen'
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    Join-Path $dir ((Get-Date -Format 'yyyy-MM') + '.jsonl')
+}
+function Invoke-ListenBeat($o) {
+    $id = "$($o.id)".Trim()
+    $delta = if ($o.delta) { [double]$o.delta } else { 0 }
+    if (-not $id -or $delta -le 0 -or $delta -gt 120) { return (@{ ok = $true; skipped = $true } | ConvertTo-Json -Compress) }
+    $line = @{ id = $id; sec = [double]$o.sec; delta = $delta; ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() } | ConvertTo-Json -Compress
+    Add-Content -LiteralPath (Get-ListenLogPath) -Value $line -Encoding UTF8
+    @{ ok = $true } | ConvertTo-Json -Compress
+}
+function Get-ListenMonths {
+    # list available month files (newest first) so the stats page knows what it can fetch.
+    $dir = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\logs\listen'
+    if (-not (Test-Path -LiteralPath $dir)) { return @{ months = @() } | ConvertTo-Json -Compress }
+    $months = @(Get-ChildItem -LiteralPath $dir -Filter '*.jsonl' -File | Sort-Object Name -Descending | ForEach-Object { $_.BaseName })
+    @{ months = $months } | ConvertTo-Json -Compress
+}
+
 # extensions that carry a real video track (vs. audio-only) -- mirrors the VID/AUD split other
 # pipeline scripts (library_stats.py, analyze_audio.py) already use for the same classification.
 $script:VidExt = '.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v', '.ts'
@@ -1822,7 +2022,13 @@ function Get-Library {
         $wid = "$($w.id)"
         if (Test-DLsiteAudioId $wid) {
             $segs = Split-WorkId $wid
-            if ($segs.Count -ge 4) { $w.grp = ($segs[0..3] -join '\'); $w.grpkind = 'album'; $w.grptitle = "$($segs[3])" }
+            # group key = every segment except the trailing filename (same "same-folder = siblings"
+            # rule the track drawer's productKey() already uses client-side) -- NOT a hardcoded
+            # segs[0..3] stop at the product folder, which silently merged every variant subfolder
+            # (SEありmp3 / WAV / 効果音なし / ...) of one product into a single mixed group card.
+            # grptitle stays the PRODUCT name regardless of variant depth; the variant split only
+            # matters once the card is expanded into the track drawer, which is already variant-aware.
+            if ($segs.Count -ge 4) { $w.grp = ($segs[0..($segs.Count - 2)] -join '\'); $w.grpkind = 'album'; $w.grptitle = "$($segs[3])" }
         }
         elseif ($w.dur -and -not $w.pending) {
             # strip a TRAILING parenthetical only when it marks an edit stage (無編集の音声 / 編集あり音声 / …);
@@ -3405,6 +3611,88 @@ function Start-Server {
                     $body = Invoke-PlaylistSave $o
                     $res.ContentType = 'application/json; charset=utf-8'
                 }
+                elseif ($path -eq '/smart_playlists.json') {
+                    $body = (Get-SmartPlaylists | ConvertTo-Json -Depth 8 -Compress)
+                    if ([string]::IsNullOrWhiteSpace($body) -or $body -eq 'null') { $body = '{}' }
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/smart_playlists/save' -and $ctx.Request.HttpMethod -eq 'POST') {
+                    $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
+                    $raw = $reader.ReadToEnd(); $reader.Close()
+                    $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
+                    $body = Invoke-SmartPlaylistSave $o
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/progress.json') {
+                    $body = (Get-Progress | ConvertTo-Json -Depth 4 -Compress)
+                    if ([string]::IsNullOrWhiteSpace($body) -or $body -eq 'null') { $body = '{}' }
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/progress/save' -and $ctx.Request.HttpMethod -eq 'POST') {
+                    $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
+                    $raw = $reader.ReadToEnd(); $reader.Close()
+                    $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
+                    $body = Invoke-ProgressSave $o
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/reviews.json') {
+                    $body = (Get-Reviews | ConvertTo-Json -Depth 4 -Compress)
+                    if ([string]::IsNullOrWhiteSpace($body) -or $body -eq 'null') { $body = '{}' }
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/reviews/save' -and $ctx.Request.HttpMethod -eq 'POST') {
+                    $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
+                    $raw = $reader.ReadToEnd(); $reader.Close()
+                    $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
+                    $body = Invoke-ReviewSave $o
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/bookmarks.json') {
+                    $body = (Get-Bookmarks | ConvertTo-Json -Depth 6 -Compress)
+                    if ([string]::IsNullOrWhiteSpace($body) -or $body -eq 'null') { $body = '{}' }
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/bookmarks/save' -and $ctx.Request.HttpMethod -eq 'POST') {
+                    $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
+                    $raw = $reader.ReadToEnd(); $reader.Close()
+                    $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
+                    $body = Invoke-BookmarkSave $o
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/bookmarks/delete' -and $ctx.Request.HttpMethod -eq 'POST') {
+                    $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
+                    $raw = $reader.ReadToEnd(); $reader.Close()
+                    $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
+                    $body = Invoke-BookmarkDelete $o
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/listen' -and $ctx.Request.HttpMethod -eq 'POST') {
+                    $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
+                    $raw = $reader.ReadToEnd(); $reader.Close()
+                    $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
+                    $body = Invoke-ListenBeat $o
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/listen/months.json') {
+                    $body = Get-ListenMonths
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -like '/listen/*.jsonl') {
+                    # serve one month's raw ledger for client-side stats aggregation; basename must be
+                    # exactly yyyy-MM (guards path traversal -- this is the only unvalidated-path route
+                    # reachable without going through Resolve-AudioPath's containment check).
+                    $mo = [IO.Path]::GetFileNameWithoutExtension(($path -split '/')[-1])
+                    if ($mo -match '^\d{4}-\d{2}$') {
+                        $lp = Join-Path (Split-Path $PSScriptRoot -Parent) "_data\logs\listen\$mo.jsonl"
+                        # -Raw on a 0-byte file emits nothing (not even a null string) -- casting that
+                        # zero-object pipeline result doesn't coerce to '', so GetBytes($body) below saw
+                        # a real $null and crashed. Assign first, then coalesce the null explicitly.
+                        $raw = if (Test-Path -LiteralPath $lp) { Get-Content -LiteralPath $lp -Raw } else { '' }
+                        $body = if ($null -eq $raw) { '' } else { $raw }
+                    }
+                    else { $res.StatusCode = 400; $body = '' }
+                    $res.ContentType = 'application/x-ndjson; charset=utf-8'
+                }
                 elseif ($path -like '/library/*' -and $ctx.Request.HttpMethod -eq 'POST') {
                     # user-driven library management: hide/unhide/delete(soft)/restore/purge. purge is the only
                     # destructive op and the client gates it behind an explicit confirm. Never autonomous.
@@ -3430,6 +3718,7 @@ function Start-Server {
                 elseif ($path -eq '/radar.json') { $rjp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\radar.json'; $body = $(if (Test-Path -LiteralPath $rjp) { Get-Content -LiteralPath $rjp -Raw } else { '{"works":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/creator_radar.json') { $crp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\creator_radar.json'; $body = $(if (Test-Path -LiteralPath $crp) { Get-Content -LiteralPath $crp -Raw } else { '{"creators":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/creator_similar.json') { $csp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\creator_similar.json'; $body = $(if (Test-Path -LiteralPath $csp) { Get-Content -LiteralPath $csp -Raw } else { '{"creators":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/similar_works.json') { $swp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\similar_works.json'; $body = $(if (Test-Path -LiteralPath $swp) { Get-Content -LiteralPath $swp -Raw } else { '{"works":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/source_platform.json') { $spp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\source_platform.json'; $body = $(if (Test-Path -LiteralPath $spp) { Get-Content -LiteralPath $spp -Raw } else { '{"by_creator":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/ledger.json') {
                     # processing-version ledger (process_ledger.py): per-work stage recency + what each still needs. ~60s cache.
@@ -3498,6 +3787,26 @@ function Start-Server {
                             }
                         } catch {}
                     }
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/peaks') {
+                    # precomputed waveform min/max buckets for the canvas seek bar (compute_waveform_peaks.py);
+                    # same id -> derived-mirror-dir resolution as /triggers just above.
+                    $id = $ctx.Request.QueryString['id']
+                    $body = '{"n":0,"p":[]}'
+                    if (-not [string]::IsNullOrWhiteSpace($id)) {
+                        try {
+                            $derivedRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\derived'
+                            $base = [IO.Path]::GetFileNameWithoutExtension(($id -split '[\\/]')[-1])
+                            $dd = [IO.Path]::GetFullPath((Join-Path $derivedRoot ((Split-Path $id -Parent) + '\' + $base)))
+                            $rootFull = [IO.Path]::GetFullPath($derivedRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+                            if ($dd.StartsWith($rootFull, [StringComparison]::OrdinalIgnoreCase)) {   # block ..\ traversal
+                                $pp = Join-Path $dd 'peaks.json'
+                                if (Test-Path -LiteralPath $pp) { $body = Get-Content -LiteralPath $pp -Raw }
+                            }
+                        } catch {}
+                    }
+                    $res.Headers.Add('Cache-Control', 'max-age=3600')
                     $res.ContentType = 'application/json; charset=utf-8'
                 }
                 elseif ($path -eq '/xstream') {
@@ -3601,6 +3910,51 @@ function Start-Server {
                     $body = Invoke-SandboxRun $o; $res.ContentType = 'application/json; charset=utf-8'
                 }
                 elseif ($path -eq '/metrics') { $body = Get-CachedHtml 'metrics.html'; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -eq '/stats') { $body = Get-CachedHtml 'stats.html'; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -eq '/health') { $body = Get-CachedHtml 'health.html'; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -eq '/health/conflicts.json') {
+                    # unresolved sidecar conflicts from a creator-folder-cleanup migration run
+                    # (migrate_subs_to_mirror.py skips an entry whose derived-mirror destination
+                    # already existed) -- newest manifest under _data/migrations wins, so a later
+                    # migration run naturally supersedes this without a code change.
+                    $root = Split-Path $PSScriptRoot -Parent
+                    $migDir = Join-Path $root '_data\migrations'
+                    $items = @()
+                    if (Test-Path -LiteralPath $migDir) {
+                        $newest = Get-ChildItem -LiteralPath $migDir -Filter 'migration_manifest_*.json' -File -ErrorAction SilentlyContinue |
+                            Sort-Object Name -Descending | Select-Object -First 1
+                        if ($newest) {
+                            try {
+                                $man = Get-Content -LiteralPath $newest.FullName -Raw | ConvertFrom-Json
+                                $conf = @($man.skipped.conflicts)
+                                # The manifest stores ABSOLUTE paths from whichever machine ran the
+                                # migration. Only that host can resolve them, so don't guess: an exact
+                                # root-prefix match gives a relative path + a real existence check;
+                                # anything else is flagged `foreign` and reported as UNKNOWN rather
+                                # than silently "resolved". (An earlier heuristic that anchored on the
+                                # root's leaf folder name was worse than useless here -- a Windows path
+                                # like D:\Resources\Media\... false-matched the container's /media
+                                # mount and produced a plausible-looking but wrong relative path.)
+                                $rootNorm = ($root -replace '\\', '/').TrimEnd('/')
+                                $items = @($conf | ForEach-Object {
+                                        $full = "$_"
+                                        $norm = $full -replace '\\', '/'
+                                        if ($norm.StartsWith($rootNorm + '/', [StringComparison]::OrdinalIgnoreCase)) {
+                                            $rel = $norm.Substring($rootNorm.Length + 1)
+                                            $local = Join-Path $root ($rel -replace '/', [IO.Path]::DirectorySeparatorChar)
+                                            [ordered]@{ path = $rel; exists = (Test-Path -LiteralPath $local -PathType Leaf); foreign = $false }
+                                        }
+                                        else {
+                                            [ordered]@{ path = $full; exists = $null; foreign = $true }
+                                        }
+                                    })
+                            }
+                            catch {}
+                        }
+                    }
+                    $body = (@{ items = $items; count = $items.Count } | ConvertTo-Json -Depth 4 -Compress)
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
                 elseif ($path -eq '/metrics.json') { $body = $(if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { Get-SandboxMetricsJson } else { Get-MetricsJson }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/seeds.json') { $body = Get-WikiSeedsJson; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/import/youtube' -and $ctx.Request.HttpMethod -eq 'POST') {
