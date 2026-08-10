@@ -3116,7 +3116,9 @@ function Start-Server {
     # a hostname that just doesn't resolve in that container) silently collapsed all the way to
     # localhost-only even when LAN ("+") would have bound fine. Retry tier-by-tier instead so a single
     # unavailable prefix only drops itself, not everything beneath it.
-    $tsHost = if ($env:SASAYAKI_TSHOST) { $env:SASAYAKI_TSHOST } else { 'adriel-studio.tail96029e.ts.net' }
+    # no default here (unlike SASAYAKI_ROOT/SASAYAKI_LAN) -- a Tailscale hostname is unique per
+    # deployment, so this tier is opt-in only: set SASAYAKI_TSHOST to your own <box>.<tailnet>.ts.net.
+    $tsHost = $env:SASAYAKI_TSHOST
     $lan = ($env:SASAYAKI_LAN -eq '1')
     $tiers = [System.Collections.Generic.List[string[]]]::new()
     # tier 1: everything -- localhost + LAN (needs enable-lan.ps1's urlacl) + the ts.net proxy host
