@@ -270,8 +270,8 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 .wavewrap canvas{width:100%;height:100%;display:block}
 .fpseekwrap .wavewrap{height:28px}
 .prange{-webkit-appearance:none;appearance:none;flex:1;height:3px;border-radius:2px;background:transparent;outline:none;cursor:pointer;position:relative;z-index:1}
-.prange::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--pk);cursor:pointer;box-shadow:0 0 6px var(--pkg)}
-.prange::-moz-range-thumb{width:12px;height:12px;border:none;border-radius:50%;background:var(--pk);cursor:pointer}
+.prange::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--pk);cursor:pointer;box-shadow:0 0 6px var(--pkg)}
+.prange::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:var(--pk);cursor:pointer}
 /* CLAP trigger markers overlaid on the seek track (chapters payoff): tiny gold ticks positioned by
    t0/durSec, clickable to seek. pointer-events are OFF on the wrap (so drag-scrubbing the range still
    works) and ON only for the individual ticks. */
@@ -293,10 +293,12 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
    canvas), but the volume slider has no canvas underneath it, so without its own track it rendered
    as a bare floating thumb with nothing to show its position against. Restore a visible track,
    matching .fprange's (the full-player slider's) rgba(255,255,255,.16). */
-.prange.vol{flex:none;width:76px;background:rgba(255,255,255,.16)}
+/* widened from 76/60px -- both were too cramped to grab precisely; the popup case (here) has no
+   space competition (floating card, not fighting the seek bar) so gets the larger of the two. */
+.prange.vol{flex:none;width:100px;background:rgba(255,255,255,.16)}
 /* desktop: the mini volume is an ALWAYS-VISIBLE inline slider, not a hover popup */
 @media(min-width:820px){.volpop{position:static;display:block;background:none;border:none;padding:0;box-shadow:none}
-  .prange.vol{width:60px}}
+  .prange.vol{width:84px}}
 .pext{position:relative;flex:0 0 auto}
 .pext .opts{position:absolute;right:0;bottom:calc(100% + 8px);background:color-mix(in srgb,var(--bg) 98%,transparent);
   border:1px solid var(--line2);border-radius:10px;padding:5px;min-width:210px;display:none;
