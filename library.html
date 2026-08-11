@@ -188,8 +188,9 @@ body.manage .cheart{display:none}
 .ccreator{display:block;font:600 10px var(--disp);color:var(--pk);text-transform:uppercase;letter-spacing:.06em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px;text-decoration:none;cursor:pointer;transition:color .12s}
 .ccreator:hover{color:var(--pk2)}
-.ctitle{font:600 13px var(--body);line-height:1.35;color:var(--txt);margin-bottom:7px;
+.ctitle{font:600 13px var(--body);line-height:1.35;color:var(--txt);margin-bottom:4px;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:35px}
+.cdate{font:10px var(--mono);color:var(--dim);letter-spacing:.04em;margin-bottom:5px}
 .cva{font:10px var(--mono);color:var(--muted);margin-top:5px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cva:empty{display:none}
@@ -437,7 +438,8 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 /* embedded inside app.html's persistent shell (see realm.js) -- the shell owns playback, so hide
    this page's own player entirely instead of running a second, redundant one underneath it. */
 html[data-embedded="1"] #player,html[data-embedded="1"] #fullplayer,
-html[data-embedded="1"] #trackdrawer,html[data-embedded="1"] #transcript{display:none!important}
+html[data-embedded="1"] #trackdrawer,html[data-embedded="1"] #transcript,
+html[data-embedded="1"] #kasmix,html[data-embedded="1"] #kasstrip{display:none!important}
 </style></head><body>
 <!-- ambient accent wash (behind everything, pointer-events:none) -->
 <div id="amb"><div class="wash"></div><div class="dots"></div></div>
@@ -726,6 +728,49 @@ html[data-embedded="1"] #trackdrawer,html[data-embedded="1"] #transcript{display
   color:var(--muted);cursor:pointer;transition:.15s;font-weight:600}
 .fpeqchips b:hover{color:var(--txt);border-color:var(--muted)}
 .fpeqchips b.on{color:#fff;background:var(--pk);border-color:var(--pk)}
+/* ---- Kasane (layer) mixer ------------------------------------------------------------------
+   The strip is position:fixed on <body>, NOT a child of #fullplayer: the full player early-returns
+   when curId is null and .player only becomes interactive once playWork() has run, so a strip
+   nested in either could be invisible while a layer is audibly playing -- no indicator, no stop. */
+.kasstrip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--playerh,86px) + 12px);
+  z-index:70;display:none;align-items:center;gap:10px;padding:7px 8px 7px 13px;border-radius:22px;
+  background:color-mix(in srgb,var(--surf2) 92%,transparent);border:1px solid var(--line2);
+  backdrop-filter:blur(12px);box-shadow:0 10px 34px rgba(0,0,0,.55);max-width:min(94vw,520px)}
+.kasstrip.up{display:flex}
+.kasstrip .kslbl{font:600 9px var(--mono);letter-spacing:.14em;color:var(--pk2);text-transform:uppercase;flex:none}
+.kasstrip .kstitle{font:12px var(--body);color:var(--txt);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0;flex:1}
+.kasstrip .kspan{font:10px var(--mono);color:var(--dim);flex:none;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.kasstrip button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:transparent;
+  color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;transition:.15s}
+.kasstrip button:hover{color:var(--txt);border-color:var(--muted)}
+.kasstrip button svg{width:14px;height:14px}
+.kasrow{display:flex;align-items:center;gap:11px;margin:9px 0}
+.kasrow .kslab{font:600 10px var(--mono);letter-spacing:.06em;color:var(--muted);width:52px;flex:none;text-transform:uppercase}
+.kasrow .ksval{font:10px var(--mono);color:var(--dim);width:52px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.kaschips{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 0 63px}
+.kaschips b{font:600 10px var(--mono);padding:4px 9px;border-radius:12px;border:1px solid var(--line2);
+  color:var(--muted);cursor:pointer;transition:.15s}
+.kaschips b:hover{color:var(--txt);border-color:var(--muted)}
+.kasdeck{border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-bottom:13px;background:var(--surf)}
+.kasdeck.empty{opacity:.62}
+.kasdeckh{font:600 10px var(--mono);letter-spacing:.12em;color:var(--pk2);text-transform:uppercase;margin-bottom:3px}
+.kasdecksub{font:11px var(--body);color:var(--muted);margin-bottom:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kasnote{font:10px var(--mono);color:var(--dim);margin-top:7px;line-height:1.5}
+.kassearch{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);
+  padding:8px 12px;color:var(--txt);font:12px var(--body);outline:none;margin-bottom:9px}
+.kassearch::placeholder{color:var(--dim)}
+.kaslist{max-height:210px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.kaslist .ksrow{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;transition:.12s;
+  display:flex;align-items:baseline;gap:9px}
+.kaslist .ksrow:last-child{border-bottom:none}
+.kaslist .ksrow:hover{background:var(--pk3)}
+.kaslist .ksrow b{font:400 12px var(--body);color:var(--txt);flex:1;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.kaslist .ksrow i{font:10px var(--mono);color:var(--dim);font-style:normal;flex:none}
+.kas-badge{position:absolute;top:-3px;right:-3px;min-width:7px;height:7px;border-radius:50%;
+  background:var(--pk);display:none;border:2px solid var(--bg)}
+.kas-badge.on{display:block}
 @media(min-width:900px){.fpcov{width:300px}}
 </style>
 <div id="fullplayer">
@@ -773,6 +818,7 @@ html[data-embedded="1"] #trackdrawer,html[data-embedded="1"] #transcript{display
       <button class="fps" id="fpbookmarks" title="bookmarks &amp; clips (A)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><i class="bm-badge" style="display:none">0</i></button>
       <button class="fps" id="fploop" title="loop the current cue (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
       <button class="fps" id="fpreading" title="reading mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z"/></svg></button>
+      <button class="fps" id="fpkas" style="position:relative" title="Kasane — layer a second track (G)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 14 9 5 9-5"/></svg><i class="kas-badge"></i></button>
       <div class="fpeqwrap">
         <button class="fps" id="fpeq" title="EQ presets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
         <div class="fpeqmenu" id="fpeqmenu">
@@ -985,6 +1031,58 @@ body.fp-open #transcript{z-index:75}
   <div id="bmlist"></div>
   <div class="bmfoot"><button id="bmexport">⬇ export as Markdown</button></div>
 </div></div>
+<!-- Kasane mixer. data-nosleepwake on the ROOT: closest() walks ancestors, so one attribute covers
+     every control inside, and adjusting the mix during a sleep fade no longer reads as "still awake". -->
+<div class="modal" id="kasmix" data-nosleepwake><div class="mcard">
+  <button class="mx" id="kasx">&times;</button>
+  <div class="plh">Kasane 重ね — layer</div>
+  <div class="kasdeck" id="kasdeckA">
+    <div class="kasdeckh">Main</div>
+    <div class="kasdecksub" id="kasdeckAsub">nothing playing</div>
+    <div class="kasrow">
+      <span class="kslab">Pan</span>
+      <input type="range" class="fprange" id="kaspanA" min="-100" max="100" value="0" step="1">
+      <span class="ksval" id="kaspanAval">centre</span>
+    </div>
+    <div class="kaschips" id="kaschipsA">
+      <b data-pan="-100">Hard L</b><b data-pan="-50">L</b><b data-pan="0">Centre</b><b data-pan="50">R</b><b data-pan="100">Hard R</b>
+    </div>
+    <div class="kasnote" id="kasnoteA"></div>
+  </div>
+  <div class="kasdeck empty" id="kasdeckB">
+    <div class="kasdeckh">Layer</div>
+    <div class="kasdecksub" id="kasdeckBsub">no layer — pick a track below</div>
+    <div class="kasrow">
+      <span class="kslab">Pan</span>
+      <input type="range" class="fprange" id="kaspanB" min="-100" max="100" value="0" step="1">
+      <span class="ksval" id="kaspanBval">centre</span>
+    </div>
+    <div class="kaschips" id="kaschipsB">
+      <b data-pan="-100">Hard L</b><b data-pan="-50">L</b><b data-pan="0">Centre</b><b data-pan="50">R</b><b data-pan="100">Hard R</b>
+    </div>
+    <div class="kasrow">
+      <span class="kslab">Level</span>
+      <input type="range" class="fprange" id="kasgainB" min="0" max="100" value="55" step="1">
+      <span class="ksval" id="kasgainBval">55%</span>
+    </div>
+    <div class="kasrow" style="gap:8px">
+      <button class="afclear" id="kasfollow" title="pause the layer when the main track pauses">follow transport: on</button>
+      <button class="afclear" id="kasmuteB">mute layer</button>
+      <button class="afclear" id="kasstop2">stop layer</button>
+    </div>
+    <div class="kasnote" id="kasnoteB"></div>
+  </div>
+  <input class="kassearch" id="kassearch" placeholder="search a track to layer…" autocomplete="off">
+  <div class="kaslist" id="kaslist"></div>
+</div></div>
+<!-- position:fixed on body so it is reachable even with no main track loaded (see .kasstrip CSS) -->
+<div class="kasstrip" id="kasstrip" data-nosleepwake>
+  <span class="kslbl">Kasane</span>
+  <span class="kstitle" id="kasstriptitle"></span>
+  <span class="kspan" id="kasstrippan"></span>
+  <button id="kasstripmix" title="open mixer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
+  <button id="kasstripstop" title="stop layer"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+</div>
 <div class="ptoast" id="toast"></div>
 <script>
 /* ---- cover art (audio fingerprint canvas) ---- */
@@ -1161,7 +1259,8 @@ fetch('/radar.json',{cache:'no-store'}).then(function(r){return r.json();}).then
 fetch('/creator_similar.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){CSIM=(d&&d.creators)||{};if(DETW)renderRadar(DETW);}).catch(function(){});
 var SIMW={};   // per-work vibe neighbours (compute_similar_works.py, cosine over the same radar.json axes)
 fetch('/similar_works.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){SIMW=(d&&d.works)||{};}).catch(function(){});
-function titleOf(w){return LANG==='ja'?(w.ja||w.title):(w.title||w.ja);}
+function titleOf(w){var t=LANG==='ja'?(w.ja||w.title):(w.title||w.ja);var m=(t||'').match(/^(\d{4}-\d{2}-\d{2})\s+([\s\S]*)$/);return m?m[2].trim():t;}
+function dateOf(w){var m=(w.title||'').match(/^(\d{4}-\d{2}-\d{2})\s/);return m?m[1]:null;}
 // raw tag (any of ja/zh/en) -> canonical -> label in the current display language (EN/JA/ZH).
 // TAGMAP is the structured tags_i18n.json {canonical:{tag:{en,ja,zh}}, map:{raw:canonical}}.
 // Unknown tag or missing lang -> raw fallback, never a blank. (Old flat map -> raw passthrough.)
@@ -1372,6 +1471,7 @@ function buildCard(w){
   <div class="cinfo">
     <a class="ccreator" href="/wiki#${encodeURIComponent(w.creator)}" title="${esc(w.creator)} — click for a quick profile, or open wiki">${esc(w.creator)}</a>
     <div class="ctitle">${esc(titleOf(w))}</div>
+    ${dateOf(w)?`<div class="cdate">${esc(dateOf(w))}</div>`:''}
     ${ratingHtml}${myStarsHtml}
     <div class="ctags">${tagsHtml}${trigsHtml}</div>
     <a class="cwiki" href="/wiki#${encodeURIComponent(w.creator)}/${encodeURIComponent(w.base)}" onclick="event.stopPropagation()">&#128214; wiki</a>
@@ -2620,24 +2720,187 @@ $('tdclose').addEventListener('click',()=>{closeDrawer();$('fptracks').classList
 $('fpcr2').addEventListener('click',()=>{const w=QUEUE.find(x=>x.id===curId);if(w)location.href='/wiki#'+encodeURIComponent(w.creator);});
 // mini-player: tapping the cover or the title/creator meta expands to the full player
 $('pcov').addEventListener('click',openFull);$('pti').addEventListener('click',openFull);$('pcr').addEventListener('click',openFull);
+/* ---- Kasane (重ね) audio engine ---------------------------------------------------------------
+   ONE AudioContext for the whole page. createMediaElementSource() is ONE-SHOT and irreversible per
+   element, so every capture is isolated behind an idempotent ensure*() and nothing is built outside
+   a user gesture -- a default session (Standard EQ, no layer, no pan) ends with AC===null and
+   behaves byte-identically to before this block existed.
+
+   Topology once everything is built:
+     au    -> AUSRC -> [EQF0..EQF3] -> [AUPAN] -\
+                                                 >-- BUS -> destination
+     kasEl -> KSRC  -> KGAIN -> [KPAN] ---------/
+   BUS carries master volume x sleep fade, so one write covers BOTH decks -- that is what stops the
+   layer playing on at full volume through a sleep fade. Bracketed nodes are optional and may appear
+   in any order; relinkAu() rebuilds deck A's chain in canonical order whenever one appears.
+
+   INVARIANT: once a capture succeeds, AC is NEVER set back to null -- nulling it would discard the
+   only handle to a context that permanently owns that element. AC.close() is never called, ever.
+   Placement note: this block MUST precede the volume block below, because initVol() runs volSet()
+   at parse time and `let`-declared engine state after it would throw a TDZ ReferenceError. ------ */
+let AC=null,BUS=null,acBroken=false;
+let AUSRC=null,AUPAN=null,auCapBroken=false,auPanBroken=false;
+let EQF=null,eqBroken=false;
+let volMaster=1,volMuted=false,sleepCoef=1;
+const RAMP=0.02;                                   // s -- zipper-free, inaudible as lag
+function ramp(param,v){try{param.setTargetAtTime(v,AC.currentTime,RAMP);}catch(e){try{param.value=v;}catch(e2){}}}
+
+const kasEl=document.createElement('audio');
+kasEl.id='kasau';kasEl.preload='none';kasEl.loop=true;
+kasEl.style.cssText='position:fixed;width:0;height:0;opacity:0;pointer-events:none';
+document.body.appendChild(kasEl);   // a real <audio> on body, NOT inside #fpcov -- so the video
+                                    // theater block, PiP and the aspect logic never see it
+let KSRC=null,KGAIN=null,KPAN=null,kasGraphBroken=false,kasPanBroken=false;
+const KAS={id:null,title:'',pan:0,gain:0.55,muted:false,follow:true,panA:0,
+           playing:false,armed:false,autoPaused:false,_stall:null,_stopping:false};
+
+function ensureAC(){
+  if(AC||acBroken)return AC;
+  try{AC=new (window.AudioContext||window.webkitAudioContext)();}
+  catch(e){acBroken=true;return null;}
+  BUS=AC.createGain();BUS.gain.value=1;BUS.connect(AC.destination);
+  wireAcWatchdog();applyVol();
+  return AC;
+}
+function acResume(){if(AC&&AC.state!=='running'){try{AC.resume();}catch(e){}}}
+function wireAcWatchdog(){
+  try{AC.onstatechange=()=>{if(AC.state!=='running')acResume();};}catch(e){}
+  document.addEventListener('pointerdown',acResume,{capture:true});
+  document.addEventListener('keydown',acResume,{capture:true});
+  au.addEventListener('play',acResume);
+  // Silence detector: a suspended context plus a captured element gives you a player where play()
+  // resolves, timeupdate fires, the waveform scrolls and progress saves -- with no sound at all, and
+  // every .catch(()=>{}) in the file swallows the signal. Say so out loud instead.
+  setInterval(()=>{
+    if(!AUSRC||au.paused||!AC||AC.state==='running')return;
+    acResume();
+    if(AC.state!=='running'&&!AC._warned){AC._warned=true;
+      toast('Audio engine stalled — reload the page to restore sound');}
+  },1500);
+}
+function captureAu(){                              // the one-shot, isolated to exactly one place
+  if(AUSRC)return AUSRC;
+  if(auCapBroken)return null;
+  const ctx=ensureAC();if(!ctx)return null;
+  let s=null;
+  try{s=ctx.createMediaElementSource(au);}
+  catch(e){auCapBroken=true;return null;}           // capture did NOT happen -> au still native, safe
+  AUSRC=s;
+  au.volume=1;au.muted=false;                       // BUS is the volume authority from here on
+  relinkAu();applyVol();acResume();
+  return AUSRC;
+}
+function relinkAu(){                                // idempotent, order-independent
+  if(!AUSRC||!BUS)return;
+  try{AUSRC.disconnect();}catch(e){}
+  (EQF||[]).forEach(f=>{try{f.disconnect();}catch(e){}});
+  if(AUPAN)AUPAN.disconnect();     // the wrapper's own disconnect -- for the splitter shim that means
+                                   // dropping the MERGER's edge, not tearing out its internal wiring
+  let n=AUSRC;
+  if(EQF){n.connect(EQF[0]);for(let i=0;i<EQF.length-1;i++)EQF[i].connect(EQF[i+1]);n=EQF[EQF.length-1];}
+  if(AUPAN){n.connect(AUPAN.node);AUPAN.connect(BUS);return;}   // in via .node, out via .connect()
+  n.connect(BUS);
+}
+function ensureEq(){
+  if(EQF)return EQF;
+  if(eqBroken)return null;
+  if(!captureAu()){eqBroken=true;toast('EQ not available in this browser');return null;}
+  try{
+    const types=['lowshelf','peaking','peaking','highshelf'],freqs=[100,1000,3000,8000];
+    EQF=types.map((t,i)=>{const f=AC.createBiquadFilter();f.type=t;f.frequency.value=freqs[i];
+      if(t==='peaking')f.Q.value=1;f.gain.value=0;return f;});   // publish only after all four exist
+    relinkAu();
+  }catch(e){EQF=null;eqBroken=true;relinkAu();toast('EQ not available in this browser');}
+  return EQF;
+}
+/* Every tier returns the SAME shape -- {node, connect(dest), disconnect(), _set(v)} -- so relinkAu()
+   never special-cases. This matters for the splitter fallback, where input and output are DIFFERENT
+   nodes: connecting or disconnecting the splitter itself would wire output 0 (left only) straight to
+   the bus and collapse the deck to mono. */
+function mkPanner(){
+  const wrap=(node,set)=>({node:node,connect:d=>node.connect(d&&d.node?d.node:d),
+                           disconnect:()=>{try{node.disconnect();}catch(e){}},_set:set});
+  try{if(AC.createStereoPanner){const p=AC.createStereoPanner();return wrap(p,v=>ramp(p.pan,v));}}catch(e){}
+  try{if(AC.createPanner){const p=AC.createPanner();p.panningModel='equalpower';
+    const set=v=>{try{p.positionX.value=v;p.positionZ.value=1-Math.abs(v);}
+      catch(e){try{p.setPosition(v,0,1-Math.abs(v));}catch(e2){}}};
+    set(0);return wrap(p,set);}}catch(e){}
+  try{const sp=AC.createChannelSplitter(2),gL=AC.createGain(),gR=AC.createGain(),mg=AC.createChannelMerger(2);
+    sp.connect(gL,0);sp.connect(gR,1);gL.connect(mg,0,0);gR.connect(mg,0,1);
+    const set=v=>{const a=(v+1)*Math.PI/4;ramp(gL.gain,Math.cos(a)*Math.SQRT2);ramp(gR.gain,Math.sin(a)*Math.SQRT2);};
+    set(0);
+    return {node:sp,connect:d=>mg.connect(d&&d.node?d.node:d),      // IN = splitter, OUT = merger
+            disconnect:()=>{try{mg.disconnect();}catch(e){}},_set:set};}catch(e){}
+  return null;                                      // -> pan control hidden, level still works
+}
+function ensureAuPan(){
+  if(AUPAN)return AUPAN;
+  if(auPanBroken)return null;
+  if(!captureAu()){auPanBroken=true;toast('Stereo pan needs Web Audio — main track stays centred');return null;}
+  const p=mkPanner();
+  if(!p){auPanBroken=true;toast('Stereo pan not supported in this browser');return null;}
+  AUPAN=p;relinkAu();applyPanA();acResume();
+  return AUPAN;
+}
+function ensureKasChain(){
+  if(KSRC)return true;
+  if(kasGraphBroken)return false;
+  const ctx=ensureAC();if(!ctx){kasGraphBroken=true;return false;}
+  try{
+    KSRC=ctx.createMediaElementSource(kasEl);
+    KGAIN=ctx.createGain();KGAIN.gain.value=0;
+    KPAN=mkPanner();
+    if(KPAN){KSRC.connect(KGAIN);KGAIN.connect(KPAN.node);KPAN.connect(BUS);}
+    else{kasPanBroken=true;KSRC.connect(KGAIN);KGAIN.connect(BUS);}
+    kasEl.volume=1;
+  }catch(e){kasGraphBroken=true;KSRC=null;KGAIN=null;KPAN=null;return false;}
+  applyKas();acResume();
+  return true;
+}
+/* Gate on the CAPTURE, not on the context. BUS exists the moment ANY AudioContext is built -- which
+   a Kasane layer does without capturing au -- but deck A only joins BUS via captureAu(). Writing
+   master to BUS while au is still natively routed would silently stop the volume slider, the mute
+   button and the whole 60s sleep fade from reaching the main track: the exact bedtime failure this
+   design exists to prevent. Both branches can never double-attenuate, because captureAu() pins
+   au.volume=1 the instant it succeeds. */
+function applyVol(){
+  const g=(volMuted?0:volMaster)*sleepCoef;
+  if(BUS)ramp(BUS.gain,AUSRC?g:1);
+  if(!AUSRC){au.muted=volMuted;au.volume=Math.max(0,Math.min(1,g));}
+  applyKas();volIcon();
+}
+function applyKas(){
+  const m=(volMuted?0:volMaster)*sleepCoef;
+  // While deck A is un-captured BUS sits at unity, so the master term has to ride on the layer's gain
+  const k=(KAS.muted?0:KAS.gain)*(AUSRC?1:m);
+  if(KGAIN)ramp(KGAIN.gain,k);
+  else kasEl.volume=Math.max(0,Math.min(1,(KAS.muted?0:KAS.gain)*m));
+  if(KPAN)KPAN._set(Math.max(-1,Math.min(1,KAS.pan)));
+}
+function applyPanA(){if(AUPAN)AUPAN._set(Math.max(-1,Math.min(1,KAS.panA)));}
 /* ---- volume (persisted across sessions/tracks; au is reused for the whole page) ---- */
 const volrange=$('volrange'),fpvolrange=$('fpvolrange');
 const VOLBTNS=['volbtn','fpvolbtn'];
-function volIcon(){const ic=(au.muted||au.volume===0)?ICON_VOL_MUTE:ICON_VOL;VOLBTNS.forEach(id=>{const b=$(id);if(b)b.innerHTML=ic;});}
-function volSet(v,persist){v=Math.max(0,Math.min(1,v));au.muted=false;au.volume=v;
+function volIcon(){const ic=(volMuted||volMaster===0)?ICON_VOL_MUTE:ICON_VOL;VOLBTNS.forEach(id=>{const b=$(id);if(b)b.innerHTML=ic;});}
+function volSet(v,persist){v=Math.max(0,Math.min(1,v));volMuted=false;volMaster=v;
   volrange.value=Math.round(v*100);if(fpvolrange)fpvolrange.value=Math.round(v*100);
-  if(persist!==false)localStorage.setItem('sasa_vol',v);volIcon();}
+  if(persist!==false)localStorage.setItem('sasa_vol',v);applyVol();}
 (function initVol(){let v=parseFloat(localStorage.getItem('sasa_vol'));if(!isFinite(v)||v<0||v>1)v=1;volSet(v,false);})();
 volrange.addEventListener('input',()=>volSet(volrange.value/100));
 if(fpvolrange)fpvolrange.addEventListener('input',()=>volSet(fpvolrange.value/100));
-VOLBTNS.forEach(id=>{const b=$(id);if(b)b.addEventListener('click',e=>{e.stopPropagation();au.muted=!au.muted;volIcon();});});
+VOLBTNS.forEach(id=>{const b=$(id);if(b)b.addEventListener('click',e=>{e.stopPropagation();volMuted=!volMuted;applyVol();});});
 /* ---- sleep timer (wall-clock; EOT = stop after the current track ends) ---------------------- */
 /* ---- sleep timer: fades out over the final 60s instead of cutting the audio off mid-sentence, adds
    +15/+30 chips while a countdown is running, and treats any deliberate interaction DURING the fade
    as "still awake" -- it cancels the fade, restores volume, and restarts the SAME original duration
    fresh, rather than just quietly not stopping. EOT (end of track) is left as a hard stop: the track
    ending on its own already isn't an abrupt cutoff, so there's nothing to fade. ---- */
-let sleepAt=null,sleepEot=false,sleepTick=null,sleepOrigMin=null,sleepFading=false,sleepBaseVol=null;
+/* The fade is a MULTIPLIER (sleepCoef), not a volume snapshot. The old sleepBaseVol was captured once
+   at fade start, so any volume change during the final 60s was overwritten by the next 1Hz tick and
+   then "restored" away at the end -- silently discarding the user's own adjustment. As an independent
+   term in applyVol() a mid-fade slider drag now composes with the fade instead of fighting it, and
+   because the fade rides on BUS it covers the Kasane layer too rather than only the main track. */
+let sleepAt=null,sleepEot=false,sleepTick=null,sleepOrigMin=null,sleepFading=false;
 const SLEEP_FADE_MS=60000;
 function setSleep(min,keepOrig){
   clearInterval(sleepTick);sleepAt=null;sleepEot=false;
@@ -2653,25 +2916,29 @@ function setSleep(min,keepOrig){
 function sleepTickFn(){
   const ms=sleepAt-Date.now();
   if(ms<=0){clearInterval(sleepTick);sleepFinish();return;}
-  if(ms<=SLEEP_FADE_MS&&!sleepFading){sleepFading=true;sleepBaseVol=au.volume;}
-  if(sleepFading)au.volume=sleepBaseVol*Math.max(0,Math.min(1,ms/SLEEP_FADE_MS));
+  if(ms<=SLEEP_FADE_MS&&!sleepFading)sleepFading=true;
+  if(sleepFading){sleepCoef=Math.max(0,Math.min(1,ms/SLEEP_FADE_MS));applyVol();}
   $('fpsleeplbl').textContent=ms>SLEEP_FADE_MS?Math.ceil(ms/60000)+'m':Math.ceil(ms/1000)+'s';
 }
 function sleepFinish(){
   au.pause();
-  if(sleepBaseVol!=null)au.volume=sleepBaseVol;   // restore for whenever playback resumes
-  sleepFading=false;sleepBaseVol=null;
+  if(typeof kasPause==='function')kasPause();     // the layer sleeps too, or it plays all night
+  sleepFading=false;sleepCoef=1;applyVol();       // restore for whenever playback resumes
   setSleep(0);
 }
-function endSleepFade(){if(sleepBaseVol!=null)au.volume=sleepBaseVol;sleepFading=false;sleepBaseVol=null;}
+function endSleepFade(){sleepFading=false;sleepCoef=1;applyVol();}
 function extendSleep(min){
   if(!sleepAt)return;
   endSleepFade();sleepAt+=min*60000;sleepTickFn();
   toast('+'+min+'m added');
 }
 function renderSleepExtend(){$('sleepExtWrap').style.display=(sleepAt&&!sleepEot)?'':'none';}
-function sleepActivityReset(){
+function sleepActivityReset(e){
   if(!sleepFading)return;
+  // Adjusting the mix is not "still awake". Range inputs fire a click on mouse-up, so without this a
+  // pan or level nudge during the fade would cancel the timer and silently restart the full duration.
+  // One attribute on each surface root is enough -- closest() walks ancestors.
+  if(e&&e.target&&e.target.closest&&e.target.closest('[data-nosleepwake]'))return;
   endSleepFade();
   toast('Still there? Sleep timer reset to '+sleepOrigMin+'m');
   setSleep(sleepOrigMin,true);
@@ -2766,26 +3033,21 @@ $('fpspeed').addEventListener('click',e=>{e.stopPropagation();$('fpspeed').paren
 $('fpspeedmenu').addEventListener('click',e=>{const b=e.target.closest('b');if(!b)return;
   setSpeed(parseFloat(b.getAttribute('data-r')));$('fpspeed').parentNode.classList.remove('open');});
 document.addEventListener('click',e=>{if(!e.target.closest('.fpspeedwrap'))$('fpspeed').parentNode.classList.remove('open');});
-/* ---- EQ presets via Web Audio (lazy singleton; MediaElementSource is ONE-SHOT per element) ---- */
+/* ---- EQ presets via Web Audio -----------------------------------------------------------------
+   The graph itself now lives in the Kasane engine block above. The old buildEqGraph() guarded on
+   `if(AC||eqBroken)` -- conflating "a context exists" with "the EQ is built". Once anything else
+   could create a context (a Kasane layer, a main-track pan), that guard returned early forever, EQF
+   stayed null, applyEq's `if(EQF)` silently no-opped, and the chips lit up while doing nothing at
+   all. Three separate idempotency questions now get three separate guards: ensureAC / captureAu /
+   ensureEq. Standard still builds nothing. --------------------------------------------------- */
 const EQ_PRESETS=[['Standard',[0,0,0,0]],['Ear focus',[-2,0,3,1]],['Bass boost',[6,0,0,0]],
   ['Treble boost',[0,0,0,5]],['Immersive',[3,-1,0,2]],['Relax',[1,0,0,-4]]];
-let AC=null,EQF=null,eqName=localStorage.getItem('sasa_eq')||'Standard',eqBroken=false;
-function buildEqGraph(){
-  if(AC||eqBroken)return AC;
-  try{
-    AC=new (window.AudioContext||window.webkitAudioContext)();
-    const src=AC.createMediaElementSource(au);            // from here au ONLY plays through the graph
-    const types=['lowshelf','peaking','peaking','highshelf'],freqs=[100,1000,3000,8000];
-    EQF=types.map((t,i)=>{const f=AC.createBiquadFilter();f.type=t;f.frequency.value=freqs[i];if(t==='peaking')f.Q.value=1;f.gain.value=0;return f;});
-    src.connect(EQF[0]);for(let i=0;i<EQF.length-1;i++)EQF[i].connect(EQF[i+1]);
-    EQF[EQF.length-1].connect(AC.destination);            // Standard = all gains 0 = the bypass path (never disconnect)
-    return AC;
-  }catch(e){eqBroken=true;AC=null;EQF=null;toast('EQ not available in this browser');return null;}
-}
+let eqName=localStorage.getItem('sasa_eq')||'Standard';
+function buildEqGraph(){return ensureEq();}              // kept: applyEq() and armEq still call it
 function applyEq(name){
   const p=EQ_PRESETS.find(x=>x[0]===name)||EQ_PRESETS[0];eqName=p[0];
   try{localStorage.setItem('sasa_eq',eqName);}catch(e){}
-  if(eqName!=='Standard'){const ctx=buildEqGraph();if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});}
+  if(eqName!=='Standard'){ensureEq();acResume();}
   if(EQF)p[1].forEach((g,i)=>{EQF[i].gain.value=g;});
   document.querySelectorAll('#fpeqchips b').forEach(b=>b.classList.toggle('on',b.textContent===eqName));
   $('fpeq').classList.toggle('on',eqName!=='Standard');
@@ -2797,6 +3059,167 @@ document.addEventListener('click',e=>{if(!e.target.closest('.fpeqwrap'))$('fpeq'
 if(eqName!=='Standard'){$('fpeq').classList.add('on');                 // reflect saved preset immediately
   const armEq=()=>{applyEq(eqName);au.removeEventListener('play',armEq);};   // build the graph on the first play gesture
   au.addEventListener('play',armEq);}
+/* ---- Kasane (重ね) -- the layer ---------------------------------------------------------------
+   A second track under the main one, with its own pan and level. Built for binaural ASMR: an
+   ear-cleaning track hard left under a whisper hard right is a mix that exists in no single file.
+
+   THREE LAWS, in order of importance:
+   1. The layer NEVER calls playWork(). That one rule makes an entire class of bug unreachable --
+      the curId cascade, the ledger accumulator reset, the CUES/CUELOOP wipe in loadSubs, the three
+      `if(w.id!==curId)return` in-flight fetch guards, the plActive unpin, and the per-work speed
+      pref poisoning. The layer is a parasite deck, not a second first-class deck.
+   2. NO handler is ever bound to kasEl for timeupdate/pause/ended/progress. The ledger reads
+      module-scope au/curId and never asks which element fired; a second binding would double
+      _heardAccum, trip the 80%-heard auto-'listened' mark at ~40%, and double /listen beats into an
+      append-only server log that feeds the stats page. A layer with no credit is cosmetic; a
+      poisoned ledger is permanent and not undoable from the UI.
+   3. Nothing is constructed at load. See the engine block above. ------------------------------ */
+const KAS_LS='sasa_kasane';
+function kasPanLabel(v){const n=Math.round(v*100);
+  return n===0?'centre':(n<0?('L '+Math.abs(n)):('R '+n));}
+function kasSave(){try{localStorage.setItem(KAS_LS,JSON.stringify(
+  {id:KAS.id,pan:KAS.pan,gain:KAS.gain,follow:KAS.follow,panA:KAS.panA}));}catch(e){}}
+function kasStart(w){
+  if(!w)return;
+  if(!ensureKasChain()){toast('Layering not available in this browser');return;}
+  KAS.id=w.id;KAS.title=titleOf(w);KAS.armed=true;KAS.autoPaused=false;
+  KAS._stopping=false;
+  kasEl.src='/audio?id='+encodeURIComponent(w.id);
+  acResume();
+  clearTimeout(KAS._stall);
+  KAS._stall=setTimeout(()=>{if(!KAS.playing)toast('Layer is taking a while to start…');},8000);
+  kasEl.play().then(()=>{
+    KAS.playing=true;clearTimeout(KAS._stall);renderKas();
+  }).catch(()=>{
+    KAS.playing=false;renderKas();toast('Tap play once, then start the layer');
+  });
+  applyKas();kasSave();renderKas();
+}
+function kasResume(){
+  if(!KAS.id)return;
+  if(!ensureKasChain())return;
+  if(!kasEl.getAttribute('src')){const w=ALL.find(x=>x.id===KAS.id);if(w){kasStart(w);return;}}
+  acResume();
+  kasEl.play().then(()=>{KAS.playing=true;KAS.autoPaused=false;renderKas();}).catch(()=>{});
+}
+function kasPause(){
+  if(!KAS.playing)return;
+  try{kasEl.pause();}catch(e){}
+  KAS.playing=false;renderKas();
+}
+function kasStop(){
+  KAS._stopping=true;                     // suppresses the error handler below during teardown
+  clearTimeout(KAS._stall);
+  try{kasEl.pause();}catch(e){}
+  try{kasEl.removeAttribute('src');kasEl.load();}catch(e){}   // release the server's runspace slot now
+  KAS.id=null;KAS.title='';KAS.playing=false;KAS.armed=false;KAS.autoPaused=false;
+  setTimeout(()=>{KAS._stopping=false;},0);
+  kasSave();renderKas();
+}
+/* Guarded: kasStop() clears src and calls load(), which on some engines fires 'error' for a load
+   with no candidate resource -- unguarded that is error -> kasStop -> load -> error forever. */
+kasEl.addEventListener('error',()=>{
+  if(KAS._stopping||!kasEl.getAttribute('src'))return;
+  clearTimeout(KAS._stall);toast('Layer failed to load');kasStop();
+});
+function renderKas(){
+  const on=!!KAS.id;
+  const strip=$('kasstrip');
+  if(strip){strip.classList.toggle('up',on);
+    $('kasstriptitle').textContent=KAS.title||'';
+    $('kasstrippan').textContent=(KAS.playing?'':'paused · ')+kasPanLabel(KAS.pan);}
+  const badge=document.querySelector('#fpkas .kas-badge');
+  if(badge)badge.classList.toggle('on',on);
+  const fk=$('fpkas');if(fk)fk.classList.toggle('on',on);
+  const dB=$('kasdeckB');if(dB)dB.classList.toggle('empty',!on);
+  const sub=$('kasdeckBsub');
+  if(sub)sub.textContent=on?(KAS.title+(KAS.playing?'':' — paused')):'no layer — pick a track below';
+  const pa=$('kaspanA'),pav=$('kaspanAval'),pb=$('kaspanB'),pbv=$('kaspanBval'),
+        gb=$('kasgainB'),gbv=$('kasgainBval');
+  if(pa){pa.value=Math.round(KAS.panA*100);pav.textContent=kasPanLabel(KAS.panA);}
+  if(pb){pb.value=Math.round(KAS.pan*100);pbv.textContent=kasPanLabel(KAS.pan);}
+  if(gb){gb.value=Math.round(KAS.gain*100);gbv.textContent=Math.round(KAS.gain*100)+'%';}
+  const mb=$('kasmuteB');if(mb)mb.textContent=KAS.muted?'unmute layer':'mute layer';
+  const fb=$('kasfollow');if(fb)fb.textContent='follow transport: '+(KAS.follow?'on':'off');
+  const aSub=$('kasdeckAsub');
+  if(aSub){const w=ALL.find(x=>x.id===curId);aSub.textContent=w?titleOf(w):'nothing playing';}
+  if($('kasnoteA'))$('kasnoteA').innerHTML=kasNote(ALL.find(x=>x.id===curId));
+  if($('kasnoteB'))$('kasnoteB').innerHTML=kasNote(ALL.find(x=>x.id===KAS.id));
+  if(auPanBroken&&pa)pa.disabled=true;
+  if(kasPanBroken&&pb)pb.disabled=true;
+}
+/* lrbal is an UNSIGNED magnitude (analyze_audio.py stores abs(L-R)), so it can say HOW far
+   off-centre a recording already is but never WHICH side. Stating a direction here would be a coin
+   flip that half the time pushes the pan further into the already-loud ear -- so we don't. */
+function kasNote(w){
+  if(!w)return '';
+  const bits=[];
+  if(w.ch===1)bits.push('mono source — panning moves the whole track');
+  if(w.lrbal!=null&&w.lrbal>6)bits.push('already '+w.lrbal.toFixed(1)+' dB off-centre in the file; your pan stacks on top');
+  return bits.join(' · ');
+}
+function kasSetPan(v,deck){
+  v=Math.max(-1,Math.min(1,v));
+  if(deck==='A'){KAS.panA=v;if(v!==0&&!AUPAN&&!auPanBroken){
+      if(ensureAuPan())toast('Stereo engine on for the main track');}
+    applyPanA();}
+  else{KAS.pan=v;applyKas();}
+  kasSave();renderKas();
+}
+function kasPickList(q){
+  q=(q||'').trim().toLowerCase();
+  // kind!=='video' (no visual stage for a layer) and id!==curId (layering a track over itself is
+  // a second stream of the same file for no benefit)
+  let pool=ALL.filter(w=>w.kind!=='video'&&w.id!==curId);
+  if(q)pool=pool.filter(w=>((w.title||'')+' '+(w.ja||'')+' '+(w.creator||'')+' '+((w.tags||[]).join(' '))).toLowerCase().includes(q));
+  return pool.slice(0,60);
+}
+function renderKasList(){
+  const rows=kasPickList($('kassearch')?$('kassearch').value:'');
+  $('kaslist').innerHTML=rows.length?rows.map(w=>
+    `<div class="ksrow" data-id="${esc(w.id)}"><b>${esc(titleOf(w))}</b><i>${esc(w.creator||'')}</i></div>`).join('')
+    :'<div class="ksrow"><b style="color:var(--dim)">no match</b></div>';
+}
+function openKasMix(){modal('kasmix',true);renderKas();renderKasList();}
+/* --- wiring --- */
+if($('fpkas'))$('fpkas').addEventListener('click',e=>{e.stopPropagation();openKasMix();});
+if($('kasx'))$('kasx').addEventListener('click',()=>modal('kasmix',false));
+if($('kasstripmix'))$('kasstripmix').addEventListener('click',openKasMix);
+if($('kasstripstop'))$('kasstripstop').addEventListener('click',kasStop);
+if($('kasstop2'))$('kasstop2').addEventListener('click',kasStop);
+if($('kassearch'))$('kassearch').addEventListener('input',renderKasList);
+if($('kaslist'))$('kaslist').addEventListener('click',e=>{
+  const r=e.target.closest('.ksrow');if(!r||!r.getAttribute('data-id'))return;
+  const w=ALL.find(x=>x.id===r.getAttribute('data-id'));if(w)kasStart(w);});
+if($('kaspanA'))$('kaspanA').addEventListener('input',()=>kasSetPan($('kaspanA').value/100,'A'));
+if($('kaspanB'))$('kaspanB').addEventListener('input',()=>kasSetPan($('kaspanB').value/100,'B'));
+if($('kasgainB'))$('kasgainB').addEventListener('input',()=>{
+  KAS.gain=Math.max(0,Math.min(1,$('kasgainB').value/100));KAS.muted=false;applyKas();kasSave();renderKas();});
+if($('kaschipsA'))$('kaschipsA').addEventListener('click',e=>{
+  const b=e.target.closest('b');if(b)kasSetPan(parseInt(b.getAttribute('data-pan'),10)/100,'A');});
+if($('kaschipsB'))$('kaschipsB').addEventListener('click',e=>{
+  const b=e.target.closest('b');if(b)kasSetPan(parseInt(b.getAttribute('data-pan'),10)/100,'B');});
+if($('kasmuteB'))$('kasmuteB').addEventListener('click',()=>{KAS.muted=!KAS.muted;applyKas();renderKas();});
+if($('kasfollow'))$('kasfollow').addEventListener('click',()=>{KAS.follow=!KAS.follow;kasSave();renderKas();});
+/* Follow-transport, both halves. The 'play' mirror is not optional: five of the six au.play() call
+   sites (video cover click, transcript tap-to-seek, reading-mode seek, cue-list seek) bypass the
+   transport helpers entirely, so a pause-only binding would strand the layer silent for the rest of
+   the session with no way to notice why. */
+au.addEventListener('pause',()=>{
+  if(KAS.follow&&KAS.playing){KAS.autoPaused=true;kasPause();}});
+au.addEventListener('play',()=>{
+  if(KAS.follow&&KAS.autoPaused){KAS.autoPaused=false;kasResume();}});
+(function kasInit(){
+  let s=null;try{s=JSON.parse(localStorage.getItem(KAS_LS)||'null');}catch(e){}
+  if(!s)return;
+  if(typeof s.pan==='number')KAS.pan=s.pan;
+  if(typeof s.gain==='number')KAS.gain=s.gain;
+  if(typeof s.panA==='number')KAS.panA=s.panA;
+  if(typeof s.follow==='boolean')KAS.follow=s.follow;
+  // The remembered id is a CONVENIENCE for the picker, never an autostart: no audio may begin
+  // without a user gesture, and a persisted id must never hijack the play button (see below).
+  renderKas();
+})();
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   // When embedded in the /app shell, playback is the shell's -- this page's own transport drives a
   // dead hidden <audio>, and step() with an unset curId would post "play QUEUE[0]" to the shell,
@@ -2805,9 +3228,14 @@ document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   if(e.code==='Escape'){if(ccOpen){toggleCC();}else if(fpOpen){closeFull();}return;}   // CC first, then overlay
   if(e.code==='Space'){e.preventDefault();$('pp').click();}
   else if(e.code==='ArrowRight')step(1);else if(e.code==='ArrowLeft')step(-1);
-  else if(e.code==='ArrowUp'){e.preventDefault();volSet(au.volume+.05);}
-  else if(e.code==='ArrowDown'){e.preventDefault();volSet(au.volume-.05);}
-  else if(e.code==='KeyM'){au.muted=!au.muted;volIcon();}
+  // Shift+arrows trim the LAYER. Must precede the bare-arrow cases or those swallow the event.
+  else if(e.code==='ArrowUp'&&e.shiftKey&&KAS.id){e.preventDefault();
+    KAS.gain=Math.min(1,KAS.gain+.05);KAS.muted=false;applyKas();kasSave();renderKas();}
+  else if(e.code==='ArrowDown'&&e.shiftKey&&KAS.id){e.preventDefault();
+    KAS.gain=Math.max(0,KAS.gain-.05);applyKas();kasSave();renderKas();}
+  else if(e.code==='ArrowUp'){e.preventDefault();volSet(volMaster+.05);}    // volMaster, not au.volume:
+  else if(e.code==='ArrowDown'){e.preventDefault();volSet(volMaster-.05);}  // au.volume is pinned to 1
+  else if(e.code==='KeyM'){volMuted=!volMuted;applyVol();}                  // once the deck is captured
   else if(e.code==='KeyJ')seekBy(e.shiftKey?-30:-SEEK_STEP);else if(e.code==='KeyL')seekBy(e.shiftKey?30:SEEK_STEP);   // YouTube-style seek; +Shift = bigger jump
   else if(e.code==='KeyS')setShuffle(!SHUFFLE);
   else if(e.code==='KeyR')cycleRepeat();
@@ -2825,6 +3253,9 @@ document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
   else if(e.code==='KeyN'&&ccOpen){if(e.shiftKey)nextTrigJump();else nextCueJump();}
   else if(e.code==='KeyA'&&ccOpen)dropBookmark();
   else if(e.code==='KeyO'&&ccOpen)toggleCueLoop();
+  else if(e.code==='KeyG'){e.preventDefault();openKasMix();}                      // Kasane mixer
+  else if(e.code==='Comma'&&KAS.id){e.preventDefault();kasSetPan(KAS.pan-0.1,'B');}   // layer pan L
+  else if(e.code==='Period'&&KAS.id){e.preventDefault();kasSetPan(KAS.pan+0.1,'B');}  // layer pan R
   else if(e.key==='?'){e.preventDefault();toggleShortcutsHelp();}});
 function jumpPct(n){if(!au.duration)return;au.currentTime=au.duration*n/10;}
 function stepSpeed(dir){
@@ -3176,6 +3607,8 @@ au.addEventListener('timeupdate',()=>{
     ['H','like / unlike the playing work'],['N','next subtitle cue'],['Shift+N','next trigger marker'],
     ['B','blur / reveal the EN line (transcript open)'],['Ctrl/⌘+K','focus transcript search'],
     ['A','bookmark the active cue'],['O','loop the active cue (Shift+click a cue to extend)'],
+    ['G','Kasane — layer a second track'],[', / .','pan the layer left / right'],
+    ['Shift+↑ / ↓','layer level up / down'],
     ['?','this cheat-sheet'],['Esc','close transcript / fullscreen'],
   ];
   const ov=document.createElement('div');ov.className='shcut-ovl';

@@ -1927,6 +1927,7 @@ function Get-Library {
             $row = [ordered]@{ id = $p.Name; creator = $v.creator; base = $base; ja = $base
                     title = $(if ($en) { $en } else { $base }); tags = $wtags
                     rms = $v.rmsDb; width = $v.stereoWidthDb; silence = $v.silenceRatio; dur = $v.durationSec
+                    lrbal = $v.lrBalanceDb; ch = $v.channels
                     kind = $(if ($script:VidExt -contains [IO.Path]::GetExtension($p.Name).ToLower()) { 'video' } else { 'audio' })
                     thumb = '/thumb?id=' + [uri]::EscapeDataString($p.Name) }
             if ($prodMap.Count -and (Test-DLsiteAudioId $p.Name)) {
@@ -3517,7 +3518,10 @@ function Start-Server {
     $streamFnDefs = ('Resolve-AudioPath', 'Get-AudioContentType', 'Send-AudioFile' | ForEach-Object {
             "function $_ {`r`n$((Get-Item "Function:\$_").Definition)`r`n}" }) -join "`r`n"
     $streamScript = "param(`$c, `$ArchiveRoot)`r`n$streamFnDefs`r`ntry { Send-AudioFile `$c } catch {} finally { try { `$c.Response.OutputStream.Close() } catch {} }"
-    $streamPool = [runspacefactory]::CreateRunspacePool(1, 4); $streamPool.Open()
+    # 12, not 4: Kasane layering plays two decks at once, and a slow-reading client pins its slot until
+    # its next 128KB write throws -- so a seek transiently double-occupies. 4 was already tight for one
+    # deck plus the /app shell plus a second LAN device; two decks would stall on the 5th request.
+    $streamPool = [runspacefactory]::CreateRunspacePool(1, 12); $streamPool.Open()
     $streamJobs = [System.Collections.Generic.List[object]]::new()
     try {
         while ($listener.IsListening) {
