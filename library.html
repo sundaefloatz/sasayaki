@@ -289,7 +289,11 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
   background:color-mix(in srgb,var(--bg) 98%,transparent);border:1px solid var(--line2);
   border-radius:8px;padding:9px 10px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .pvol:hover .volpop,.pvol:focus-within .volpop{display:block}
-.prange.vol{flex:none;width:76px}
+/* .prange itself is background:transparent (deliberate -- the seek bar is overlaid on the waveform
+   canvas), but the volume slider has no canvas underneath it, so without its own track it rendered
+   as a bare floating thumb with nothing to show its position against. Restore a visible track,
+   matching .fprange's (the full-player slider's) rgba(255,255,255,.16). */
+.prange.vol{flex:none;width:76px;background:rgba(255,255,255,.16)}
 /* desktop: the mini volume is an ALWAYS-VISIBLE inline slider, not a hover popup */
 @media(min-width:820px){.volpop{position:static;display:block;background:none;border:none;padding:0;box-shadow:none}
   .prange.vol{width:60px}}
@@ -561,6 +565,7 @@ html[data-embedded="1"] #kasmix,html[data-embedded="1"] #kasstrip{display:none!i
     </div>
     <div class="pext" id="pext">
       <button class="pbtn" id="extbtn" title="external player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg></button>
+      <button class="pbtn" id="mpkas" style="position:relative" title="Kasane — layer a second track (G)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 14 9 5 9-5"/></svg><i class="kas-badge"></i></button>
       <button class="pbtn cc" id="ccbtn" title="subtitles / transcript">CC</button>
       <div class="opts">
         <b data-act="default">Open in default player<small>system media app · host machine</small></b>
@@ -1091,23 +1096,26 @@ function seedOf(s){let h=2166136261>>>0;for(let i=0;i<(s||'x').length;i++){h^=s.
 /* no-cover placeholder: a branded creator-pfp treatment (replaces the old "no thumbnail" broken-
    image icon). Per-creator hue gradient + the creator's CIRCULAR avatar (or a colour-matched
    initial monogram when there's no _avatar.jpg) — the centred circle reads as a deliberate
-   placeholder, never mistaken for a real edge-to-edge cover. */
+   placeholder, never mistaken for a real edge-to-edge cover. The avatar is the HERO of the
+   fallback (bigger circle, soft glow wash behind it) rather than a small badge on a "no cover"
+   caption — a missing thumb should read as "creator card", not "broken image". */
 function _hueOf(s){let h=0;for(let i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
 const _pfpCache={};   // creator -> Image | 'loading' | false(no pfp)
 function _paintCover(cv,w,im){
   const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,cr=(w&&w.creator)||'';
-  const h=_hueOf(cr),cx=W/2,cy=H*.43,R=W*.23;
-  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,W*.72);
-  g.addColorStop(0,'hsl('+h+',40%,19%)');g.addColorStop(1,'hsl('+((h+28)%360)+',36%,7%)');
+  const h=_hueOf(cr),cx=W/2,cy=H*.46,R=W*.31;
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,W*.75);
+  g.addColorStop(0,'hsl('+h+',42%,20%)');g.addColorStop(1,'hsl('+((h+28)%360)+',36%,7%)');
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  const glow=ctx.createRadialGradient(cx,cy,R*.55,cx,cy,R*1.55);   // soft wash behind the circle, hero treatment
+  glow.addColorStop(0,'hsla('+h+',70%,60%,.28)');glow.addColorStop(1,'hsla('+h+',70%,60%,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,R*1.55,0,7);ctx.fill();
   if(im){ ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.clip();ctx.drawImage(im,cx-R,cy-R,R*2,R*2);ctx.restore(); }
   else{  ctx.fillStyle='hsl('+h+',42%,15%)';ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.fill();
          ctx.fillStyle='hsl('+h+',52%,74%)';ctx.textAlign='center';ctx.textBaseline='middle';
          ctx.font='700 '+Math.round(R*1.05)+'px ui-sans-serif,system-ui,sans-serif';
          ctx.fillText((cr.trim()[0]||'♪'),cx,cy+R*.05); }
   ctx.strokeStyle='hsla('+h+',60%,72%,.45)';ctx.lineWidth=W*.011;ctx.beginPath();ctx.arc(cx,cy,R+W*.022,0,7);ctx.stroke();
-  ctx.fillStyle='rgba(255,255,255,.30)';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='600 '+Math.round(W*.045)+'px ui-monospace,monospace';ctx.fillText('no cover',cx,H*.82);
 }
 function cover(cv,w){
   const cr=(w&&w.creator)||'',c=_pfpCache[cr];
@@ -1439,8 +1447,12 @@ function collapseGroups(list){
   const idx={},units=[];
   for(const w of list){
     if(!w.grp){units.push(w);continue;}
-    let u=idx[w.grp];
-    if(!u){u={group:true,grp:w.grp,kind:w.grpkind,gtitle:w.grptitle||'',rep:w,members:[w]};idx[w.grp]=u;units.push(u);}
+    // DLsite 'album' rows collapse to the PRODUCT (one card per RJ, not one per variant subfolder);
+    // community 'version' rows keep the server's leaf-dir key, unchanged.
+    const pk=(w.grpkind==='album')?dlProductKey(w.id):null;
+    const key=pk?('P|'+pk):w.grp;
+    let u=idx[key];
+    if(!u){u={group:true,grp:w.grp,pkey:pk,kind:w.grpkind,gtitle:w.grptitle||'',rep:w,members:[w]};idx[key]=u;units.push(u);}
     else u.members.push(w);
   }
   return units.map(u=>(u.group&&u.members.length<2)?u.members[0]:u);
@@ -1593,21 +1605,23 @@ function buildGroupCard(u){
   const card=document.createElement('div');card.className='card grp'+(rep.pending?' pending':'');card.dataset.grp=u.grp;
   const label=u.kind==='album'?`album · ${u.members.length} tracks`:`${u.members.length} versions`;
   const gt=u.gtitle||titleOf(rep);
+  const total=u.kind==='album'?u.members.reduce((s,w)=>s+(w.dur||0),0):rep.dur;   // product cards sum every member's duration, not just rep's
   card.innerHTML=`<div class="art">
     <canvas width="320" height="320"></canvas>
     <img class="thumb" alt="" decoding="async">
     <div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
     <span class="grp-badge">${u.kind==='album'?'&#9636;':'&#10063;'} ${u.members.length}</span>
-    ${rep.dur?`<span class="dur-badge">${fmtDur(rep.dur)}</span>`:''}</div>
+    ${total?`<span class="dur-badge">${fmtDur(total)}</span>`:''}</div>
   <div class="cinfo">
     <a class="ccreator" href="/wiki#${encodeURIComponent(rep.creator)}" title="${esc(rep.creator)} — click for a quick profile, or open wiki">${esc(rep.creator)}</a>
     <div class="ctitle">${esc(gt)}</div>
     <div class="ctags"><span class="ctag grp-count">${label}</span></div>
   </div>`;
   const art=card.querySelector('.art');art._w=rep;
-  art.addEventListener('click',()=>window.openGroup&&window.openGroup(u.grp));
+  const openThis=()=>{if(u.pkey&&window.openProduct)window.openProduct(u.pkey);else window.openGroup&&window.openGroup(u.grp);};
+  art.addEventListener('click',openThis);
   card.querySelector('.ccreator').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.openCreatorBox(rep,e.currentTarget);});
-  card.querySelector('.cinfo').addEventListener('click',e=>{if(e.target.closest('.ccreator'))return;window.openGroup&&window.openGroup(u.grp);});
+  card.querySelector('.cinfo').addEventListener('click',e=>{if(e.target.closest('.ccreator'))return;openThis();});
   return card;
 }
 /* infinite scroll: render the next BATCH of ORDERED into the grid; the #pager element
@@ -1951,7 +1965,28 @@ function buildSug(){const dl=document.getElementById('searchsug');if(!dl)return;
     .grow .gd{font:10px var(--mono);color:var(--dim);flex:none}
     .grow .ghide,.grow .gdel{flex:none;font:9px var(--mono);text-transform:uppercase;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:transparent;cursor:pointer;color:var(--muted)}
     .grow .ghide:hover{color:var(--txt);background:var(--a08)}
-    .grow .gdel{color:#ff7a7a;border-color:rgba(241,90,95,.35)}.grow .gdel:hover{background:rgba(241,90,95,.12)}`;
+    .grow .gdel{color:#ff7a7a;border-color:rgba(241,90,95,.35)}.grow .gdel:hover{background:rgba(241,90,95,.12)}
+    /* ---- DLsite product explorer (file-explorer drill-in for a whole product) ---- */
+    .pxmodal{background:var(--surf);border:1px solid var(--line2);border-radius:16px;width:min(680px,94vw);max-height:86vh;display:flex;flex-direction:column;overflow:hidden}
+    .pxh{display:flex;gap:14px;padding:16px 18px;border-bottom:1px solid var(--line)}
+    .pxjacket{width:74px;height:74px;border-radius:10px;object-fit:cover;flex:none;background:var(--surf2);border:1px solid var(--line)}
+    .pxt1{font:700 15px var(--disp);line-height:1.35}
+    .pxsub{font:11px var(--mono);color:var(--dim);margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .pxsub a{color:var(--pk2);text-decoration:none}
+    .pxbtn{font:600 10px var(--mono);padding:6px 11px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer}
+    .pxbtn:hover{color:var(--txt);background:var(--a04)}
+    .pxx{margin-left:auto;cursor:pointer;color:var(--muted);font-size:19px}
+    .pxcrumbs{display:flex;gap:2px;align-items:center;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid var(--line);font:11px var(--mono);color:var(--dim)}
+    .pxcrumbs .c{cursor:pointer;color:var(--muted);padding:2px 7px;border-radius:6px}
+    .pxcrumbs .c:hover{background:var(--a04);color:var(--txt)}
+    .pxcrumbs .c.on{color:var(--txt);font-weight:700;cursor:default}
+    .pxlist{overflow:auto;padding:8px}
+    .pxrow{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;cursor:pointer}
+    .pxrow:hover{background:var(--a04)}
+    .pxmeta{font:10px var(--mono);color:var(--dim);flex:none}
+    .pxchev{color:var(--dim);flex:none}
+    .grow.on .gt{color:var(--pk2);font-weight:700}
+    .grow.whidrow{opacity:.55}`;
   document.head.appendChild(gst);
   const govl=document.createElement('div');govl.className='ovl';
   govl.innerHTML=`<div class="gmodal"><div class="gh"><div class="gt1"><span id="gtitle"></span><span class="x" id="gx">×</span></div><div class="gs1" id="gsub"></div></div><div class="glist" id="glist"></div></div>`;
@@ -1973,6 +2008,134 @@ function buildSug(){const dl=document.getElementById('searchsug');if(!dl)return;
       row.querySelector('.gdel').addEventListener('click',async()=>{if(!confirm('Move this to trash?\nReversible — restore from 🗑 Trash anytime.'))return;await post('/library/delete',{ids:[id]});await refresh();window.openGroup(grp);});
     });
     govl.classList.add('on');
+  };
+  /* ---- DLsite product explorer: file-explorer drill-in for one whole product (one RJ code),
+     replacing the old "one card per variant subfolder" behavior. Ids already encode the tree:
+     DLsite/Audio/<circle>/<product>/[<sub>/[<sub2>/]]<file> -- no server change needed. The
+     server's per-track mp3/wav dedupe means survivors can straddle format-named dirs (mp3/, WAV/,
+     MP3_SEあり/), so sibling dirs differing ONLY by a format token are MERGED into one node (digits
+     kept in the merge key, so Part1/Part2 never wrongly collapse); dirs that are PURELY a format
+     wrapper (nothing left after stripping the token) are HOISTED out of the path entirely. ---- */
+  function isFormatDir(n){return /mp3|wav|flac|m4a/i.test(n)&&
+    String(n).toLowerCase().replace(/mp3|wav|flac|m4a/g,'').replace(/[0-9【】\[\]（）()_\-\\\/. ]/g,'')==='';}
+  function pxMergeKey(n){return String(n).toLowerCase().replace(/mp3|wav|flac|m4a/g,'')
+    .replace(/[【】\[\]（）()]/g,'').replace(/[_\-. ]+/g,'').trim();}
+  function pxCleanName(n){const c=String(n).replace(/mp3|wav|flac|m4a/gi,'')
+    .replace(/[【】\[\]（）()]/g,'').replace(/^[_\-. ]+|[_\-. ]+$/g,'');return c||n;}
+  function buildProductTree(pkey){
+    const mem=ALL.filter(w=>dlProductKey(w.id)===pkey);
+    const mk=(name,key)=>({name,key,names:{},dirs:new Map(),tracks:[]});
+    const root=mk('',null);
+    for(const w of mem){
+      const segs=String(w.id).split(/[\\/]/).filter(Boolean);
+      let node=root;
+      for(const raw of segs.slice(4,-1)){          // 5-seg id -> empty slice -> track lands at root
+        if(isFormatDir(raw))continue;               // hoist pure format wrapper dirs
+        const k=pxMergeKey(raw)||raw.toLowerCase();
+        let ch=node.dirs.get(k);
+        if(!ch){ch=mk(raw,k);node.dirs.set(k,ch);}
+        ch.names[raw]=(ch.names[raw]||0)+1;
+        node=ch;                                    // 7-seg ids recurse a second level naturally
+      }
+      node.tracks.push(w);
+    }
+    (function fin(n){
+      if(Object.keys(n.names).length>1)n.name=pxCleanName(Object.keys(n.names)[0]);   // merged variant dirs -> cleaned label
+      n.tracks.sort((a,b)=>{const na=trackNo(a),nb=trackNo(b);   // same comparator as trackSiblings
+        if(na!=null&&nb!=null)return na-nb;return String(a.base).localeCompare(String(b.base));});
+      n.dirList=[...n.dirs.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+      n.dirList.forEach(fin);
+      n.count=n.tracks.length+n.dirList.reduce((s,d)=>s+d.count,0);
+      n.durTot=n.tracks.reduce((s,w)=>s+(w.dur||0),0)+n.dirList.reduce((s,d)=>s+d.durTot,0);
+    })(root);
+    return {root,mem};
+  }
+  function flatTracks(n){const out=[];n.dirList.forEach(d=>out.push(...flatTracks(d)));return out.concat(n.tracks);}
+
+  const pxovl=document.createElement('div');pxovl.className='ovl';
+  pxovl.innerHTML=`<div class="pxmodal">
+    <div class="pxh"><img class="pxjacket" alt="" id="pxjacket">
+      <div style="min-width:0;flex:1"><div class="pxt1" id="pxtitle"></div><div class="pxsub" id="pxsub"></div></div>
+      <span class="pxx" id="pxx">×</span></div>
+    <div class="pxcrumbs" id="pxcrumbs"></div>
+    <div class="pxlist" id="pxlist"></div>
+  </div>`;
+  document.body.appendChild(pxovl);
+  const pxjacket=pxovl.querySelector('#pxjacket'),pxtitle=pxovl.querySelector('#pxtitle'),
+        pxsub=pxovl.querySelector('#pxsub'),pxcrumbs=pxovl.querySelector('#pxcrumbs'),pxlist=pxovl.querySelector('#pxlist');
+  pxovl.querySelector('#pxx').addEventListener('click',()=>pxovl.classList.remove('on'));
+  pxovl.addEventListener('click',e=>{if(e.target===pxovl)pxovl.classList.remove('on');});
+
+  let pxKey=null,pxPath=[];
+  function pxCrumbNames(root,path){const names=[];let n=root;for(const k of path){n=n.dirs.get(k);if(!n)break;names.push(n.name);}return names;}
+
+  function renderPx(root,node,mem){
+    const rep=mem[0],dlp=typeof dlsiteProductFor==='function'?dlsiteProductFor(rep):null;
+    const ptitle=(dlp&&dlp.title)||pxKey.split('/')[3];
+    const pcircle=(dlp&&dlp.circle)||pxKey.split('/')[2];
+    pxjacket.style.visibility='';pxjacket.onerror=()=>{pxjacket.style.visibility='hidden';};pxjacket.src=rep.thumb||'';
+    pxtitle.textContent=ptitle;
+    const rjLink=(dlp&&dlp.url)?`<a href="${esc(dlp.url)}" target="_blank" rel="noopener">${esc(dlp.rj||'DLsite')}</a>`:(dlp&&dlp.rj?esc(dlp.rj):'');
+    const ratingHtml=(dlp&&dlp.rating)?`${stars(dlp.rating)} ${dlp.rating.toFixed(1)}${dlp.dlCount?' · '+(dlp.dlCount/1000).toFixed(1)+'k DL':''}`:'';
+    const hasGallery=dlp&&(((dlp.images||[]).length)||((dlp.scripts||[]).length));
+    pxsub.innerHTML=`<span>${esc(pcircle)}</span>${rjLink?' · '+rjLink:''}${ratingHtml?' · '+ratingHtml:''}
+      <button class="pxbtn" id="pxplayall">▶ play all</button>
+      ${hasGallery?'<button class="pxbtn" id="pxgallery">🖼 gallery</button>':''}
+      <span>${root.count} tracks · ${fmtDur(root.durTot)}</span>`;
+    pxsub.querySelector('#pxplayall').onclick=()=>{const t=flatTracks(root);if(t.length){QUEUE=t;playWork(QUEUE[0]);}};
+    const gb=pxsub.querySelector('#pxgallery');if(gb)gb.onclick=()=>window.openDlGallery&&window.openDlGallery(dlp);
+
+    // breadcrumbs: product root, then one crumb per path segment
+    const names=pxCrumbNames(root,pxPath);
+    let ch=`<span class="c${pxPath.length===0?' on':''}" data-i="-1">${esc(ptitle)}</span>`;
+    names.forEach((n,i)=>{ch+=` › <span class="c${i===names.length-1?' on':''}" data-i="${i}">${esc(n)}</span>`;});
+    pxcrumbs.innerHTML=ch;
+    pxcrumbs.querySelectorAll('.c').forEach(c=>c.addEventListener('click',()=>{
+      const i=parseInt(c.getAttribute('data-i'),10);
+      pxPath=i<0?[]:pxPath.slice(0,i+1);
+      window.openProduct(pxKey,pxPath);
+    }));
+
+    // folder rows first, then track rows (reuses .grow markup/handlers from the group drawer above)
+    let rows='';
+    node.dirList.forEach(d=>{
+      rows+=`<div class="pxrow" data-dirkey="${esc(d.key)}"><button class="gplay pxfolderplay">▶</button>📁 <span class="gt">${esc(d.name)}</span><span class="pxmeta">${d.count} tracks · ${fmtDur(d.durTot)}</span><span class="pxchev">›</span></div>`;
+    });
+    node.tracks.forEach(w=>{
+      const n=trackNo(w);
+      rows+=`<div class="grow${w.id===curId?' on':''}${w.hidden?' whidrow':''}" data-id="${esc(w.id)}"><button class="gplay">▶</button><span class="gt" title="${esc(w.base)}">${n!=null?String(n).padStart(2,'0')+'. ':''}${esc(w.base)}</span><span class="gd">${w.dur?fmtDur(w.dur):''}</span><button class="ghide">${w.hidden?'unhide':'hide'}</button><button class="gdel">🗑</button></div>`;
+    });
+    pxlist.innerHTML=rows||'<div style="padding:24px;text-align:center;color:var(--dim);font:12px var(--mono)">empty</div>';
+
+    pxlist.querySelectorAll('.pxrow').forEach(row=>{
+      const dk=row.getAttribute('data-dirkey');
+      row.querySelector('.pxfolderplay').addEventListener('click',e=>{e.stopPropagation();
+        const d=node.dirs.get(dk);const t=d?flatTracks(d):[];if(t.length){QUEUE=t;playWork(QUEUE[0]);}});
+      row.addEventListener('click',()=>{pxPath=pxPath.concat([dk]);window.openProduct(pxKey,pxPath);});
+    });
+    pxlist.querySelectorAll('.grow').forEach(row=>{
+      const id=row.dataset.id,w=node.tracks.find(x=>x.id===id);if(!w)return;
+      const playThis=()=>{QUEUE=node.tracks.slice();playWork(w);
+        pxlist.querySelectorAll('.grow').forEach(r=>r.classList.toggle('on',r.dataset.id===w.id));};
+      row.querySelector('.gplay').addEventListener('click',e=>{e.stopPropagation();playThis();});
+      row.addEventListener('click',playThis);
+      row.querySelector('.ghide').addEventListener('click',async e=>{e.stopPropagation();
+        await post(w.hidden?'/library/unhide':'/library/hide',{ids:[id]});await refresh();window.openProduct(pxKey,pxPath);});
+      row.querySelector('.gdel').addEventListener('click',async e=>{e.stopPropagation();
+        if(!confirm('Move this to trash?\nReversible — restore from 🗑 Trash anytime.'))return;
+        await post('/library/delete',{ids:[id]});await refresh();window.openProduct(pxKey,pxPath);});
+    });
+  }
+
+  window.openProduct=function(pkey,path){
+    pxKey=pkey;
+    const {root,mem}=buildProductTree(pkey);
+    if(!mem.length){pxovl.classList.remove('on');render();return;}   // every member trashed/hidden away
+    let node=root;pxPath=[];
+    for(const k of (path||[])){const ch=node.dirs.get(k);if(!ch)break;node=ch;pxPath.push(k);}   // stale path -> nearest surviving ancestor
+    while(!node.tracks.length&&node.dirList.length===1){node=node.dirList[0];pxPath.push(node.key);}   // single-folder product: skip straight to tracks
+    renderPx(root,node,mem);
+    pxovl.classList.add('on');
   };
   window._mgmtInit=updateCounts;
 })();
@@ -2112,6 +2275,9 @@ const tdrawer=$('trackdrawer');let tdOpen=false,tdKey=null,plActive=null;
    made every DLsite product fall back to the generic queue list instead of its sibling tracks.
    Same Windows-path-dependency class already fixed server-side in Get-Library's grouping. */
 function productKey(id){const s=String(id).split(/[\\/]/);return s.length>=4&&s[0]==='DLsite'?s.slice(0,-1).join('/'):null;}
+/* PRODUCT-level key (DLsite/Audio/circle/product) -- vs productKey() above, which stops at the leaf
+   dir. Used to collapse variant subfolders (mp3/wav/bonus/…) into ONE grid card per product. */
+function dlProductKey(id){const s=String(id).split(/[\\/]/).filter(Boolean);return s.length>=5&&s[0]==='DLsite'?s.slice(0,4).join('/'):null;}
 /* leading track number, but the digits must END there: a date-titled file like "2024年10月11日"
    otherwise matched as track 202 (first 3 digits of the year) and every row showed a nonsense index. */
 function trackNo(w){const m=String(w.base||'').match(/^\s*(?:track|tr)?[\s_.:：]*(\d{1,3})(?=[\s_.\-:：)\]]|$)/i);return m?parseInt(m[1],10):null;}
@@ -2883,10 +3049,10 @@ const volrange=$('volrange'),fpvolrange=$('fpvolrange');
 const VOLBTNS=['volbtn','fpvolbtn'];
 function volIcon(){const ic=(volMuted||volMaster===0)?ICON_VOL_MUTE:ICON_VOL;VOLBTNS.forEach(id=>{const b=$(id);if(b)b.innerHTML=ic;});}
 function volSet(v,persist){v=Math.max(0,Math.min(1,v));volMuted=false;volMaster=v;
-  volrange.value=Math.round(v*100);if(fpvolrange)fpvolrange.value=Math.round(v*100);
+  if(volrange)volrange.value=Math.round(v*100);if(fpvolrange)fpvolrange.value=Math.round(v*100);   // volrange guarded like fpvolrange: an unguarded miss here throws at parse time (initVol runs below) and kills every script definition after it
   if(persist!==false)localStorage.setItem('sasa_vol',v);applyVol();}
 (function initVol(){let v=parseFloat(localStorage.getItem('sasa_vol'));if(!isFinite(v)||v<0||v>1)v=1;volSet(v,false);})();
-volrange.addEventListener('input',()=>volSet(volrange.value/100));
+if(volrange)volrange.addEventListener('input',()=>volSet(volrange.value/100));
 if(fpvolrange)fpvolrange.addEventListener('input',()=>volSet(fpvolrange.value/100));
 VOLBTNS.forEach(id=>{const b=$(id);if(b)b.addEventListener('click',e=>{e.stopPropagation();volMuted=!volMuted;applyVol();});});
 /* ---- sleep timer (wall-clock; EOT = stop after the current track ends) ---------------------- */
@@ -3128,9 +3294,8 @@ function renderKas(){
   if(strip){strip.classList.toggle('up',on);
     $('kasstriptitle').textContent=KAS.title||'';
     $('kasstrippan').textContent=(KAS.playing?'':'paused · ')+kasPanLabel(KAS.pan);}
-  const badge=document.querySelector('#fpkas .kas-badge');
-  if(badge)badge.classList.toggle('on',on);
-  const fk=$('fpkas');if(fk)fk.classList.toggle('on',on);
+  document.querySelectorAll('#fpkas .kas-badge, #mpkas .kas-badge').forEach(b=>b.classList.toggle('on',on));
+  ['fpkas','mpkas'].forEach(id=>{const b=$(id);if(b)b.classList.toggle('on',on);});
   const dB=$('kasdeckB');if(dB)dB.classList.toggle('empty',!on);
   const sub=$('kasdeckBsub');
   if(sub)sub.textContent=on?(KAS.title+(KAS.playing?'':' — paused')):'no layer — pick a track below';
@@ -3183,6 +3348,7 @@ function renderKasList(){
 function openKasMix(){modal('kasmix',true);renderKas();renderKasList();}
 /* --- wiring --- */
 if($('fpkas'))$('fpkas').addEventListener('click',e=>{e.stopPropagation();openKasMix();});
+if($('mpkas'))$('mpkas').addEventListener('click',e=>{e.stopPropagation();openKasMix();});
 if($('kasx'))$('kasx').addEventListener('click',()=>modal('kasmix',false));
 if($('kasstripmix'))$('kasstripmix').addEventListener('click',openKasMix);
 if($('kasstripstop'))$('kasstripstop').addEventListener('click',kasStop);
@@ -4171,10 +4337,12 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
   function closeCardMenu(){cmenu.classList.remove('show');}
   function cardMenuMain(w){
     const st=(REV[w.id]&&REV[w.id].state)||'';
+    const canLayer=w.kind!=='video'&&w.id!==curId&&typeof kasStart==='function';   // mirrors the picker eligibility rule (kasPickList)
     cmenu.innerHTML=`<button data-act="next">▶ Play next</button>
       <button data-act="last">＋ Add to queue <small>(play last)</small></button>
       <button data-act="addpl">＋ Add to playlist</button>
       <button data-act="radio">📻 Start vibe radio</button>
+      ${canLayer?'<button data-act="layer">🎚 Layer this work</button>':''}
       <button data-act="rate">★ Rate…</button>
       <button data-act="replay"${st==='replay'?' class="on"':''}>🔁 ${st==='replay'?'Unmark replay':'Mark for replay'}</button>
       <button data-act="postpone"${st==='postponed'?' class="on"':''}>⏸ ${st==='postponed'?'Unpostpone':'Postpone'}</button>
@@ -4186,6 +4354,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
       else if(act==='last'){queueAdd(w,false);closeCardMenu();}
       else if(act==='addpl')cardMenuPlaylistSub(w);
       else if(act==='radio'){startVibeRadio(w);closeCardMenu();}
+      else if(act==='layer'){kasStart(w);closeCardMenu();}   // never playWork() -- the layer's Three Laws
       else if(act==='rate')cardMenuRateSub(w);
       else if(act==='replay'){saveReview(w.id,{state:st==='replay'?'':'replay'});closeCardMenu();}
       else if(act==='postpone'){saveReview(w.id,{state:st==='postponed'?'':'postponed'});closeCardMenu();}
