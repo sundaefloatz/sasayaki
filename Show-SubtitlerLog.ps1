@@ -31,6 +31,27 @@ param(
     [int]$Port = 8787             # http port for -Serve
 )
 
+# 2026-08-12 app-folder consolidation: _data/_wiki are moving from the library root to
+# <root>\Sasayaki\ (this script's own folder). Gated on an explicit completion marker, NOT a
+# plain Test-Path existence check -- Sasayaki\_data can exist pre-migration holding unrelated
+# per-script strays with no real content yet, so an existence check would silently break every
+# route the instant this script restarts, before the migration has actually moved anything.
+# Written by the migration script as its LAST step. Mirrors paths.py's _LAYOUT_MARKER exactly.
+function Get-AppDataRoot {
+    if (-not $script:AppDataRoot) {
+        $marker = Join-Path $PSScriptRoot '_data\.layout_migrated'
+        $script:AppDataRoot = if (Test-Path -LiteralPath $marker) { Join-Path $PSScriptRoot '_data' } else { Join-Path (Split-Path $PSScriptRoot -Parent) '_data' }
+    }
+    $script:AppDataRoot
+}
+function Get-AppWikiRoot {
+    if (-not $script:AppWikiRoot) {
+        $marker = Join-Path $PSScriptRoot '_data\.layout_migrated'
+        $script:AppWikiRoot = if (Test-Path -LiteralPath $marker) { Join-Path $PSScriptRoot '_wiki' } else { Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki' }
+    }
+    $script:AppWikiRoot
+}
+
 function Get-Log([string]$p) {
     if (-not (Test-Path -LiteralPath $p)) { return @() }
     $raw = Get-Content -LiteralPath $p -Raw -ErrorAction SilentlyContinue
@@ -1217,7 +1238,7 @@ function Get-WikiState($roll) {
     # Live state of the LOCAL-LLM research wiki. METADATA ONLY: counts the
     # <creator>/<work>.md files (never reads them), reads the engine's
     # .status.json, and tails .build_log.jsonl. No research text touched.
-    $wikiDir = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki'
+    $wikiDir = Get-AppWikiRoot
     if (-not (Test-Path -LiteralPath $wikiDir)) { return $null }
     $mds = Get-ChildItem -LiteralPath $wikiDir -Recurse -Filter *.md -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notin @('INDEX.md', '_overview.md', '_profile.md') }
@@ -1323,7 +1344,7 @@ function Set-HostWritable([string]$Path) {
     # trade for "the mirror stays a mirror." No-op on Windows; best-effort everywhere.
     if ($IsLinux) { try { & chmod 666 $Path 2>$null } catch {} }
 }
-function Get-LibStatePath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\library_state.json' }
+function Get-LibStatePath { Join-Path (Get-AppDataRoot) 'library_state.json' }
 function Get-LibState {
     $p = Get-LibStatePath
     if (Test-Path -LiteralPath $p) {
@@ -1370,9 +1391,9 @@ function Test-CrossSiteRequest {
 }
 
 function Invoke-LibMutation($action, $o) {
-    $root = Split-Path $PSScriptRoot -Parent
-    $trashRoot = Join-Path $root '_data\_trash'
-    $derivedRoot = Join-Path $root '_data\derived'
+    $root = Split-Path $PSScriptRoot -Parent   # true library root -- $audSrc below needs this, NOT the app-data root
+    $trashRoot = Join-Path (Get-AppDataRoot) '_trash'
+    $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
     $st = Get-LibState
     $ids = @()
     if ($o.all -and ($action -eq 'purge' -or $action -eq 'restore')) {
@@ -1484,7 +1505,7 @@ function Invoke-SandboxPromote($o) {
                 @($parts | Where-Object { -not $_ -or $_ -match '^[.\s]+$' }).Count -gt 0) { $errs += "$id (refused: not a sandbox id)"; continue }
             $channel = $parts[2]; $fname = $parts[-1]
             $base = [IO.Path]::GetFileNameWithoutExtension($fname)
-            $srcDir = Join-Path $root (Join-Path (Join-Path '_data' $parts[1]) $channel)
+            $srcDir = Join-Path (Get-AppDataRoot) (Join-Path $parts[1] $channel)
             $destDir = Join-Path $root $channel
             if (-not ((Test-PathUnder $srcDir (Split-Path $srcDir -Parent)) -and (Test-PathUnder $destDir $root))) { $errs += "$id (refused: outside its root)"; continue }
             if (-not (Test-Path -LiteralPath $srcDir)) { $errs += "$id (source gone)"; continue }
@@ -1552,7 +1573,7 @@ function Invoke-LibRetrigger($o) {
     @{ ok = $true; done = $valid.Count; errors = @($errs); job = $jid } | ConvertTo-Json -Depth 4 -Compress
 }
 
-function Get-TitleOverridesPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\title_overrides.json' }
+function Get-TitleOverridesPath { Join-Path (Get-AppDataRoot) 'title_overrides.json' }
 function Get-NormalizedWorkId([string]$Id) {
     # work ids carry the separator of whichever OS built the index -- '\' from a Windows run, '/' from
     # the Docker core or the NAS (same reason Split-WorkId splits on [\\/]+). The override sidecar is
@@ -1626,7 +1647,7 @@ function Invoke-LibTitleOverride($o) {
 # didn't exist on the desktop, and clearing site data silently destroyed hand-curated ordering.
 # Playlists are user-authored content, so they belong next to the other user-owned state
 # (library_state.json, title_overrides.json) where the normal library backup already covers them.
-function Get-PlaylistsPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\playlists.json' }
+function Get-PlaylistsPath { Join-Path (Get-AppDataRoot) 'playlists.json' }
 function Get-Playlists {
     $p = Get-PlaylistsPath
     if (Test-Path -LiteralPath $p) {
@@ -1670,7 +1691,7 @@ function Invoke-PlaylistSave($o) {
 # stays current as new works land). Separate store from regular playlists.json since the value shape
 # is a rule object, not an array of ids -- keeping them apart means neither's save path has to guess
 # which kind of value it's looking at.
-function Get-SmartPlaylistsPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\smart_playlists.json' }
+function Get-SmartPlaylistsPath { Join-Path (Get-AppDataRoot) 'smart_playlists.json' }
 function Get-SmartPlaylists {
     $p = Get-SmartPlaylistsPath
     if (Test-Path -LiteralPath $p) {
@@ -1697,7 +1718,7 @@ function Invoke-SmartPlaylistSave($o) {
 # ~20s while playing, so making the client resend the full map (hundreds of entries) on every tick
 # would be wasteful and risks a stale/partial client clobbering entries it never loaded. One id per
 # POST; only that key changes.
-function Get-ProgressPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\progress.json' }
+function Get-ProgressPath { Join-Path (Get-AppDataRoot) 'progress.json' }
 function Get-Progress {
     $p = Get-ProgressPath
     if (Test-Path -LiteralPath $p) {
@@ -1739,7 +1760,7 @@ function Invoke-ProgressSave($o) {
 # --- personal review state: _data/reviews.json, shape { workId -> {state,liked,stars,updated} }.
 # state in 'listening'|'listened'|'replay'|'postponed'|$null (unset = never touched). Same upsert
 # rationale as progress -- liked/stars/state each change independently and often, never as a batch.
-function Get-ReviewsPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\reviews.json' }
+function Get-ReviewsPath { Join-Path (Get-AppDataRoot) 'reviews.json' }
 function Get-Reviews {
     $p = Get-ReviewsPath
     if (Test-Path -LiteralPath $p) {
@@ -1780,7 +1801,7 @@ function Invoke-ReviewSave($o) {
 # --- bookmarks/clips: _data/bookmarks.json, shape { workId -> [{id,t,end,text,updated}] }. `end`
 # absent/null = a plain timestamp bookmark; `end` set = a clip (start=t, end). Array-per-work (not
 # upsert-one-object like reviews/progress) since a single work can carry many of these.
-function Get-BookmarksPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\bookmarks.json' }
+function Get-BookmarksPath { Join-Path (Get-AppDataRoot) 'bookmarks.json' }
 function Get-Bookmarks {
     $p = Get-BookmarksPath
     if (Test-Path -LiteralPath $p) {
@@ -1845,7 +1866,7 @@ function Invoke-BookmarkDelete($o) {
 # "listened to the whole thing" from "opened it once and left it paused at 0:03 for an hour".
 # Read-side aggregation is deliberately client-side (single-user, a few thousand lines/month tops).
 function Get-ListenLogPath {
-    $dir = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\logs\listen'
+    $dir = Join-Path (Get-AppDataRoot) 'logs\listen'
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     Join-Path $dir ((Get-Date -Format 'yyyy-MM') + '.jsonl')
 }
@@ -1859,7 +1880,7 @@ function Invoke-ListenBeat($o) {
 }
 function Get-ListenMonths {
     # list available month files (newest first) so the stats page knows what it can fetch.
-    $dir = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\logs\listen'
+    $dir = Join-Path (Get-AppDataRoot) 'logs\listen'
     if (-not (Test-Path -LiteralPath $dir)) { return @{ months = @() } | ConvertTo-Json -Compress }
     $months = @(Get-ChildItem -LiteralPath $dir -Filter '*.jsonl' -File | Sort-Object Name -Descending | ForEach-Object { $_.BaseName })
     @{ months = $months } | ConvertTo-Json -Compress
@@ -1890,7 +1911,7 @@ function Get-Library {
     # ~30s cache: rebuilding 300+ records from audio_index.json each request was 119ms/load.
     $now = [Environment]::TickCount64
     if ($script:LibCache -and [math]::Abs($now - $script:LibAt) -lt 30000) { return $script:LibCache }
-    $wiki = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki'
+    $wiki = Get-AppWikiRoot
     $aip = Join-Path $wiki 'audio_index.json'; $ttp = Join-Path $wiki 'title_translations.json'
     $ai = $null; $tt = $null
     if (Test-Path -LiteralPath $aip) {
@@ -1950,7 +1971,7 @@ function Get-Library {
     # SEあり/SEなし, 音声のみ, 左右反転, language dirs (English/Chinese) survive normalization as
     # distinct groups — those are different content, not format dupes. Nothing is deleted on disk.
     if ($works.Count) {
-        $derivedRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\derived'
+        $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
         $groups = [ordered]@{}
         $keep = [System.Collections.Generic.List[object]]::new()
         foreach ($w in $works) {
@@ -2092,7 +2113,7 @@ function Get-Library {
     # each work's top-3 sound-event classes (by seconds, from triggers.json's `profile`) into the row so
     # library cards can show event chips without a per-card fetch. Reuses this function's ~30s cache --
     # absent for most works today (GPU pipeline coverage is partial); those rows just skip `triggers`.
-    $derivedRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\derived'
+    $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
     foreach ($w in $works) {
         if ($w.pending) { continue }
         $dd = Join-Path $derivedRoot ((Split-Path "$($w.id)" -Parent) + '\' + $w.base)
@@ -2122,8 +2143,7 @@ function Get-SandboxLibrary {
     # routes resolve them; forward slashes survive a Linux container).
     $now = [Environment]::TickCount64
     if ($script:SbxLibCache -and [math]::Abs($now - $script:SbxLibAt) -lt 30000) { return $script:SbxLibCache }
-    $root = Split-Path $PSScriptRoot -Parent
-    $dataDir = Join-Path $root '_data'
+    $dataDir = Get-AppDataRoot
     # ingest dir prefix -> platform label (matches source_scan.py's taxonomy). yt_ingest is the current
     # populated one; the rest light up automatically the moment a scraper stages content there.
     $ingestRoots = @(
@@ -2200,8 +2220,7 @@ function Get-SandboxWikiIndex {
     # _wiki profile appears via the normal Get-WikiIndex path. Same JSON shape wiki.html already renders.
     $now = [Environment]::TickCount64
     if ($script:SbxWikiCache -and [math]::Abs($now - $script:SbxWikiAt) -lt 30000) { return $script:SbxWikiCache }
-    $root = Split-Path $PSScriptRoot -Parent
-    $ing = Join-Path (Join-Path $root '_data') 'yt_ingest'
+    $ing = Join-Path (Get-AppDataRoot) 'yt_ingest'
     $out = [System.Collections.Generic.List[object]]::new()
     if (Test-Path -LiteralPath $ing) {
         $audio = '.m4a', '.mp3', '.wav', '.flac', '.opus', '.ogg', '.aac', '.mp4', '.mkv', '.webm'
@@ -2241,7 +2260,7 @@ function Get-WikiIndex {
     # and per-work note files cross-referenced to their library id. NEVER reads note CONTENT (names + sizes only).
     $now = [Environment]::TickCount64
     if ($script:WikiIdxCache -and [math]::Abs($now - $script:WikiIdxAt) -lt 20000) { return $script:WikiIdxCache }  # ~20s cache: scanning 12 dirs + audio_index per request was the slow path
-    $wiki = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki'
+    $wiki = Get-AppWikiRoot
     if (-not (Test-Path -LiteralPath $wiki)) { return '[]' }
     $base2id = @{}
     $aip = Join-Path $wiki 'audio_index.json'
@@ -2268,7 +2287,9 @@ function Get-WikiIndex {
             $lib = $base2id[$base]
             $works.Add([ordered]@{ file = $n.Name; base = (Fix-Mojibake $base); kb = [math]::Round($n.Length / 1KB, 1); libId = $(if ($lib) { $lib.id } else { $null }) })
         }
-        $pfp = Test-Path -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) (Join-Path $cd.Name '_avatar.jpg'))
+        # 2026-08-12: avatars moved into the wiki mirror -- check there first, then legacy root-relative (matches /pfp's fork)
+        $pfp = (Test-Path -LiteralPath (Join-Path (Get-AppWikiRoot) (Join-Path $cd.Name '_avatar.jpg'))) -or
+               (Test-Path -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) (Join-Path $cd.Name '_avatar.jpg')))
         $out.Add([ordered]@{ creator = $cd.Name; notes = $notes.Count; profile = $hasP; overview = $hasO; pfp = $pfp; works = @($works) })
     }
     $json = if ($out.Count) { ($out | Sort-Object { -$_.notes }) | ConvertTo-Json -Depth 6 -Compress -AsArray } else { '[]' }
@@ -2281,7 +2302,7 @@ function Get-WikiNote {
     # file -> HTTP -> the user's browser; it is the LOCAL AI's private research and is not surfaced to Claude.
     param([string]$Id)
     if ([string]::IsNullOrWhiteSpace($Id)) { return $null }
-    $wiki = [IO.Path]::GetFullPath((Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki')).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $wiki = [IO.Path]::GetFullPath((Get-AppWikiRoot)).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $rel = ($Id -replace '/', '\').TrimStart('\')
     $full = try { [IO.Path]::GetFullPath((Join-Path $wiki $rel)) } catch { return $null }
     if (-not $full.StartsWith($wiki, [StringComparison]::OrdinalIgnoreCase)) { return $null }
@@ -2298,7 +2319,7 @@ function Get-WikiTr {
     param([string]$Id, [string]$Lang)
     if ($Lang -notin @('en', 'ja', 'zh')) { $Lang = 'en' }
     if ([string]::IsNullOrWhiteSpace($Id)) { return @{ status = 404; body = '# not found' } }
-    $wiki = [IO.Path]::GetFullPath((Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki')).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $wiki = [IO.Path]::GetFullPath((Get-AppWikiRoot)).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $rel = ($Id -replace '/', '\').TrimStart('\')
     $src = try { [IO.Path]::GetFullPath((Join-Path $wiki $rel)) } catch { return @{ status = 404; body = '# not found' } }
     if (-not $src.StartsWith($wiki, [StringComparison]::OrdinalIgnoreCase) -or $src -notmatch '\.md$' -or -not (Test-Path -LiteralPath $src -PathType Leaf)) {
@@ -2337,15 +2358,19 @@ function Send-WikiImage {
     $req = $Ctx.Request; $res = $Ctx.Response
     $id = $req.QueryString['id']
     if ([string]::IsNullOrWhiteSpace($id)) { $res.StatusCode = 404; return }
-    $wiki = [IO.Path]::GetFullPath((Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki')).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $wiki = [IO.Path]::GetFullPath((Get-AppWikiRoot)).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $cdir = try { [IO.Path]::GetFullPath((Join-Path $wiki (($id -replace '/', '\').TrimStart('\')))) } catch { $null }
     if (-not $cdir -or -not $cdir.StartsWith($wiki, [StringComparison]::OrdinalIgnoreCase)) { $res.StatusCode = 404; return }
     $img = Get-ChildItem -LiteralPath $cdir -Filter '_image.*' -File -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $img -and $id -notmatch '[\\/]|\.\.') {
-        # fallback: the YouTube channel avatar (fetch_sandbox_avatars.py) -- core creator dir first, then sandbox ingest
-        $aroot = Split-Path $PSScriptRoot -Parent
-        foreach ($cand in @((Join-Path $aroot (Join-Path $id '_avatar.jpg')),
-                            (Join-Path $aroot (Join-Path '_data\yt_ingest' (Join-Path $id '_avatar.jpg'))))) {
+        # fallback: the YouTube channel avatar (fetch_sandbox_avatars.py). 2026-08-12: core-realm
+        # avatars moved from beside media into the wiki mirror (_wiki\<creator>\_avatar.jpg,
+        # sibling to _image.*/_profile.md) -- check the new location first, then the legacy
+        # root-relative one (in case the physical move hasn't run yet), then sandbox ingest
+        # (already _data-relative, unaffected by the avatar move decision).
+        foreach ($cand in @((Join-Path (Get-AppWikiRoot) (Join-Path $id '_avatar.jpg')),
+                            (Join-Path (Split-Path $PSScriptRoot -Parent) (Join-Path $id '_avatar.jpg')),
+                            (Join-Path (Get-AppDataRoot) (Join-Path 'yt_ingest' (Join-Path $id '_avatar.jpg'))))) {
             if (Test-Path -LiteralPath $cand) { $img = Get-Item -LiteralPath $cand; break }
         }
     }
@@ -2412,25 +2437,25 @@ function Get-StateJson {
     }
     $wiki = $script:WikiCache
     if (-not $script:StatsAt -or [math]::Abs($now - $script:StatsAt) -gt 8000) {
-        $sjp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\stats.json'
+        $sjp = Join-Path (Get-AppWikiRoot) 'stats.json'
         $script:StatsCache = if (Test-Path -LiteralPath $sjp) { try { Get-Content -LiteralPath $sjp -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null } } else { $null }
         $script:StatsAt = $now
     }
     $stats = $script:StatsCache
     if (-not $script:GradesAt -or [math]::Abs($now - $script:GradesAt) -gt 8000) {
-        $gjp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\grades.json'
+        $gjp = Join-Path (Get-AppWikiRoot) 'grades.json'
         $script:GradesCache = if (Test-Path -LiteralPath $gjp) { try { Get-Content -LiteralPath $gjp -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null } } else { $null }
         $script:GradesAt = $now
     }
     $grades = $script:GradesCache
     if (-not $script:EnsAt -or [math]::Abs($now - $script:EnsAt) -gt 10000) {
-        $enp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\ensemble.json'
+        $enp = Join-Path (Get-AppWikiRoot) 'ensemble.json'
         $script:EnsCache = if (Test-Path -LiteralPath $enp) { try { Get-Content -LiteralPath $enp -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null } } else { $null }
         $script:EnsAt = $now
     }
     $ensemble = $script:EnsCache
     if (-not $script:OverallAt -or [math]::Abs($now - $script:OverallAt) -gt 4000) {
-        $ejp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\eta.json'
+        $ejp = Join-Path (Get-AppWikiRoot) 'eta.json'
         $script:OverallCache = if (Test-Path -LiteralPath $ejp) { try { Get-Content -LiteralPath $ejp -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null } } else { $null }
         $script:OverallAt = $now
         # self-refresh: while a run is active, keep eta.json fresh by kicking eta.py (detached, throttled ~18s)
@@ -2456,7 +2481,7 @@ function Get-StateJson {
     $enTitle = ''
     if ($cf) {
         if (-not $script:TitlesAt -or [math]::Abs($now - $script:TitlesAt) -gt 15000) {
-            $tjp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\title_translations.json'
+            $tjp = Join-Path (Get-AppWikiRoot) 'title_translations.json'
             $script:TitlesCache = if (Test-Path -LiteralPath $tjp) { try { Get-Content -LiteralPath $tjp -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null } } else { $null }
             $script:TitlesAt = $now
         }
@@ -2614,7 +2639,7 @@ function Get-DebugJson {
     } catch {}
     $disk = $null; try { $d = [IO.DriveInfo]::new('D:\'); $disk = [ordered]@{ freeGB = [math]::Round($d.AvailableFreeSpace / 1GB, 1); totalGB = [math]::Round($d.TotalSize / 1GB, 1) } } catch {}
     $procs = [ordered]@{}; foreach ($pn in 'python', 'ffmpeg', 'pwsh') { $procs[$pn] = @(Get-Process $pn -ErrorAction SilentlyContinue).Count }
-    $wikiDir = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki'
+    $wikiDir = Get-AppWikiRoot
     function _rj($p) { if (Test-Path -LiteralPath $p) { try { return (Get-Content -LiteralPath $p -Raw -ErrorAction Stop | ConvertFrom-Json) } catch {} } return $null }
     $logs = Get-ChildItem "$PSScriptRoot\*.log" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 16 | ForEach-Object {
         [ordered]@{ name = $_.Name; mtime = $_.LastWriteTime.ToString('HH:mm:ss'); kb = [math]::Round($_.Length / 1KB, 1)
@@ -2639,6 +2664,16 @@ function Resolve-AudioPath {
     if ([string]::IsNullOrWhiteSpace($Id)) { return $null }
     $root = if ($ArchiveRoot) { $ArchiveRoot } else { Split-Path $PSScriptRoot -Parent }   # $ArchiveRoot is injected when this runs in the streaming runspace ($PSScriptRoot isn't available there)
     $rel = ($Id -replace '\\', '/').TrimStart('/')   # forward slashes normalize on BOTH OSes via GetFullPath below; on Linux a '\' would be a literal filename char -> audio never resolves (Linux container fix)
+    # Sandbox-realm ids (Get-SandboxLibrary) bake a literal "_data/" first segment into the id itself
+    # (a stable identifier, not a literal root-relative path) -- 2026-08-12: resolve those against
+    # wherever _data ACTUALLY lives rather than the true archive root, so sandbox audio keeps
+    # resolving whether _data is still at root or has moved under Sasayaki\. Get-AppDataRoot isn't
+    # available in the streaming runspace (same $PSScriptRoot-unreliable reason $ArchiveRoot is
+    # injected above) -- $SandboxDataParent is injected there the same way; falls back to
+    # Get-AppDataRoot directly on the main thread, where it's always available.
+    if ($rel -like '_data/*') {
+        $root = if ($SandboxDataParent) { $SandboxDataParent } else { Split-Path (Get-AppDataRoot) -Parent }
+    }
     try { $full = [IO.Path]::GetFullPath((Join-Path $root $rel)) } catch { return $null }
     # trailing separator on the root prevents a sibling whose name is prefixed by the root (…\Asmr-backup) from passing
     $rootFull = [IO.Path]::GetFullPath($root).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
@@ -2690,7 +2725,7 @@ function Get-WorkThumb {
             if ($cov) { return $cov.FullName }
         }
     }
-    $cacheDir = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\thumbs'
+    $cacheDir = Join-Path (Get-AppWikiRoot) 'thumbs'
     if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory -Force $cacheDir | Out-Null }
     $h = [BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Id))).Replace('-', '').Substring(0, 16)
     $cache = Join-Path $cacheDir "$h.jpg"
@@ -3167,7 +3202,7 @@ $script:SettingsDefaults = [ordered]@{
     navLayout     = 'topbar'        # 'topbar' | 'sidebar' -- read by realm.js once nav unification (#102) lands
 }
 
-function Get-SettingsPath { Join-Path (Split-Path $PSScriptRoot -Parent) '_data\settings.json' }
+function Get-SettingsPath { Join-Path (Get-AppDataRoot) 'settings.json' }
 
 function Get-SettingsJson {
     $saved = @{}
@@ -3185,7 +3220,7 @@ function Get-SettingsJson {
     } catch {}   # no Ollama on this host (e.g. NAS container) -> model fields stay free-text
     @{ settings = $merged
        defaults = $script:SettingsDefaults
-       facts    = [ordered]@{ libraryRoot = $root; dataRoot = (Join-Path $root '_data')
+       facts    = [ordered]@{ libraryRoot = $root; dataRoot = (Get-AppDataRoot)
                               settingsFile = (Get-SettingsPath); ollamaModels = $models } } | ConvertTo-Json -Depth 5
 }
 
@@ -3215,14 +3250,14 @@ function Save-Settings($o) {
 
 # --- playlist research sandbox (the /sandbox page). Presence + byte sizes only; never the research text. ---
 function Get-SandboxJson {
-    $root = Split-Path $PSScriptRoot -Parent
-    $tp = Join-Path $root '_data\sandbox\creator_triage.json'
+    $root = Split-Path $PSScriptRoot -Parent   # true library root -- $sf below needs this, NOT the app-data/wiki roots
+    $tp = Join-Path (Get-AppDataRoot) 'sandbox\creator_triage.json'
     $tri = $null; try { if (Test-Path -LiteralPath $tp) { $tri = Get-Content -LiteralPath $tp -Raw | ConvertFrom-Json } } catch {}
     $new = [System.Collections.Generic.List[object]]::new()
     if ($tri -and $tri.new) {
         foreach ($n in $tri.new) {
             $sf = Join-Path $root ($n.folder + '\_sources.txt')
-            $pf = Join-Path $root ('_wiki\' + $n.folder + '\_profile.md')
+            $pf = Join-Path (Get-AppWikiRoot) ($n.folder + '\_profile.md')
             $sb = 0; try { if (Test-Path -LiteralPath $sf) { $sb = (Get-Item -LiteralPath $sf).Length } } catch {}
             $pb = 0; try { if (Test-Path -LiteralPath $pf) { $pb = (Get-Item -LiteralPath $pf).Length } } catch {}
             $new.Add([ordered]@{ folder = $n.folder; guess = $n.guess; score = $n.score; sources = [int]$sb; profile = [int]$pb })
@@ -3299,7 +3334,7 @@ function Invoke-SandboxRun($o) {
 
 # --- wiki seeds: preserve a YouTube video/playlist's METADATA (no media) so the wiki survives dark videos ---
 function Get-WikiSeedsJson {
-    $sp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\wiki_seed\seeds.json'
+    $sp = Join-Path (Get-AppDataRoot) 'wiki_seed\seeds.json'
     if (Test-Path -LiteralPath $sp) { try { return (Get-Content -LiteralPath $sp -Raw) } catch {} }
     '{"count":0,"seeds":[]}'
 }
@@ -3308,8 +3343,8 @@ function Get-WikiSeedsJson {
 function Get-MetricsJson {
     $now = [Environment]::TickCount64
     if ($script:MetCache -and [math]::Abs($now - $script:MetAt) -lt 45000) { return $script:MetCache }
-    $root = Split-Path $PSScriptRoot -Parent
-    $data = Join-Path $root '_data'; $wiki = Join-Path $root '_wiki'
+    $root = Split-Path $PSScriptRoot -Parent   # true library root -- still needed below for creator-tree size/research-byte walks
+    $data = Get-AppDataRoot; $wiki = Get-AppWikiRoot
     $cacheFile = Join-Path $data '_cache\metrics.json'
     # cold start (server just restarted): serve the last persisted snapshot instantly so the page never blocks on a full scan; it refreshes on the next poll
     if (-not $script:MetCache -and (Test-Path -LiteralPath $cacheFile)) {
@@ -3407,8 +3442,7 @@ function Get-SandboxMetricsJson {
     # MB/h) and tokens from ja.srt bytes (UTF-8 CJK ≈ 3 B/char, ~0.9 tok/char) — estimates, labeled so.
     $now = [Environment]::TickCount64
     if ($script:SbxMetCache -and [math]::Abs($now - $script:SbxMetAt) -lt 45000) { return $script:SbxMetCache }
-    $root = Split-Path $PSScriptRoot -Parent
-    $ing = Join-Path (Join-Path $root '_data') 'yt_ingest'
+    $ing = Join-Path (Get-AppDataRoot) 'yt_ingest'
     $audio = '.m4a', '.mp3', '.wav', '.flac', '.opus', '.ogg', '.aac', '.mp4', '.mkv', '.webm'
     $chN = 0; $vids = 0; $jaW = 0; $enW = 0; $bytes = 0L; $jaSrtBytes = 0L; $pfp = 0
     $rows = [System.Collections.Generic.List[object]]::new()
@@ -3515,9 +3549,10 @@ function Start-Server {
     # pool. The streaming fns are injected inline (param() first so it stays a valid scriptblock) and the archive
     # root is passed as an argument, since $PSScriptRoot/ISS-seeded vars aren't reliable in a fresh runspace.
     $archiveRoot = Split-Path $PSScriptRoot -Parent
+    $sandboxDataParent = Split-Path (Get-AppDataRoot) -Parent   # computed once here (main thread) -- see Resolve-AudioPath's $SandboxDataParent comment
     $streamFnDefs = ('Resolve-AudioPath', 'Get-AudioContentType', 'Send-AudioFile' | ForEach-Object {
             "function $_ {`r`n$((Get-Item "Function:\$_").Definition)`r`n}" }) -join "`r`n"
-    $streamScript = "param(`$c, `$ArchiveRoot)`r`n$streamFnDefs`r`ntry { Send-AudioFile `$c } catch {} finally { try { `$c.Response.OutputStream.Close() } catch {} }"
+    $streamScript = "param(`$c, `$ArchiveRoot, `$SandboxDataParent)`r`n$streamFnDefs`r`ntry { Send-AudioFile `$c } catch {} finally { try { `$c.Response.OutputStream.Close() } catch {} }"
     # 12, not 4: Kasane layering plays two decks at once, and a slow-reading client pins its slot until
     # its next 128KB write throws -- so a seek transiently double-occupies. 4 was already tight for one
     # deck plus the /app shell plus a second LAN device; two decks would stall on the 5th request.
@@ -3545,7 +3580,7 @@ function Start-Server {
                 }
                 elseif ($path -eq '/audio') {
                     $ps = [powershell]::Create(); $ps.RunspacePool = $streamPool
-                    [void]$ps.AddScript($streamScript).AddArgument($ctx).AddArgument($archiveRoot)
+                    [void]$ps.AddScript($streamScript).AddArgument($ctx).AddArgument($archiveRoot).AddArgument($sandboxDataParent)
                     $streamJobs.Add(@{ PS = $ps; Handle = $ps.BeginInvoke() }); $handled = $true; $async = $true   # runspace owns this response
                 }
                 elseif ($path -eq '/open' -and $ctx.Request.HttpMethod -eq 'POST') {
@@ -3568,7 +3603,7 @@ function Start-Server {
                     $body = Unregister-Worker $o; $res.ContentType = 'application/json; charset=utf-8'
                 }
                 elseif ($path -eq '/workers.json') { $body = Get-WorkersJson; $res.ContentType = 'application/json; charset=utf-8' }
-                elseif ($path -eq '/nas.json') { $np = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\nas_health.json'; $body = $(if (Test-Path -LiteralPath $np) { Get-Content -LiteralPath $np -Raw } else { '{"ok":false,"reachable":false}' }); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/nas.json') { $np = Join-Path (Get-AppWikiRoot) 'nas_health.json'; $body = $(if (Test-Path -LiteralPath $np) { Get-Content -LiteralPath $np -Raw } else { '{"ok":false,"reachable":false}' }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/activity.json') { $body = Get-ActivityJson; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/worker/manifest') { $body = Get-WorkerManifest; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/worker/file') { $body = Get-WorkerFile $ctx.Request.QueryString['name']; if ($null -eq $body) { $res.StatusCode = 404; $body = 'not found' } else { $res.ContentType = 'text/plain; charset=utf-8' } }
@@ -3687,7 +3722,7 @@ function Start-Server {
                     # reachable without going through Resolve-AudioPath's containment check).
                     $mo = [IO.Path]::GetFileNameWithoutExtension(($path -split '/')[-1])
                     if ($mo -match '^\d{4}-\d{2}$') {
-                        $lp = Join-Path (Split-Path $PSScriptRoot -Parent) "_data\logs\listen\$mo.jsonl"
+                        $lp = Join-Path (Get-AppDataRoot) "logs\listen\$mo.jsonl"
                         # -Raw on a 0-byte file emits nothing (not even a null string) -- casting that
                         # zero-object pipeline result doesn't coerce to '', so GetBytes($body) below saw
                         # a real $null and crashed. Assign first, then coalesce the null explicitly.
@@ -3717,13 +3752,13 @@ function Start-Server {
                     $res.ContentType = 'application/json; charset=utf-8'
                 }
                 elseif ($path -eq '/realm.js') { $rjp = Join-Path $PSScriptRoot 'realm.js'; $body = $(if (Test-Path -LiteralPath $rjp) { Get-Content -LiteralPath $rjp -Raw } else { '' }); $res.Headers.Add('Cache-Control', 'max-age=60'); $res.ContentType = 'application/javascript; charset=utf-8' }
-                elseif ($path -eq '/tags.json') { $tjp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\tags.json'; $body = $(if (Test-Path -LiteralPath $tjp) { Get-Content -LiteralPath $tjp -Raw } else { '{"top":[],"counts":{}}' }); $res.ContentType = 'application/json; charset=utf-8' }
-                elseif ($path -eq '/tagmap.json') { $tmp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\tags_i18n.json'; $body = $(if (Test-Path -LiteralPath $tmp) { Get-Content -LiteralPath $tmp -Raw } else { '{}' }); $res.Headers.Add('Cache-Control', 'max-age=600'); $res.ContentType = 'application/json; charset=utf-8' }
-                elseif ($path -eq '/radar.json') { $rjp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\radar.json'; $body = $(if (Test-Path -LiteralPath $rjp) { Get-Content -LiteralPath $rjp -Raw } else { '{"works":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
-                elseif ($path -eq '/creator_radar.json') { $crp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\creator_radar.json'; $body = $(if (Test-Path -LiteralPath $crp) { Get-Content -LiteralPath $crp -Raw } else { '{"creators":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
-                elseif ($path -eq '/creator_similar.json') { $csp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\creator_similar.json'; $body = $(if (Test-Path -LiteralPath $csp) { Get-Content -LiteralPath $csp -Raw } else { '{"creators":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
-                elseif ($path -eq '/similar_works.json') { $swp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\similar_works.json'; $body = $(if (Test-Path -LiteralPath $swp) { Get-Content -LiteralPath $swp -Raw } else { '{"works":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
-                elseif ($path -eq '/source_platform.json') { $spp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\source_platform.json'; $body = $(if (Test-Path -LiteralPath $spp) { Get-Content -LiteralPath $spp -Raw } else { '{"by_creator":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/tags.json') { $tjp = Join-Path (Get-AppWikiRoot) 'tags.json'; $body = $(if (Test-Path -LiteralPath $tjp) { Get-Content -LiteralPath $tjp -Raw } else { '{"top":[],"counts":{}}' }); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/tagmap.json') { $tmp = Join-Path (Get-AppWikiRoot) 'tags_i18n.json'; $body = $(if (Test-Path -LiteralPath $tmp) { Get-Content -LiteralPath $tmp -Raw } else { '{}' }); $res.Headers.Add('Cache-Control', 'max-age=600'); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/radar.json') { $rjp = Join-Path (Get-AppDataRoot) 'radar.json'; $body = $(if (Test-Path -LiteralPath $rjp) { Get-Content -LiteralPath $rjp -Raw } else { '{"works":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/creator_radar.json') { $crp = Join-Path (Get-AppDataRoot) 'creator_radar.json'; $body = $(if (Test-Path -LiteralPath $crp) { Get-Content -LiteralPath $crp -Raw } else { '{"creators":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/creator_similar.json') { $csp = Join-Path (Get-AppDataRoot) 'creator_similar.json'; $body = $(if (Test-Path -LiteralPath $csp) { Get-Content -LiteralPath $csp -Raw } else { '{"creators":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/similar_works.json') { $swp = Join-Path (Get-AppDataRoot) 'similar_works.json'; $body = $(if (Test-Path -LiteralPath $swp) { Get-Content -LiteralPath $swp -Raw } else { '{"works":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/source_platform.json') { $spp = Join-Path (Get-AppDataRoot) 'source_platform.json'; $body = $(if (Test-Path -LiteralPath $spp) { Get-Content -LiteralPath $spp -Raw } else { '{"by_creator":{}}' }); $res.Headers.Add('Cache-Control', 'max-age=300'); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/ledger.json') {
                     # processing-version ledger (process_ledger.py): per-work stage recency + what each still needs. ~60s cache.
                     # sandbox realm: the ledger tracks the CORE pipeline only — return an empty summary so the
@@ -3732,7 +3767,7 @@ function Start-Server {
                     else {
                     $now = [Environment]::TickCount64
                     if (-not $script:LedgerCache -or [math]::Abs($now - $script:LedgerAt) -gt 60000) {
-                        $lp = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\process_ledger.json'
+                        $lp = Join-Path (Get-AppDataRoot) 'process_ledger.json'
                         $script:LedgerCache = $(if (Test-Path -LiteralPath $lp) { Get-Content -LiteralPath $lp -Raw } else { '{}' })
                         $script:LedgerAt = $now
                     }
@@ -3781,7 +3816,7 @@ function Start-Server {
                     $body = '{"durSec":0,"ranges":[],"profile":{}}'
                     if (-not [string]::IsNullOrWhiteSpace($id)) {
                         try {
-                            $derivedRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\derived'
+                            $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
                             $base = [IO.Path]::GetFileNameWithoutExtension(($id -split '[\\/]')[-1])
                             $dd = [IO.Path]::GetFullPath((Join-Path $derivedRoot ((Split-Path $id -Parent) + '\' + $base)))
                             $rootFull = [IO.Path]::GetFullPath($derivedRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
@@ -3800,7 +3835,7 @@ function Start-Server {
                     $body = '{"n":0,"p":[]}'
                     if (-not [string]::IsNullOrWhiteSpace($id)) {
                         try {
-                            $derivedRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '_data\derived'
+                            $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
                             $base = [IO.Path]::GetFileNameWithoutExtension(($id -split '[\\/]')[-1])
                             $dd = [IO.Path]::GetFullPath((Join-Path $derivedRoot ((Split-Path $id -Parent) + '\' + $base)))
                             $rootFull = [IO.Path]::GetFullPath($derivedRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
@@ -3841,7 +3876,7 @@ function Start-Server {
                 elseif ($path -eq '/wikinote') { $body = Get-WikiNote $ctx.Request.QueryString['id']; if ($null -eq $body) { $res.StatusCode = 404; $body = '# not found' } else { $keepCache = $true }; $res.ContentType = 'text/markdown; charset=utf-8' }
                 elseif ($path -eq '/wikitr') { $tr = Get-WikiTr $ctx.Request.QueryString['id'] $ctx.Request.QueryString['lang']; $res.StatusCode = [int]$tr.status; if ($tr.status -eq 202) { $res.ContentType = 'application/json; charset=utf-8' } else { $res.ContentType = 'text/markdown; charset=utf-8'; if ($tr.status -eq 200) { $keepCache = $true } }; $body = $tr.body }
                 elseif ($path -eq '/wikimg') { Send-WikiImage $ctx; $handled = $true }
-                elseif ($path -eq '/dlsite.json') { $dp = Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki\DLsite\_products.json'; $body = $(if (Test-Path -LiteralPath $dp) { Get-Content -LiteralPath $dp -Raw } else { '{"products":[]}' }); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/dlsite.json') { $dp = Join-Path (Get-AppWikiRoot) 'DLsite\_products.json'; $body = $(if (Test-Path -LiteralPath $dp) { Get-Content -LiteralPath $dp -Raw } else { '{"products":[]}' }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/dlimg') {
                     $full = Resolve-AudioPath $ctx.Request.QueryString['id']
                     if ($full -and $full -match '\.(png|jpe?g|webp|gif)$') {
@@ -3861,13 +3896,21 @@ function Start-Server {
                 elseif ($path -eq '/pfp') {
                     # creator avatar (_avatar.jpg fetched by fetch_sandbox_avatars.py). ?creator=<dir>&realm=sandbox|core.
                     # name is a single dir segment -- reject any path metachars (traversal guard).
+                    # 2026-08-12: core-realm avatars moved into the wiki mirror (_wiki\<creator>\_avatar.jpg) --
+                    # check there first, then the legacy root-relative location as a fallback (matches
+                    # Send-WikiImage's identical fork). Sandbox realm is unaffected (already _data-relative).
                     $cn = "$($ctx.Request.QueryString['creator'])"
                     $full = $null
                     if ($cn -and $cn -notmatch '[\\/]|\.\.' ) {
-                        $aroot = Split-Path $PSScriptRoot -Parent
-                        $dir = if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { Join-Path $aroot (Join-Path '_data\yt_ingest' $cn) } else { Join-Path $aroot $cn }
-                        $cand = Join-Path $dir '_avatar.jpg'
-                        if (Test-Path -LiteralPath $cand) { $full = $cand }
+                        if ($ctx.Request.QueryString['realm'] -eq 'sandbox') {
+                            $cand = Join-Path (Get-AppDataRoot) (Join-Path 'yt_ingest' (Join-Path $cn '_avatar.jpg'))
+                            if (Test-Path -LiteralPath $cand) { $full = $cand }
+                        } else {
+                            foreach ($cand in @((Join-Path (Get-AppWikiRoot) (Join-Path $cn '_avatar.jpg')),
+                                                (Join-Path (Split-Path $PSScriptRoot -Parent) (Join-Path $cn '_avatar.jpg')))) {
+                                if (Test-Path -LiteralPath $cand) { $full = $cand; break }
+                            }
+                        }
                     }
                     if ($full) {
                         try { $b = [IO.File]::ReadAllBytes($full); $res.ContentType = 'image/jpeg'; $res.Headers.Add('Cache-Control', 'max-age=86400'); $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length) } catch {}
@@ -3921,8 +3964,7 @@ function Start-Server {
                     # (migrate_subs_to_mirror.py skips an entry whose derived-mirror destination
                     # already existed) -- newest manifest under _data/migrations wins, so a later
                     # migration run naturally supersedes this without a code change.
-                    $root = Split-Path $PSScriptRoot -Parent
-                    $migDir = Join-Path $root '_data\migrations'
+                    $migDir = Join-Path (Get-AppDataRoot) 'migrations'
                     $items = @()
                     if (Test-Path -LiteralPath $migDir) {
                         $newest = Get-ChildItem -LiteralPath $migDir -Filter 'migration_manifest_*.json' -File -ErrorAction SilentlyContinue |

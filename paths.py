@@ -14,14 +14,28 @@ should import this instead of hardcoding ROOT or globbing **/*.ja.srt.
 
 Config via env:
   SASAYAKI_ROOT  -> library root   (default: /media -- the container's library mount point)
-  SASAYAKI_DATA  -> app-data root  (default: <ROOT>/_data)
+  SASAYAKI_DATA  -> app-data root  (default: <ROOT>/_data until the 2026-08-12 app-folder
+                     consolidation completes, then <ROOT>/Sasayaki/_data -- see _LAYOUT_MARKER)
+  SASAYAKI_WIKI  -> app-wiki root  (same default/marker behavior as SASAYAKI_DATA)
 
 Read-only sanity report:  python paths.py
 """
 import os
 
 ROOT = os.environ.get("SASAYAKI_ROOT", "/media")
-DATA = os.environ.get("SASAYAKI_DATA", os.path.join(ROOT, "_data"))
+
+# 2026-08-12 app-folder consolidation: _data/_wiki are moving from <ROOT> to <ROOT>/Sasayaki/.
+# NOT a plain "does the new dir exist" check -- Sasayaki/_data can exist pre-migration holding
+# only unrelated per-script strays, no `derived/` subfolder yet, so an existence check would
+# silently break find_sub()/DERIVED for the whole library the instant any new process re-imports
+# this module. Gate on an explicit marker instead, written by the migration script
+# (migrate_creator_data_to_mirror.py) as its LAST step once the real directories have actually
+# landed -- inert (falls back to the legacy root path) until that marker exists.
+_LAYOUT_MARKER = os.path.join(ROOT, "Sasayaki", "_data", ".layout_migrated")
+_NEW_ROOT = os.path.join(ROOT, "Sasayaki") if os.path.exists(_LAYOUT_MARKER) else ROOT
+
+DATA = os.environ.get("SASAYAKI_DATA", os.path.join(_NEW_ROOT, "_data"))
+WIKI = os.environ.get("SASAYAKI_WIKI", os.path.join(_NEW_ROOT, "_wiki"))
 DERIVED = os.path.join(DATA, "derived")
 
 AUD = (".m4a", ".mp3", ".wav", ".flac", ".opus", ".ogg", ".mp4", ".mkv", ".webm")
