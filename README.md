@@ -31,9 +31,15 @@ per-creator pages, DLsite metadata, realms, a persistent player that survives pa
 bilingual subtitle playback and trigger/timeline markers if that data already exists. **No GPU, no
 models, no scrapers, no network calls.**
 
-**No authentication.** This is a personal media server, not a multi-tenant app — anyone who can
-reach the port can browse and play. Run it on your LAN only, or put it behind your own
-reverse-proxy/VPN if you want to reach it from outside your network.
+**No authentication.** This is a personal media server, not a multi-tenant app. Anyone who can
+reach the port can browse and play, **and can also change things**: hide, trash and permanently
+remove library entries, promote sandbox works into the library, edit titles and playlists, save
+settings and stored keys, start the app's background jobs — and, when the server runs natively
+rather than in the container, make the host open a media file in its player. Run it only on a
+network you trust, or put it behind your own reverse-proxy/VPN *with its own login* if you want to
+reach it from outside. The server refuses ordinary cross-site requests (another website posting
+through your browser), but that does not defend against DNS rebinding and is not a substitute for a
+login — see the [2026-10-08 security fixes](CHANGELOG.md).
 
 The full Sasayaki project also includes a **GPU comprehension pipeline** — ASR tuned for ASMR
 (anime-whisper, a Whisper fine-tune that doesn't hallucinate on breathy non-verbal audio), local-LLM

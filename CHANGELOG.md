@@ -8,6 +8,38 @@ covers only what's actually in **this public CPU-only core**. The private GPU co
 worker (ASR, translation, trigger detection, the research wiki, AI chat) has its own history
 that isn't tracked here, since it isn't shipped in this repo.
 
+## 2026-10-08 — security fixes (update recommended)
+
+Five holes in the server. All were open to anyone who could reach the port and — because nothing
+checked where a request came from — to any web page open in a browser on the same network. If you
+run this, pull this update.
+
+- **`/audio` served any file under the library folder, not just media.** The app folder and its
+  `_data/` and `_wiki/` live inside the library, so `/audio?id=_data/settings.json` returned your
+  settings, and the same worked for any other file kept there. It now serves media files only.
+- **Delete / restore / purge trusted the work id as a path.** An id containing `..` could move or
+  permanently remove a folder outside the trash, and a plain id naming something that is not a work
+  (`_data/settings.json`, `_data/derived`, the app's own files) went to the trash like a work and
+  could then be purged. Ids are now validated, every path built from one must stay under its own
+  root, and these three actions take media files only. With the provided compose file your original
+  audio is mounted read-only and was not at risk; the app's own state, wiki cache and folder were.
+  Run natively, anything the server process could reach was.
+- **`/sandbox/promote` had the same unchecked id.** With `..` in the right place it moved settings
+  and state files out of `_data/`. Every part of the id must now be a plain name.
+- **`/open` handed any file under the library to the operating system to open.** On a native Windows
+  run that launches scripts, shortcuts and programs. Media files only now. (Inside the provided
+  container nothing can be launched.)
+- **Any website could send commands through your browser.** State-changing requests that name
+  another site as their `Origin` are now refused (`403`). Scripts and `curl` send no `Origin` and are
+  unaffected. Behind a reverse proxy the forwarded host must be the one the browser used, port
+  included: pass `X-Forwarded-Host`, or list your public origin in `SASAYAKI_TRUSTED_ORIGINS` (see
+  `.env.example`). **This stops ordinary cross-site requests only.** It does not stop DNS rebinding,
+  where an attacking page has its own name pointed at your server's address.
+
+There is still **no login** — see the README. These close the unintended reach, not the intended
+one: anyone on the network can still browse, play and manage the library, and only a login in front
+of the server (a reverse proxy or VPN with its own authentication) changes that.
+
 ## 2026-07-20 — the persistent player
 
 - **`/app`: a persistent player shell.** Previously the player lived on `library.html` alone —

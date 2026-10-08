@@ -25,6 +25,10 @@ services:
     container_name: sasayaki-core
     ports:
       - "8080:8080"
+    environment:
+      # Extra origins allowed to send changes. Empty is the normal case; it is only needed behind a
+      # reverse proxy that does not forward the host (and port) the browser used. See .env.example.
+      - SASAYAKI_TRUSTED_ORIGINS=${SASAYAKI_TRUSTED_ORIGINS:-}
     volumes:
       # library, READ-ONLY. The app can never modify or delete an original audio file.
       - "${SASAYAKI_LIBRARY:?Set SASAYAKI_LIBRARY in .env to your media library folder}:/media:ro"
