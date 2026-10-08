@@ -1333,6 +1333,27 @@ function Get-TrashJson {
     }
     @{ items = @($items); count = $items.Count } | ConvertTo-Json -Depth 4
 }
+function Test-CrossSiteRequest {
+    # $true when a state-changing request must be refused because another site sent it. A browser names
+    # its Origin on every cross-origin POST; when that Origin is not the address the request was sent to,
+    # a page on some other site is driving this server with the visitor's own network access. No Origin
+    # at all means a script, a worker or curl, not a browser cross-site request, so those pass. Behind a
+    # reverse proxy that rewrites Host, X-Forwarded-Host is accepted (a cross-site page cannot set it),
+    # and SASAYAKI_TRUSTED_ORIGINS can list extra origins. Pure -- strings in, bool out -- so it is testable.
+    param([string[]]$Origins, [string]$HostHeader, [string]$ForwardedHost, [string]$Trusted = $env:SASAYAKI_TRUSTED_ORIGINS)
+    $named = @($Origins | Where-Object { $_ })
+    if ($named.Count -eq 0) { return $false }
+    if ($named.Count -gt 1) { return $true }
+    if ($named[0].Trim() -notmatch '^https?://([^/\s,]+)$') { return $true }   # "null" (sandboxed frame, file://) or malformed
+    # host[:port] is compared. A browser leaves the default port out of Origin, so :80 / :443 are dropped
+    # on both sides (a proxy or an allow-list entry may spell it out).
+    $authority = $Matches[1].ToLowerInvariant() -replace ':(80|443)$', ''
+    $allowed = @($HostHeader) + @("$ForwardedHost" -split ',') + @("$Trusted" -split '[,\s]+') |
+        Where-Object { $_ -and $_.Trim() } |
+        ForEach-Object { (($_.Trim().ToLowerInvariant() -replace '^https?://', '').TrimEnd('/')) -replace ':(80|443)$', '' }
+    return ($authority -notin @($allowed))
+}
+
 function Invoke-LibMutation($action, $o) {
     $root = Split-Path $PSScriptRoot -Parent
     $trashRoot = Join-Path $root '_data\_trash'
@@ -1345,16 +1366,49 @@ function Invoke-LibMutation($action, $o) {
     elseif ($o.ids) { $ids = @($o.ids | ForEach-Object { "$_" }) }
     if ($ids.Count -eq 0) { return (@{ ok = $false; error = 'no ids' } | ConvertTo-Json) }
     $done = 0; $errs = @()
+    # Containment: an id is a library-relative key, never a path of its own. Before this, a purge with
+    # '..\..\X' removed a folder outside the trash. Refuse an empty or rooted id, a ':' (drive / stream)
+    # and any '.' / '..' segment, then require every path built from the id to stay under its own root --
+    # Resolve-AudioPath's shape (GetFullPath + prefix check with a trailing separator). A refused id goes
+    # to errors and nothing is done with it.
+    $sep = [IO.Path]::DirectorySeparatorChar
+    $isUnder = {
+        param($path, $base)
+        try {
+            $full = [IO.Path]::GetFullPath($path)
+            $baseFull = [IO.Path]::GetFullPath($base).TrimEnd($sep) + $sep
+        } catch { return $false }
+        return $full.StartsWith($baseFull, [StringComparison]::OrdinalIgnoreCase)
+    }
     foreach ($id in $ids) {
+        # ':' is refused everywhere: a drive letter or alternate data stream on Windows, and elsewhere a name
+        # PowerShell's path cmdlets cannot split (this handler never worked for such names). A segment made
+        # only of dots and spaces is refused too.
+        if ([string]::IsNullOrWhiteSpace($id) -or $id -match '^[\\/]|:' -or
+            [IO.Path]::IsPathRooted($id) -or
+            @($id -split '[\\/]' | Where-Object { $_ -match '^[.\s]+$' }).Count -gt 0) {
+            $errs += "$id (refused: not a library id)"; continue
+        }
+        # delete / restore / purge move or remove files, so the id must name a media file. Without this a
+        # plain id such as '_data/derived' went to the trash like any work and could then be purged.
+        if ($action -in @('delete', 'restore', 'purge') -and
+            [IO.Path]::GetExtension(($id -split '[\\/]')[-1]).ToLower() -notin @('.mp3','.m4a','.flac','.wav','.opus','.ogg','.aac','.wma','.mp4','.m4v','.mkv','.webm','.mov','.avi','.ts')) {
+            $errs += "$id (refused: not a media file)"; continue
+        }
         try {
             $parent = Split-Path $id -Parent
             $base = [IO.Path]::GetFileNameWithoutExtension(($id -split '[\\/]')[-1])
             $audSrc = Join-Path $root $id;          $audTrash = Join-Path $trashRoot $id
             $dvSrc = Join-Path $derivedRoot (Join-Path $parent $base)
             $dvTrash = Join-Path $trashRoot (Join-Path '_derived' (Join-Path $parent $base))
+            if (-not ((& $isUnder $audSrc $root) -and (& $isUnder $audTrash $trashRoot) -and
+                      (& $isUnder $dvSrc $derivedRoot) -and (& $isUnder $dvTrash $trashRoot))) {
+                $errs += "$id (refused: outside its root)"; continue
+            }
             if ($action -eq 'hide') { $st[$id] = @{ s = 'hidden'; at = (Get-Date -Format s) }; $done++ }
             elseif ($action -eq 'unhide') { if ($st.ContainsKey($id)) { $st.Remove($id) }; $done++ }
             elseif ($action -eq 'delete') {
+                if (Test-Path -LiteralPath $audSrc -PathType Container) { $errs += "$id (refused: a folder, not a media file)"; continue }
                 $moved = $false
                 if (Test-Path -LiteralPath $audSrc) {
                     $dd = Split-Path $audTrash -Parent; if (-not (Test-Path -LiteralPath $dd)) { New-Item -ItemType Directory -Path $dd -Force | Out-Null }
@@ -1381,6 +1435,19 @@ function Invoke-LibMutation($action, $o) {
     @{ ok = $true; action = $action; done = $done; errors = @($errs) } | ConvertTo-Json -Depth 4
 }
 
+function Test-PathUnder {
+    # $true when $Path resolves to something inside $Base (never $Base itself). GetFullPath collapses '..'
+    # and, on Windows, trailing dots and spaces, so this is the check that counts after the cheap textual
+    # one; the trailing separator stops a sibling whose name merely starts with the base.
+    param([string]$Path, [string]$Base)
+    try {
+        $sep = [IO.Path]::DirectorySeparatorChar
+        $full = [IO.Path]::GetFullPath($Path)
+        $baseFull = [IO.Path]::GetFullPath($Base).TrimEnd($sep) + $sep
+    } catch { return $false }
+    return $full.StartsWith($baseFull, [StringComparison]::OrdinalIgnoreCase)
+}
+
 function Invoke-SandboxPromote($o) {
     # promote audition works from the sandbox (_data/<site>_ingest/<channel>/<file>) INTO the core
     # library by moving the audio + every sibling that shares its base (ja.srt/en.srt/jpg/info.json)
@@ -1396,10 +1463,15 @@ function Invoke-SandboxPromote($o) {
         try {
             $parts = $id -split '[\\/]'
             if ($parts.Count -lt 4 -or $parts[0] -ne '_data' -or $parts[1] -notlike '*_ingest') { $errs += "$id (not a sandbox work)"; continue }
+            # Every segment must be a plain name. With '..' as the channel the source became the data folder
+            # itself and the destination the library's parent, so settings and state files could be moved out.
+            if ([IO.Path]::IsPathRooted($id) -or ($IsWindows -and $id -match ':') -or
+                @($parts | Where-Object { -not $_ -or $_ -match '^[.\s]+$' }).Count -gt 0) { $errs += "$id (refused: not a sandbox id)"; continue }
             $channel = $parts[2]; $fname = $parts[-1]
             $base = [IO.Path]::GetFileNameWithoutExtension($fname)
             $srcDir = Join-Path $root (Join-Path (Join-Path '_data' $parts[1]) $channel)
             $destDir = Join-Path $root $channel
+            if (-not ((Test-PathUnder $srcDir (Split-Path $srcDir -Parent)) -and (Test-PathUnder $destDir $root))) { $errs += "$id (refused: outside its root)"; continue }
             if (-not (Test-Path -LiteralPath $srcDir)) { $errs += "$id (source gone)"; continue }
             if (-not (Test-Path -LiteralPath $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
             $pref = $base + '.'
@@ -2401,6 +2473,10 @@ function Send-AudioFile {
     param($Ctx)
     $req = $Ctx.Request; $res = $Ctx.Response
     $full = Resolve-AudioPath $req.QueryString['id']
+    # Media files only. Without this, /audio?id=_data/settings.json returned any file under the library
+    # folder -- and the app folder and its _data/_wiki live inside it. A literal list because this function
+    # also runs in the streaming runspace, where script-scope variables do not exist.
+    if ($full -and [IO.Path]::GetExtension($full).ToLower() -notin @('.mp3','.m4a','.flac','.wav','.opus','.ogg','.aac','.wma','.mp4','.m4v','.mkv','.webm','.mov','.avi','.ts')) { $full = $null }
     if (-not $full) {
         $res.StatusCode = 404
         $b = [Text.Encoding]::UTF8.GetBytes('not found'); $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length); return
@@ -2457,6 +2533,9 @@ function Invoke-OpenLocal {
     param($Cmd)
     $id = "$($Cmd.id)"; $player = "$($Cmd.player)"
     $full = Resolve-AudioPath $id
+    # Media files only: the path is handed to the operating system to open, so without this any file
+    # under the library (a script, a shortcut, a program) could be launched on the host.
+    if ($full -and [IO.Path]::GetExtension($full).ToLower() -notin @('.mp3','.m4a','.flac','.wav','.opus','.ogg','.aac','.wma','.mp4','.m4v','.mkv','.webm','.mov','.avi','.ts')) { $full = $null }
     $url = "/audio?id=$([uri]::EscapeDataString($id))"
     if (-not $full) { return (@{ ok = $false; error = 'not found' } | ConvertTo-Json -Compress) }
     try {
@@ -3166,7 +3245,14 @@ function Start-Server {
             try {
                 $path = $ctx.Request.Url.AbsolutePath
                 $handled = $false; $keepCache = $false
-                if ($path -eq '/audio') {
+                # Cross-site guard: refuse a state change that names another site as its Origin (see
+                # Test-CrossSiteRequest). Every destructive route is POST-only, so this covers them all.
+                if ($ctx.Request.HttpMethod -notin @('GET', 'HEAD', 'OPTIONS') -and
+                    (Test-CrossSiteRequest $ctx.Request.Headers.GetValues('Origin') $ctx.Request.Headers['Host'] $ctx.Request.Headers['X-Forwarded-Host'])) {
+                    $res.StatusCode = 403; $body = '{"ok":false,"error":"cross-site request refused"}'
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/audio') {
                     $ps = [powershell]::Create(); $ps.RunspacePool = $streamPool
                     [void]$ps.AddScript($streamScript).AddArgument($ctx).AddArgument($archiveRoot)
                     $streamJobs.Add(@{ PS = $ps; Handle = $ps.BeginInvoke() }); $handled = $true; $async = $true   # runspace owns this response
