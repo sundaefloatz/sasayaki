@@ -6,13 +6,15 @@ similarity over the 6-axis vector asmr_radar.py already scores every transcribed
 just distance over data that already exists in _data/radar.json.
 
   python compute_similar_works.py            # build _data/similar_works.json
-  python compute_similar_works.py --like "<creator>/<base>" -k 10
+  python compute_similar_works.py --like "Creator23 クリエイター23/<base>" -k 10
 """
 import os, sys, json, math, argparse, time
 
 SUB = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.environ.get("SASAYAKI_ROOT", "/media")
-DATA = os.path.join(ROOT, "_data")
+sys.path.insert(0, SUB)
+import paths
+ROOT = paths.ROOT
+DATA = paths.DATA
 RADAR = os.path.join(DATA, "radar.json")
 OUT = os.path.join(DATA, "similar_works.json")
 AXES = ["dialogue", "triggers", "binaural", "intimacy", "whisper", "sleep"]

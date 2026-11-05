@@ -157,19 +157,23 @@ textarea{font:12px/1.5 var(--mono);min-height:128px;resize:vertical;white-space:
       </div><!-- /secretsMode -->
 
       <div id="youtubeMode" style="display:none">
-        <div class="hint" style="margin-bottom:12px">Paste a YouTube <b>video</b> or <b>playlist</b> URL. Sasayaki keeps its
-          <b>metadata, thumbnail and captions</b> — <b>no media download</b> — so the wiki survives even when the video
-          goes dark. Ideal for graduating VTubers and streams that vanish without notice.</div>
+        <div class="hint" style="margin-bottom:12px">Save a YouTube <b>video</b> or <b>playlist</b> to Sandbox.
+          Keep titles, creators, source artwork and playlist order without downloading audio or video.
+          Saved sources open on YouTube; availability there may change.</div>
         <label class="fl" for="ytUrl">YouTube URL</label>
         <input type="text" id="ytUrl" spellcheck="false" autocomplete="off"
           placeholder="https://youtu.be/…   or   https://youtube.com/playlist?list=…">
-        <label class="fl">What to keep</label>
+        <label class="fl" for="ytDestination">Save to</label>
+        <select id="ytDestination"><option value="sandbox">Sandbox — saved videos and playlists</option><option value="wiki">Wiki — metadata archive</option></select>
+        <div id="wikiOptions" hidden><label class="fl">What to keep in the wiki</label>
         <div class="runners" id="ytOpts">
           <label data-y="full" class="sel"><input type="radio" name="ytmode" value="full" checked><span><span class="rt">full preserve</span><span class="rd">info + thumbnail + description + auto-captions (the spoken content). A few KB — best for the wiki + index.</span></span></label>
           <label data-y="light"><input type="radio" name="ytmode" value="light"><span><span class="rt">metadata only</span><span class="rd">just the info.json (title / channel / date / duration). Fastest, lightest.</span></span></label>
         </div>
-        <button class="submit" id="ytseed">📺 Seed the wiki</button>
-        <div class="receipt" id="ytreceipt"></div>
+        </div>
+        <button class="submit" id="ytseed">Save to Sandbox</button>
+        <div class="receipt" id="ytreceipt" role="status" aria-live="polite"></div>
+        <div id="importJobs" aria-live="polite"></div>
       </div>
     </div>
 
@@ -181,6 +185,8 @@ textarea{font:12px/1.5 var(--mono);min-height:128px;resize:vertical;white-space:
         <div class="vlist" id="vKeys"></div>
         <div class="vh" style="margin-top:20px">wiki seeds · 📺 <span id="seedCount" style="color:var(--pk);margin-left:4px;font-weight:700"></span></div>
         <div class="vlist" id="vSeeds"></div>
+        <div class="vh" style="margin-top:20px">Sandbox playlists</div>
+        <div class="vlist" id="vSandboxPlaylists"></div>
       </div>
     </div>
   </div>
@@ -253,25 +259,62 @@ function setMode(m){
 }
 document.querySelectorAll('#seg b').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m)));
 
-// YouTube wiki-seed mode
+// Durable imports: each submission owns its status, including across page visits.
+$('ytDestination').addEventListener('change',()=>{
+  const wiki=$('ytDestination').value==='wiki';
+  $('wikiOptions').hidden=!wiki;
+  $('ytseed').textContent=wiki?'Preserve wiki metadata':'Save to Sandbox';
+});
+const importJobs=new Map();
+let savedJobIds=[];
+try{savedJobIds=JSON.parse(localStorage.getItem('sasayaki.importJobs')||'[]').filter(id=>/^[a-f0-9]{32}$/.test(id)).slice(-10);}catch(e){}
+function renderImportJobs(){
+  $('importJobs').innerHTML=Array.from(importJobs.values()).reverse().map(j=>{
+    const result=j.result||{}, counts=j.state==='completed'||j.state==='partial'
+      ? ` · ${result.imported||0} saved${result.unavailable?` · ${result.unavailable} unavailable`:''}${result.retained?` · ${result.retained} prior entries retained`:''}${result.failed?` · ${result.failed} not retrieved`:''}`:'';
+    const savedLink=result.playlistId?'<a style="display:block;margin-top:6px" href="/library?realm=sandbox&amp;sourcePlaylist='+encodeURIComponent(result.playlistId)+'">Open saved playlist</a>':'';
+    return '<div class="receipt '+(j.state==='failed'?'err':j.state==='completed'?'ok':'')+'" style="display:block;margin-top:8px"><b>'+esc(j.state||'queued')+'</b>'+esc(counts)+'<small style="display:block">'+esc(j.error||'')+'</small>'+savedLink+'</div>';
+  }).join('');
+}
+async function pollImport(id){
+  try{
+    const response=await fetch('/import/job?id='+encodeURIComponent(id),{cache:'no-store'}), job=await response.json();
+    if(!job.ok){importJobs.set(id,{id,state:'failed',error:job.error||'Status unavailable.'});renderImportJobs();return;}
+    importJobs.set(id,job);renderImportJobs();
+    if(job.state==='queued'||job.state==='running')setTimeout(()=>pollImport(id),2000);
+    else loadSeeds();
+  }catch(e){setTimeout(()=>pollImport(id),5000);}
+}
+savedJobIds.forEach(pollImport);
+
+// Optional wiki enrichment options (Sandbox remains metadata-only).
 document.querySelectorAll('#ytOpts label').forEach(l=>l.addEventListener('click',()=>{
   document.querySelectorAll('#ytOpts label').forEach(x=>x.classList.toggle('sel',x===l));
   l.querySelector('input').checked=true;
 }));
 async function seed(){
   const url=$('ytUrl').value.trim(), r=$('ytreceipt');
-  if(!/^https?:\/\/.*youtu/.test(url)){ r.className='receipt err'; r.textContent='paste a YouTube video or playlist URL.'; return; }
+  if(!url){ r.className='receipt err'; r.textContent='Paste a YouTube video or playlist URL.'; return; }
+  const destination=$('ytDestination').value;
   const light=(document.querySelector('#ytOpts input:checked')||{}).value==='light';
   $('ytseed').disabled=true; r.className='receipt'; r.textContent='';
   try{
-    const res=await (await fetch('/import/youtube',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,light})})).json();
-    if(res.ok){ r.className='receipt ok'; r.textContent='✓ capturing metadata in the background — seeds appear at right as they land'; $('ytUrl').value=''; setTimeout(loadSeeds,4000); setTimeout(loadSeeds,12000); }
+    const res=await (await fetch('/import/youtube',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,light,destination})})).json();
+    if(res.ok){
+      r.className='receipt';r.textContent='Import queued. You can keep browsing.';
+      importJobs.set(res.id,res);renderImportJobs();
+      savedJobIds=[...savedJobIds,res.id].slice(-10);try{localStorage.setItem('sasayaki.importJobs',JSON.stringify(savedJobIds));}catch(e){}
+      pollImport(res.id);
+    }
     else{ r.className='receipt err'; r.textContent='✗ '+(res.error||'failed'); }
   }catch(e){ r.className='receipt err'; r.textContent='✗ '+e; }
   $('ytseed').disabled=false;
 }
 $('ytseed').addEventListener('click',seed);
 async function loadSeeds(){
+  fetch('/sandbox/playlists.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+    $('vSandboxPlaylists').innerHTML=(d.playlists||[]).map(p=>'<div class="vrow has"><a class="nm" href="/library?realm=sandbox&amp;sourcePlaylist='+encodeURIComponent(p.id)+'">'+esc(p.title||p.id)+'</a><span class="meta">'+(p.workIds||[]).length+' saved · '+esc(p.status||'')+'</span></div>').join('')||'<div class="hint">No saved playlists yet.</div>';
+  }).catch(()=>{});
   let d; try{ d=await (await fetch('/seeds.json',{cache:'no-store'})).json(); }catch(e){ return; }
   $('seedCount').textContent=d.count?(d.count):'';
   $('vSeeds').innerHTML=(d.seeds&&d.seeds.length)

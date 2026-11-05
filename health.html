@@ -76,12 +76,19 @@ tr:hover td{background:var(--surf2)}
   <div class="vh">orphaned references</div>
   <div class="panel" id="orphansPanel"></div>
 
+  <div class="vh">DLsite Nest gap</div>
+  <div class="panel" id="nestPanel"></div>
+
   <div class="note"><b>Sidecar conflicts:</b> a subtitle sidecar still sitting beside its media file
     because the earlier creator-folder cleanup found its derived-mirror destination already occupied
     (usually two source variants both producing an "en.srt") — resolve by hand, then re-run
     <code>migrate_subs_to_mirror.py</code>. <b>Orphaned references:</b> the work id is missing from
     the current library, but its state (a rating, a bookmark, a playlist slot) is still on file —
-    harmless to leave, or delete manually from that store if you're sure the file is really gone.</div>
+    harmless to leave, or delete manually from that store if you're sure the file is really gone.
+    <b>DLsite Nest gap:</b> work codes DLsite Nest's own download log has tracked that Sasayaki's
+    product index (<code>dlsite_products.py</code>) hasn't resolved an RJ/BJ code for yet — an
+    alternate acquisition signal alongside the scrape-based <code>dlsite_grab.py</code> path, not a
+    full LiteDB read (no maintained LiteDB-v4 reader exists for this stack).</div>
 </div>
 
 <script>
@@ -89,9 +96,10 @@ const $=id=>document.getElementById(id);
 const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 
 (async function(){
-  let ALL=[],conflicts=[];
+  let ALL=[],conflicts=[],nest={nestFound:false,nestCount:0,sayaCount:0,missing:[]};
   try{ALL=await (await fetch((window.realmUrl?window.realmUrl('/library.json'):'/library.json'),{cache:'no-store'})).json();}catch(e){}
   try{const c=await (await fetch('/health/conflicts.json',{cache:'no-store'})).json();conflicts=c.items||[];}catch(e){}
+  try{nest=await (await fetch('/health/nest.json',{cache:'no-store'})).json();}catch(e){}
   const validIds=new Set(ALL.map(w=>w.id));
 
   // --- orphaned references: any store keyed by work id, checked against the live library ---
@@ -120,7 +128,8 @@ const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','
   $('totals').innerHTML=
     `<div class="card${conflicts.length?' c-am':' c-gr'}"><span class="k">sidecar conflicts</span><div class="n">${conflicts.length}</div><div class="s">${conflictsForeign?conflictsForeign+' recorded on another host':conflictsExisting+' still beside media'}</div></div>`+
     `<div class="card${orphans.length?' c-am':' c-gr'}"><span class="k">orphaned refs</span><div class="n">${orphans.length}</div><div class="s">across ${stores.length} stores</div></div>`+
-    `<div class="card c-bl"><span class="k">library size</span><div class="n">${ALL.length}</div><div class="s">works currently indexed</div></div>`;
+    `<div class="card c-bl"><span class="k">library size</span><div class="n">${ALL.length}</div><div class="s">works currently indexed</div></div>`+
+    (nest.nestFound?`<div class="card${nest.missing.length?' c-am':' c-gr'}"><span class="k">nest gap</span><div class="n">${nest.missing.length}</div><div class="s">of ${nest.nestCount} Nest-tracked codes</div></div>`:'');
 
   // --- conflicts table ---
   const cp=$('conflictsPanel');
@@ -144,6 +153,16 @@ const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','
     op.innerHTML='<table><thead><tr><th>store</th><th>work id</th></tr></thead><tbody>'+
       orphans.slice(0,300).map(o=>`<tr><td><span class="tag">${esc(o.store)}</span></td><td class="dimc">${esc(o.id)}</td></tr>`).join('')+
       '</tbody></table>'+(orphans.length>300?`<div class="note">+${orphans.length-300} more, truncated</div>`:'');
+  }
+
+  // --- DLsite Nest gap table ---
+  const np=$('nestPanel');
+  if(!nest.nestFound){np.innerHTML='<div class="empty">DLsite Nest not found on this machine (or its download log is empty) — nothing to cross-reference</div>';}
+  else if(!nest.missing.length){np.innerHTML=`<div class="empty">all ${nest.nestCount} DLsite Nest-tracked codes are already in Sasayaki's product index</div>`;}
+  else{
+    np.innerHTML='<table><thead><tr><th>code</th><th>link</th></tr></thead><tbody>'+
+      nest.missing.map(c=>`<tr><td class="nm">${esc(c)}</td><td><a href="https://www.dlsite.com/maniax/work/=/product_id/${esc(c)}.html" target="_blank" rel="noopener">dlsite.com ↗</a></td></tr>`).join('')+
+      '</tbody></table>';
   }
 })();
 </script>

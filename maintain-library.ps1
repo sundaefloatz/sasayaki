@@ -29,15 +29,15 @@
   registration pattern used by sync-collection.ps1 / sync-worker-drive.ps1.
 
 .EXAMPLE
-  ./maintain-library.ps1                 # rebuild + verify, report only
+  .\maintain-library.ps1                 # rebuild + verify, report only
 .EXAMPLE
-  ./maintain-library.ps1 -Fix            # rebuild + verify + repair the safe subset
+  .\maintain-library.ps1 -Fix            # rebuild + verify + repair the safe subset
 .EXAMPLE
-  ./maintain-library.ps1 -Schedule       # install the nightly job
+  .\maintain-library.ps1 -Schedule       # install the nightly job
 #>
 [CmdletBinding()]
 param(
-    [string]$Root = $(if ($env:SASAYAKI_ROOT) { $env:SASAYAKI_ROOT } else { '/media' }),
+    [string]$Root = $(if ($env:SASAYAKI_ROOT) { $env:SASAYAKI_ROOT } else { 'D:\Resources\Media\Music\Asmr' }),
     [switch]$Fix,
     [switch]$Schedule
 )
@@ -61,8 +61,9 @@ if (-not (Test-Path -LiteralPath $Root)) {
     Write-Host "ABORT: library root not found ($Root)" -ForegroundColor Red; exit 1
 }
 
-$py = (Get-Command python -ErrorAction SilentlyContinue)?.Source
-if (-not $py) { $py = (Get-Command python3 -ErrorAction SilentlyContinue)?.Source }
+$py = $env:SASAYAKI_PYTHON
+if (-not $py) { $py = (Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)?.Source }
+if (-not $py) { $py = (Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)?.Source }
 if (-not $py) { Write-Host 'ABORT: no python on PATH' -ForegroundColor Red; exit 1 }
 
 $jobs = Join-Path $here '_jobs'
@@ -91,13 +92,22 @@ Write-Host "log: $log`n" -ForegroundColor DarkGray
 Add-Content -LiteralPath $log -Value "maintain-library.ps1  root=$Root  started=$(Get-Date -Format s)  fix=$($Fix.IsPresent)"
 
 $rebuild = 0
-$rebuild += [int](Step 'analyze_audio (acoustic index)' 'analyze_audio.py' @('--root', $Root) -ne 0)
-$rebuild += [int](Step 'build_tags (tag layer)'         'build_tags.py'     @() -ne 0)
-$rebuild += [int](Step 'process_ledger (pipeline state)' 'process_ledger.py' @() -ne 0)
-$rebuild += [int](Step 'source_scan (platform badges)'  'source_scan.py'    @('--root', $Root) -ne 0)
+$rebuild += [int]((Step 'analyze_audio (acoustic index)' 'analyze_audio.py' @('--root', $Root)) -ne 0)
+$rebuild += [int]((Step 'build_tags (tag layer)'         'build_tags.py'     @()) -ne 0)
+$rebuild += [int]((Step 'process_ledger (pipeline state)' 'process_ledger.py' @()) -ne 0)
+$rebuild += [int]((Step 'source_scan (platform badges)'  'source_scan.py'    @('--root', $Root)) -ne 0)
 
 $docArgs = @('--root', $Root); if ($Fix) { $docArgs += '--fix' }
 $docCode = Step 'library_doctor (integrity)' 'library_doctor.py' $docArgs
+
+# Optional device-local generated-artifact push. No scheduler is created here;
+# existing maintenance runs it only after all builders/integrity checks succeed.
+$dataRoot = if ($env:SASAYAKI_DATA) { $env:SASAYAKI_DATA } elseif (Test-Path -LiteralPath (Join-Path $here '_data/.layout_migrated')) { Join-Path $here '_data' } else { Join-Path $Root '_data' }
+$generatedConfig = Join-Path $dataRoot 'generated_sync.json'
+$syncCode = 0
+if ($rebuild -eq 0 -and $docCode -eq 0 -and (Test-Path -LiteralPath $generatedConfig)) {
+    $syncCode = Step 'generated artifacts (NAS)' 'generated_sync.py' @('--push', '--config', $generatedConfig)
+}
 
 Write-Host ''
 # Exit code is what the nightly Scheduled Task surfaces as pass/fail, so it must mean
@@ -116,6 +126,6 @@ if ($docCode -eq 0) {
 else {
     Write-Host 'doctor found ACTIONABLE issues -- see _data/doctor_report.json' -ForegroundColor Yellow
 }
-$final = if ($rebuild -gt 0 -or $docCode -ne 0) { 1 } else { 0 }
-Add-Content -LiteralPath $log -Value "finished=$(Get-Date -Format s) doctorExit=$docCode builderFailures=$rebuild exit=$final"
+$final = if ($rebuild -gt 0 -or $docCode -ne 0 -or $syncCode -ne 0) { 1 } else { 0 }
+Add-Content -LiteralPath $log -Value "finished=$(Get-Date -Format s) doctorExit=$docCode builderFailures=$rebuild generatedSyncExit=$syncCode exit=$final"
 exit $final

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+/* The account page belongs to the top-level window (realm.js links to it with target="_top").
+   If something loads it inside the /app shell's frame, move the whole tab instead. */
+(function () {
+  if (window.top === window.self) return;
+  window.SASA_BUSTING = true;
+  document.documentElement.style.display = 'none';
+  try { window.top.location.replace('/account'); } catch (e) {}
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Account · Sasayaki</title>
+<style>
+:root{color-scheme:dark;
+  --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --txt:#e8e6e3;--muted:#9b958f;--pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);
+  --bad:#ff8a8a;--good:#5eead4;--r:10px;
+  --body:"Zen Kaku Gothic New","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--bg)}
+body{min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:48px 16px 24px;
+  font:15px/1.5 var(--body);color:var(--txt)}
+.card{width:100%;max-width:420px;background:var(--surf);border:1px solid var(--line);border-radius:14px;
+  padding:26px 24px 24px;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px}
+.mark{font:700 18px/1.2 var(--body)}
+.mark span{color:var(--pk)}
+.back{font:600 12px/1 var(--mono);color:var(--pk2);text-decoration:none}
+.back:hover{text-decoration:underline}
+.who{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--surf2);border:1px solid var(--line2);
+  border-radius:var(--r);margin-bottom:22px}
+.who b{font-size:16px}
+.role{font:600 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--pk);
+  border:1px solid var(--pk);border-radius:6px;padding:4px 6px}
+h2{font-size:14px;font-weight:700;margin-bottom:4px}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px;letter-spacing:.03em}
+input[type=password]{width:100%;font:inherit;font-size:16px;color:var(--txt);background:var(--surf2);
+  border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px;outline:none}
+input[type=password]:focus{border-color:var(--pk);box-shadow:0 0 0 3px var(--pk3)}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.msg{min-height:20px;margin:12px 0 2px;font-size:13px}
+.msg:empty{visibility:hidden}
+.msg.bad{color:var(--bad)}
+.msg.good{color:var(--good)}
+button{font:600 14px/1 var(--body);border-radius:var(--r);padding:11px 14px;cursor:pointer}
+button:disabled{opacity:.55;cursor:progress}
+.go{width:100%;color:#fff;background:var(--pk);border:none;margin-top:6px}
+.go:hover{background:#ec5672}
+.out{display:flex;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.out button{flex:1;color:var(--txt);background:transparent;border:1px solid var(--line2)}
+.out button:hover{border-color:var(--muted)}
+.wait{color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="top">
+    <div class="mark">囁き <span>·</span> Sasayaki</div>
+    <a class="back" id="back" href="/app">← Back to the app</a>
+  </div>
+
+  <p class="wait" id="wait">Loading…</p>
+
+  <div id="body" hidden>
+    <div class="who"><b id="name"></b><span class="role" id="role"></span></div>
+
+    <form id="pwform" novalidate>
+      <h2>Change password</h2>
+      <label for="current">Current password</label>
+      <input id="current" type="password" autocomplete="current-password" maxlength="256" required>
+      <label for="newpw">New password</label>
+      <input id="newpw" type="password" autocomplete="new-password" maxlength="256" required>
+      <label for="confirm">Confirm new password</label>
+      <input id="confirm" type="password" autocomplete="new-password" maxlength="256" required>
+      <div class="hint">10 to 256 characters. Every other session of this account is signed out.</div>
+      <div class="msg" id="msg" role="alert" aria-live="assertive"></div>
+      <button class="go" id="save" type="submit">Change password</button>
+    </form>
+
+    <div class="out">
+      <button type="button" id="logout">Sign out</button>
+      <button type="button" id="logoutAll">Sign out everywhere</button>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  if (window.SASA_BUSTING) return;
+  var MIN = 10, MAX = 256;           // sasa_auth.PASSWORD_MIN / PASSWORD_MAX; the server decides
+  var $ = function (id) { return document.getElementById(id); };
+  var msg = $('msg'), save = $('save');
+
+  function toLogin() { location.replace('/login?next=' + encodeURIComponent('/account')); }
+  function say(text, good) { msg.textContent = text; msg.className = 'msg ' + (good ? 'good' : 'bad'); }
+  function post(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      body: JSON.stringify(body || {})
+    });
+  }
+  // A 401 that carries X-Sasayaki-Auth: required means this session is gone (it was signed out
+  // elsewhere or expired); a plain 401 from /auth/password means the current password was wrong.
+  function sessionGone(r) { return r.status === 401 && r.headers.get('X-Sasayaki-Auth') === 'required'; }
+
+  $('back').addEventListener('click', function (e) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    location.replace('/app');
+  });
+
+  $('pwform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (save.disabled) return;
+    var current = $('current').value, next = $('newpw').value, again = $('confirm').value;
+    if (!current) { say('Type your current password.'); $('current').focus(); return; }
+    if (next.length < MIN || next.length > MAX) { say('The new password must be 10 to 256 characters.'); $('newpw').focus(); return; }
+    if (next !== again) { say('The two new passwords do not match.'); $('confirm').focus(); return; }
+    save.disabled = true;
+    msg.textContent = '';
+    post('/auth/password', { current: current, 'new': next }).then(function (r) {
+      save.disabled = false;
+      if (r.status === 200) {
+        $('current').value = $('newpw').value = $('confirm').value = '';
+        say('Password changed. Every other session was signed out.', true);
+        return;
+      }
+      if (sessionGone(r)) { toLogin(); return; }
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        var code = data && data.error;
+        if (r.status === 400 && code === 'weak_password') say('The new password must be 10 to 256 characters.');
+        else if (r.status === 401) { say('The current password is wrong.'); $('current').value = ''; $('current').focus(); }
+        else if (r.status === 429) say('Too many attempts. Wait a minute, then try again.');
+        else say('The password was not changed. Try again in a moment.');
+      });
+    }, function () {
+      save.disabled = false;
+      say('The server did not answer. The password was not changed.');
+    });
+  });
+
+  // Only a revocation that happened (200) or a session that is already gone ends up on /login. Any
+  // other answer revoked nothing: /login would see the live session and send the tab straight back
+  // to /app, hiding that every session (a lost device's too) is still signed in.
+  function signOut(path, button) {
+    button.disabled = true;
+    post(path).then(function (r) {
+      if (r.ok || sessionGone(r)) { location.replace('/login'); return; }
+      button.disabled = false;
+      say('Sign-out failed (' + r.status + '). You are still signed in. Try again.');
+    }, function () { button.disabled = false; say('The server did not answer. Try again.'); });
+  }
+  $('logout').addEventListener('click', function () { signOut('/auth/logout', this); });
+  $('logoutAll').addEventListener('click', function () { signOut('/auth/logout-all', this); });
+
+  fetch('/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (me) {
+      if (!me || !me.authenticated) { toLogin(); return; }
+      $('name').textContent = me.username || '';
+      $('role').textContent = me.role || '';
+      $('wait').hidden = true;
+      $('body').hidden = false;
+    }, function () { $('wait').textContent = 'The server did not answer. Reload to try again.'; });
+})();
+</script>
+</body>
+</html>

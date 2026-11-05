@@ -1,0 +1,42 @@
+# Sasayaki ASR worker — containerized asr_worker.py on any household GPU PC.
+#
+#   docker compose -f _deploy/docker-compose.asr.yml up -d --build
+#   curl http://localhost:8009/health     # expect "device": "cuda" — a "cpu" answer means
+#                                         # WSL2 GPU passthrough failed; fix that first
+#
+# Volume layout matches the portable NVMe worker drive (I:\Sasayaki-Worker), whose files sit
+# FLAT at the root (that's where update-worker.ps1's manifest sync drops them) — so the whole
+# stick dir mounts read-only as /app (bind mounts copy nothing; the extra dirs are inert).
+# On a worker PC whose drive letter differs:  ASR_DRIVE=E: docker compose -f ... up -d
+#
+# On the 3090 dev box (no portable drive) point it at the repo instead:
+#   ASR_DIR=C:/Users/owner/Documents/dev/sasayaki docker compose -f _deploy/docker-compose.asr.yml up -d
+# (repo has asr_worker.py, fw_transcribe.py AND models/anime-whisper-ct2 in the same layout)
+#
+# Zettlab is deliberately NOT a target: CTranslate2 has no Intel backend (Arc iGPU falls to slow
+# CPU decode — worker-core.ps1's documented "zettlab potato trap"); the NAS keeps its embed role.
+# Build context defaults to the repo layout (compose file in _deploy/, context = repo root).
+# On the portable stick everything sits flat next to this file, so START-WORKER-DOCKER.bat
+# sets ASR_BUILD_CTX=. and ASR_DOCKERFILE=Dockerfile.asr before `compose up`.
+services:
+  sasayaki-asr:
+    build:
+      context: ${ASR_BUILD_CTX:-..}
+      dockerfile: ${ASR_DOCKERFILE:-_deploy/Dockerfile.asr}
+    image: sasayaki-asr
+    container_name: sasayaki-asr
+    restart: unless-stopped
+    ports:
+      - "8009:8009"
+    volumes:
+      - ${ASR_DIR:-I:/Sasayaki-Worker}:/app:ro
+      - ${ASR_DIR:-I:/Sasayaki-Worker}/models/anime-whisper-ct2:/models/anime-whisper-ct2:ro
+    environment:
+      - ASR_MODEL=/models/anime-whisper-ct2
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -31,17 +31,29 @@ TOPIC_FILE="$LOGDIR/ntfy_topic.txt"
 
 mkdir -p "$LOGDIR"
 
-{
+# A subshell, not a { } group: the exits below must end the CHECK with its status, not the whole
+# script -- otherwise the log prune and the ntfy alert after it never run.
+(
   echo "nas-health-check  started=$(date -Is)"
 
-  # 1. is the dashboard actually serving?
-  CODE=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$BASE/library" || echo 000)
-  echo "dashboard /library -> HTTP $CODE"
-  [ "$CODE" = "200" ] || { echo "FAIL: dashboard not serving"; exit 1; }
+  # 1. is the dashboard actually serving? Behind the login gateway (docs/2026-10-02-login-design.md)
+  #    /healthz is the gateway's own check (it TCP-tests the app). Before the cutover, or after a
+  #    rollback, there is no /healthz: then /library answering at all counts -- 200 with no login,
+  #    302 (to /login) or 401 from a gateway whose /healthz is missing.
+  HCODE=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$BASE/healthz" || echo 000)
+  echo "gateway /healthz -> HTTP $HCODE"
+  if [ "$HCODE" != "200" ]; then
+    CODE=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$BASE/library" || echo 000)
+    echo "dashboard /library -> HTTP $CODE"
+    case "$CODE" in
+      200|302|401) ;;
+      *) echo "FAIL: dashboard not serving"; exit 1 ;;
+    esac
+  fi
 
-  # 2. does it still return a populated library?
-  N=$(curl -s -m 30 "$BASE/library.json" \
-        | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' 2>/dev/null || echo 0)
+  # 2. does it still return a populated library? Asked INSIDE the app container (127.0.0.1 there
+  #    is the app itself, behind the gateway), so it needs no login credentials.
+  N=$(docker exec "$CONTAINER" python3 -c 'import json,urllib.request; print(len(json.load(urllib.request.urlopen("http://127.0.0.1:8080/library.json", timeout=60))))' 2>/dev/null || echo 0)
   echo "library.json works -> $N"
   [ "$N" -gt 0 ] 2>/dev/null || { echo "FAIL: library.json empty or unparseable"; exit 1; }
 
@@ -52,7 +64,7 @@ mkdir -p "$LOGDIR"
   echo "doctor exit -> $DOC"
   echo "finished=$(date -Is)"
   exit "$DOC"
-} >"$LOG" 2>&1
+) >"$LOG" 2>&1
 
 RC=$?
 

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+/* Frame bust-out. This MUST stay the first script on the page: a session that expires while the
+   /app shell is open turns the iframe's next navigation into a 302 to /login, and a login form
+   inside the shell's frame would never reach the top-level document. Send the whole tab to the
+   login page instead, with next = where the TOP window was, and stop - the main script below
+   checks SASA_BUSTING and does nothing. */
+(function () {
+  if (window.top === window.self) return;
+  window.SASA_BUSTING = true;
+  document.documentElement.style.display = 'none';
+  try {
+    window.top.location.replace('/login?next=' + encodeURIComponent(window.top.location.pathname + window.top.location.search));
+  } catch (e) {
+    try { window.top.location.replace(location.origin + '/login'); } catch (e2) {}
+  }
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Sign in · Sasayaki</title>
+<style>
+:root{color-scheme:dark;
+  --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --txt:#e8e6e3;--muted:#9b958f;--pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);
+  --bad:#ff8a8a;--r:10px;
+  --body:"Zen Kaku Gothic New","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--bg)}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;
+  font:15px/1.5 var(--body);color:var(--txt)}
+.card{width:100%;max-width:360px;background:var(--surf);border:1px solid var(--line);border-radius:14px;
+  padding:28px 24px 24px;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.mark{font:700 22px/1.2 var(--body);letter-spacing:.02em;text-align:center;margin-bottom:4px}
+.mark span{color:var(--pk)}
+.sub{color:var(--muted);font-size:13px;text-align:center;margin-bottom:22px}
+label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px;letter-spacing:.03em}
+.field{position:relative}
+input[type=text],input[type=password]{width:100%;font:inherit;font-size:16px;color:var(--txt);background:var(--surf2);
+  border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px;outline:none}
+input[type=text]:focus,input[type=password]:focus{border-color:var(--pk);box-shadow:0 0 0 3px var(--pk3)}
+.field input{padding-right:64px}
+.show{position:absolute;right:6px;top:50%;transform:translateY(-50%);font:600 11px/1 var(--mono);
+  color:var(--muted);background:transparent;border:1px solid var(--line2);border-radius:7px;padding:6px 8px;cursor:pointer}
+.show:hover,.show:focus-visible{color:var(--txt);border-color:var(--muted)}
+.keep{display:flex;align-items:center;gap:8px;margin:16px 0 4px;font-size:13px;color:var(--txt);cursor:pointer}
+.keep input{width:16px;height:16px;accent-color:var(--pk)}
+.err{min-height:20px;margin:12px 0 4px;font-size:13px;color:var(--bad)}
+.err:empty{visibility:hidden}
+button.go{width:100%;font:600 15px/1 var(--body);color:#fff;background:var(--pk);border:none;border-radius:var(--r);
+  padding:12px;cursor:pointer;margin-top:6px}
+button.go:hover{background:#ec5672}
+button.go:disabled{opacity:.55;cursor:progress}
+.none{display:none;font-size:14px;line-height:1.6}
+.none code{display:block;margin-top:10px;padding:10px 12px;background:var(--surf2);border:1px solid var(--line2);
+  border-radius:var(--r);font:12px/1.5 var(--mono);color:var(--pk2);word-break:break-all;user-select:all}
+.wait{color:var(--muted);text-align:center;font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="mark">囁き <span>·</span> Sasayaki</div>
+  <div class="sub">Sign in to your library</div>
+
+  <p class="wait" id="wait">Checking…</p>
+
+  <form id="form" hidden autocomplete="on" novalidate>
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none"
+           autocorrect="off" spellcheck="false" maxlength="64" required>
+    <label for="password">Password</label>
+    <div class="field">
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      <button class="show" id="show" type="button" aria-controls="password" aria-pressed="false">SHOW</button>
+    </div>
+    <label class="keep"><input id="remember" type="checkbox" checked> Keep me signed in</label>
+    <div class="err" id="err" role="alert" aria-live="assertive"></div>
+    <button class="go" id="go" type="submit">Sign in</button>
+  </form>
+
+  <div class="none" id="none" role="status">
+    No accounts exist yet. On the server run:
+    <code>docker exec -it sasayaki-gateway python /app/sasa_users.py add &lt;name&gt; --admin</code>
+  </div>
+</main>
+<script>
+(function () {
+  if (window.SASA_BUSTING) return;
+
+  // The pages a post-login `next` may point at: the gateway's NEXT_PATHS (auth_gateway.py), which
+  // is the page-path list in docs/2026-10-02-login-design.md 3.3. Same rule as sasa_auth.safe_next.
+  var NEXT_PATHS = ['/', '/index.html', '/app', '/home', '/library', '/discover', '/wiki',
+                    '/ai-chat', '/import', '/stats', '/health', '/metrics', '/debug', '/settings',
+                    '/sandbox', '/account'];
+  var DEFAULT_NEXT = '/app';
+
+  function canonicalPath(target) {
+    var path = target.split('?')[0];
+    if (!/^\/[A-Za-z0-9._\/-]*$/.test(path) || path.indexOf('//') !== -1) return null;
+    var segs = path.split('/');
+    for (var i = 0; i < segs.length; i++) if (segs[i] === '.' || segs[i] === '..') return null;
+    return path;
+  }
+  function safeNext(value) {
+    if (typeof value !== 'string' || value.charAt(0) !== '/' || value.charAt(1) === '/') return DEFAULT_NEXT;
+    if (value.indexOf('\\') !== -1) return DEFAULT_NEXT;
+    for (var i = 0; i < value.length; i++) if (value.charCodeAt(i) < 0x20) return DEFAULT_NEXT;
+    var path = canonicalPath(value);
+    if (path === null || NEXT_PATHS.indexOf(path.toLowerCase()) === -1) return DEFAULT_NEXT;
+    return value;
+  }
+  window.sasaSafeNext = safeNext;     // exposed for tests only
+
+  var next = safeNext(new URLSearchParams(location.search).get('next'));
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), user = $('username'), pass = $('password'), keep = $('remember');
+  var err = $('err'), go = $('go'), show = $('show');
+
+  var MSG_FAILED = 'Sign-in failed. Check the username and password.';
+  var MSG_THROTTLED = 'Too many attempts. Wait a minute, then try again.';
+  var MSG_DOWN = 'The server did not answer. Try again in a moment.';
+
+  function lastUser(value) {
+    try {
+      if (value === undefined) return localStorage.getItem('sasa_last_user') || '';
+      localStorage.setItem('sasa_last_user', value);
+    } catch (e) {}
+    return '';
+  }
+
+  function showForm() {
+    $('wait').hidden = true;
+    form.hidden = false;
+    var last = lastUser();
+    if (last) { user.value = last; pass.focus(); } else user.focus();
+  }
+
+  function showNoAccounts() {
+    $('wait').hidden = true;
+    form.hidden = true;
+    $('none').style.display = 'block';
+  }
+
+  show.addEventListener('click', function () {
+    var visible = pass.type === 'password';
+    pass.type = visible ? 'text' : 'password';
+    show.textContent = visible ? 'HIDE' : 'SHOW';
+    show.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    pass.focus();
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (go.disabled) return;
+    var name = user.value.trim();
+    if (!name || !pass.value) { err.textContent = MSG_FAILED; return; }
+    go.disabled = true;
+    err.textContent = '';
+    fetch('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      body: JSON.stringify({ username: name, password: pass.value, remember: !!keep.checked })
+    }).then(function (r) {
+      if (r.status === 200) {
+        lastUser(name);
+        location.replace(next);
+        return;
+      }
+      pass.value = '';
+      err.textContent = r.status === 429 ? MSG_THROTTLED
+                      : (r.status === 400 || r.status === 401 || r.status === 403) ? MSG_FAILED
+                      : MSG_DOWN;
+      go.disabled = false;
+      pass.focus();
+    }, function () {
+      err.textContent = MSG_DOWN;
+      go.disabled = false;
+    });
+  });
+
+  fetch('/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (me) {
+      if (me && me.authenticated) { location.replace(next); return; }
+      if (me && me.configured === false) { showNoAccounts(); return; }
+      showForm();
+    }, function () { showForm(); });
+})();
+</script>
+</body>
+</html>

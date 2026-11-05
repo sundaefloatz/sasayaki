@@ -1,0 +1,43 @@
+# ROLLBACK TARGET -- the pre-login Zettlab NAS config, unchanged (no auth gateway).
+#
+# docker-compose.zettlab.yml is the normal file: it puts auth_gateway.py (the login) in front of the
+# app. This one is the way back if the gateway misbehaves: everything below this header is the
+# pre-login file exactly as it was, so the app is published on every NAS interface WITHOUT a login.
+#
+#   docker rm -f sasayaki-gateway
+#   docker compose -p deploy -f docker-compose.zettlab.noauth.yml up -d
+#     (the gateway goes first, by name: it publishes the same port 8080. The sasayaki-auth volume and
+#      its accounts are kept for the next cutover. Not --remove-orphans: it would delete every other
+#      container of project "deploy".) See docs/2026-10-02-login-design.md section 7.
+#
+# Sasayaki app container -- ZETTLAB NAS deploy. App code arrives through the
+# dedicated send-only PC -> receive-only NAS Syncthing folder. _data, _wiki,
+# _secrets and _jobs are excluded on BOTH devices and remain NAS-local.
+#
+#   docker compose -f docker-compose.zettlab.yml up -d --build
+#   docker compose -f docker-compose.zettlab.yml logs -f
+#
+# Then: http://<zettlab-lan-ip>:8080/library. No router/public exposure is needed.
+# See docs/nas-deployment.md before changing sync settings or rebuilding.
+
+services:
+  sasayaki:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${SASAYAKI_IMAGE:-sasayaki-app:latest}
+    container_name: sasayaki-app
+    ports:
+      - "8080:8080"
+    volumes:
+      - "/home/nasuser/Backups/Sasayaki-Collection:/media:ro"
+      # Keep legacy job/log/secret writes working; this is not a read-only app.
+      # The enclosing media mount remains read-only. Existing NAS state is reused.
+      - "/home/nasuser/Backups/Sasayaki-Collection/Sasayaki:/app:rw"
+    environment:
+      SASAYAKI_ROOT: /media
+      SASAYAKI_DATA: /app/_data
+      SASAYAKI_WIKI: /app/_wiki
+    working_dir: /app
+    entrypoint: ["pwsh","-NoProfile","-File","/app/Show-SubtitlerLog.ps1","-Serve","-Port","8080","-Root","/media"]
+    restart: unless-stopped

@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI outputs · Sasayaki 囁き</title>
+<link rel="stylesheet" href="/ai-outputs.css"><script src="/ai-outputs.js" defer></script>
+</head><body>
+<header class="topbar"><div class="topinner"><a class="logo" href="/" data-realm-home>Sasayaki <span>//囁き</span></a><div id="realmnav" data-theme-host></div><script src="/realm.js"></script></div></header>
+<main class="wrap">
+  <div class="eyebrow">Your library · Your judgment</div>
+  <div class="heading"><div><h1>AI outputs <span>聴き比べ</span></h1><p class="lede">Keep the alternatives. Listen, compare, and decide what works.</p></div><a id="backLibrary" class="quiet-button" href="/library">← Library</a></div>
+  <form id="workForm" class="work-form"><label for="workId">Work</label><div class="work-row"><input id="workId" name="work_id" maxlength="2048" autocomplete="off" placeholder="Open AI outputs from a Library card…" required><button type="submit">Open work</button></div></form>
+  <div class="roles" aria-label="AI work role" id="roleTabs"><button type="button" data-role="transcription" aria-pressed="false">Transcription checks</button><button type="button" data-role="translation" aria-pressed="true">Review English subtitles</button><button type="button" data-role="research" aria-pressed="false">Research</button><button type="button" data-role="sound_cues" aria-pressed="false">Sound cues</button></div>
+  <div class="page-notice"><span class="dot"></span><span>Saved candidates. Your current subtitles stay unchanged.</span><button id="playThisWork" type="button" class="small" disabled>Play this work</button><span id="roleHint">Translation follows its recorded source transcript.</span></div>
+  <details id="generationPanel" class="generation-panel">
+    <summary>Generate a translation sample</summary>
+    <p class="hint">Try a short part of this work with a saved local model, then compare its subtitles below. Each click runs at most two batches for up to two minutes.</p>
+    <div class="generation-check"><button id="generationCheck" type="button" class="small">Check source &amp; models</button><a href="/settings" class="hint">Model settings</a></div>
+    <form id="generationForm">
+      <div class="generation-fields">
+        <label>Connection and model<select id="generationModel" disabled><option value="">Check available choices</option></select></label>
+        <label>Source language<select id="generationLanguage"><option value="ja">Japanese</option><option value="zh">Chinese</option><option value="ko">Korean</option></select></label>
+        <label>Start at cue<input id="generationStart" type="number" min="1" step="1" value="1" disabled required></label>
+        <label>Number of cues<input id="generationCount" type="number" min="1" max="60" step="1" value="24" disabled required></label>
+      </div>
+      <p id="generationSource" class="hint">Choose a work, then check its source subtitles. Output language: English.</p>
+      <label class="generation-parent">Comparison method<select id="generationParent"><option value="">Translate directly from the source</option></select></label>
+      <button id="generationSubmit" type="submit" disabled>Generate sample</button>
+    </form>
+    <div id="generationStatus" class="status" role="status" aria-live="polite">No generation started.</div>
+    <div id="generationProgress" hidden><progress id="generationMeter" max="1" value="0"></progress><span id="generationProgressText"></span></div>
+    <label id="generationRetryLabel" class="confirm" hidden><input type="checkbox" id="generationRetryConfirm"> The previous request may already have run. I want to retry it.</label>
+    <div class="generation-actions"><button id="generationResume" type="button" class="small" hidden>Continue sample</button><button id="generationRefresh" type="button" class="small" hidden>Check progress</button><button id="generationView" type="button" class="small" hidden>Show saved sample</button></div>
+  </details>
+  <div id="pageStatus" class="status" role="status" aria-live="polite">Choose a work to see its saved runs.</div>
+  <div class="run-toolbar"><span id="runSummary">No work selected</span><div><button type="button" id="runsPrevious" class="small" disabled>Newer runs</button><button type="button" id="runsNext" class="small" disabled>Older runs</button><button type="button" id="refreshRuns" class="small">Refresh</button></div></div>
+  <div class="comparison" id="comparison">
+    <section class="candidate" id="candidateA" aria-label="Candidate A">
+      <div class="candidate-head"><span class="candidate-letter">A</span><label for="runA">Candidate A</label></div>
+      <select id="runA" aria-label="Candidate A run"><option value="">No saved runs</option></select>
+      <div class="candidate-run-actions"><button id="reviseA" type="button" class="small" disabled>Revise this run</button><span>Keep this sample as the baseline.</span></div>
+      <div id="metaA" class="candidate-meta"></div><details class="provenance"><summary>Model, inputs &amp; prompt</summary><dl id="provenanceA"></dl></details>
+      <div class="cue-toolbar"><span id="pageLabelA">No output loaded</span><div><button id="previousA" type="button" class="small" disabled>Previous</button><button id="nextA" type="button" class="small" disabled>Next</button></div></div>
+      <div id="cuesA" class="cue-list" aria-label="Candidate A cues"></div><pre id="textA" class="research-text" hidden></pre>
+      <div id="selectionA" class="selection-note">Select a cue to judge it.</div><div class="inline-source"><h3>Recorded source</h3><p id="sourceA">No cue selected.</p></div>
+      <div class="cue-actions" data-side="A"><button type="button" data-assessment="correct" disabled>Correct</button><button type="button" data-assessment="incorrect" disabled>Incorrect</button><button type="button" data-assessment="uncertain" disabled>Unsure</button></div>
+      <label class="note-label" for="noteA">Cue note / correction <span>optional</span></label><textarea id="noteA" rows="2" maxlength="2048" placeholder="What should change?" disabled></textarea>
+      <button id="correctionA" class="small" type="button" disabled>Save correction for this cue</button>
+      <details class="whole-review"><summary>Judge this entire run</summary><p>These buttons apply to every output in the run, including pages you have not opened.</p><div class="whole-actions" data-side="A"><button type="button" data-whole="correct" disabled>Acceptable</button><button type="button" data-whole="incorrect" disabled>Needs work</button><button type="button" data-whole="uncertain" disabled>Undecided</button></div><button id="acceptA" type="button" class="small" disabled>Record acceptance…</button></details>
+    </section>
+    <section class="candidate" id="candidateB" aria-label="Candidate B">
+      <div class="candidate-head"><span class="candidate-letter alternate">B</span><label for="runB">Candidate B</label></div>
+      <select id="runB" aria-label="Candidate B run"><option value="">No saved runs</option></select>
+      <div class="candidate-run-actions"><button id="reviseB" type="button" class="small" disabled>Revise this run</button><span>Keep this sample as the baseline.</span></div>
+      <div id="metaB" class="candidate-meta"></div><details class="provenance"><summary>Model, inputs &amp; prompt</summary><dl id="provenanceB"></dl></details>
+      <div class="cue-toolbar"><span id="pageLabelB">No output loaded</span><div><button id="previousB" type="button" class="small" disabled>Previous</button><button id="nextB" type="button" class="small" disabled>Next</button></div></div>
+      <div id="cuesB" class="cue-list" aria-label="Candidate B cues"></div><pre id="textB" class="research-text" hidden></pre>
+      <div id="selectionB" class="selection-note">Select a cue to judge it.</div><div class="inline-source"><h3>Recorded source</h3><p id="sourceB">No cue selected.</p></div>
+      <div class="cue-actions" data-side="B"><button type="button" data-assessment="correct" disabled>Correct</button><button type="button" data-assessment="incorrect" disabled>Incorrect</button><button type="button" data-assessment="uncertain" disabled>Unsure</button></div>
+      <label class="note-label" for="noteB">Cue note / correction <span>optional</span></label><textarea id="noteB" rows="2" maxlength="2048" placeholder="What should change?" disabled></textarea>
+      <button id="correctionB" class="small" type="button" disabled>Save correction for this cue</button>
+      <details class="whole-review"><summary>Judge this entire run</summary><p>These buttons apply to every output in the run, including pages you have not opened.</p><div class="whole-actions" data-side="B"><button type="button" data-whole="correct" disabled>Acceptable</button><button type="button" data-whole="incorrect" disabled>Needs work</button><button type="button" data-whole="uncertain" disabled>Undecided</button></div><button id="acceptB" type="button" class="small" disabled>Record acceptance…</button></details>
+    </section>
+  </div>
+  <section class="source-panel"><div class="section-head"><h2 id="pairHeading">Selected cues</h2></div><p id="pairLabel" class="pair-label">Choose one cue on each side.</p></section>
+  <section class="decision-panel"><h2>Compare A and B</h2>
+    <label class="pair-scope" for="pairScope">What are you judging?<select id="pairScope"><option value="cues">Selected cues</option><option value="whole">Entire saved runs</option></select></label>
+    <p id="pairScopeHint" class="hint">Choose one cue on each side. Check timing and meaning; cue numbers alone do not establish a match.</p>
+    <label class="note-label" for="pairNote">Why this judgment? <span>optional · up to 2,048 characters</span></label><textarea id="pairNote" rows="2" maxlength="2048" placeholder="What made one result more useful, or what did both miss?" disabled></textarea>
+    <div class="pair-buttons"><button type="button" data-pair="prefer_a" disabled>Prefer A</button><button type="button" data-pair="prefer_b" disabled>Prefer B</button><button type="button" data-pair="both_wrong" disabled>Both wrong</button><button type="button" data-pair="both_acceptable" disabled>Both acceptable</button><button type="button" data-pair="no_preference" disabled>No preference</button></div><p class="hint">Preference and correctness are separate judgments. Nothing is promoted automatically.</p></section>
+  <section class="history-panel"><div class="section-head"><h2>Your recent judgments</h2><button id="refreshHistory" type="button" class="small">Refresh history</button></div><ol id="historyList"><li>No judgments loaded.</li></ol><div class="history-pager"><button id="historyPrevious" type="button" class="small" disabled>Newer</button><button id="historyNext" type="button" class="small" disabled>Older</button></div></section>
+  <p class="footnote">Automated checks flag timing, formatting and readability issues. English translations let you judge natural wording. These checks do not prove that the Japanese meaning is correct.</p>
+</main>
+<dialog id="acceptDialog"><form method="dialog"><h2>Record your acceptance?</h2><p id="acceptSummary"></p><p>This saves a decision receipt. It does not replace subtitles or research.</p><label class="confirm"><input type="checkbox" id="acceptConfirm"> I reviewed this whole run and want to record this decision.</label><div class="dialog-actions"><button value="cancel">Cancel</button><button id="acceptSubmit" type="button" disabled>Record acceptance</button></div></form></dialog>
+</body></html>

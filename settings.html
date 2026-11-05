@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sasayaki 囁き // settings</title>
+<script src="/comparison-profiles.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -61,6 +62,28 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
 .factrow .fk{font:11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);flex:none;min-width:90px}
 .factrow .fv{font:12px var(--mono);color:var(--txt);word-break:break-all}
 .pill{display:inline-block;font:10px var(--mono);padding:2px 8px;border-radius:20px;background:var(--pk3);color:var(--pk2);margin-left:6px;vertical-align:middle}
+.workers-card{grid-column:1/-1}.worker-toolbar,.worker-heading,.worker-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.worker-toolbar{justify-content:space-between;margin-bottom:10px}.worker-toolbar .vh{margin:0;flex:1}
+.worker-button{background:var(--surf2);color:var(--txt);border:1px solid var(--line2);border-radius:var(--r);padding:9px 12px;font:12px var(--body);cursor:pointer}
+.worker-button:hover{border-color:var(--pk)}.worker-button:disabled{opacity:.5;cursor:default}.worker-button:focus-visible{outline:2px solid var(--pk);outline-offset:2px}
+.worker-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+.worker-item{min-width:0;padding:15px;border:1px solid var(--line2);border-radius:var(--r);background:var(--surf2)}
+.worker-heading{justify-content:space-between;margin-bottom:10px}.worker-heading h3{font:600 14px var(--body);overflow-wrap:anywhere}
+.worker-freshness{font:11px var(--mono);color:var(--muted)}.worker-freshness.live{color:var(--green)}
+.worker-meta{display:grid;grid-template-columns:80px minmax(0,1fr);gap:5px 9px;font-size:12px;margin-bottom:12px}
+.worker-meta dt{color:var(--muted)}.worker-meta dd{margin:0;overflow-wrap:anywhere}.worker-endpoint{display:block;font:11px var(--mono);margin-bottom:5px}
+.worker-models{max-height:100px;overflow:auto;white-space:pre-line}.worker-actions label{flex:1;min-width:150px;margin:0}
+.worker-actions select{margin-top:5px}.worker-message{margin-top:10px;overflow-wrap:anywhere}.worker-message:empty{display:none}
+.comparison-connections{grid-column:1/-1}.connection-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+.connection-item{min-width:0;padding:16px;background:var(--surf2);border:1px solid var(--line2);border-radius:var(--r)}
+.connection-item label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}.connection-item input[type=text]{margin-top:5px;background:var(--surf)}
+.connection-item .connection-auth{display:flex;align-items:center;gap:8px}.connection-item .connection-auth input{accent-color:var(--pk)}
+.connection-item input[readonly]{color:var(--muted)}.connection-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.connection-item details{font-size:11px;color:var(--muted);margin-top:10px}.connection-item summary{cursor:pointer}.connection-item code{overflow-wrap:anywhere;user-select:all}
+.connection-message{min-height:18px;overflow-wrap:anywhere}.connection-message.error{color:#ff9a97}.connection-message.success{color:var(--green)}
+.comparison-connections>.hint{color:var(--muted);max-width:80ch}.comparison-connections .submit{width:auto;padding:10px 18px;margin:0}
+@media(max-width:760px){.connection-list{grid-template-columns:1fr}}
+@media(max-width:760px){.worker-list{grid-template-columns:1fr}.worker-actions .worker-button{align-self:flex-end}}
 </style></head><body>
 <div id="amb"><div class="wash"></div><div class="dots"></div></div>
 <div class="topbar"><div class="topinner">
@@ -76,6 +99,25 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
 
   <div class="grid">
     <div class="card">
+      <div class="vh">Research <span class="en">Web search</span></div>
+      <label class="fl" for="searchEnabled">Search provider</label>
+      <select id="searchEnabled"><option value="0">Off — local knowledge only</option><option value="1">SearXNG</option></select>
+      <label class="fl" for="searchEndpoint">SearXNG instance address</label>
+      <input id="searchEndpoint" type="text" placeholder="http://host.docker.internal:8890" spellcheck="false">
+      <div class="hint">Use an address reachable by the Sasayaki server. Chat sends only the short search query you enter. Creator research uses the same provider. There is no paid fallback.</div>
+      <button class="submit" id="saveSearch" type="button">Save search settings</button>
+      <button class="submit" id="testSearch" type="button">Test connection</button>
+      <div class="receipt" id="searchReceipt" role="status"></div>
+    </div>
+    <div class="card">
+      <div class="vh">Player <span class="en">Browsing and playback</span></div>
+      <label class="fl" for="shellMode">Keep audio playing across pages</label>
+      <select id="shellMode"><option value="1">On — persistent player</option><option value="0">Off — standalone recovery mode</option></select>
+      <div class="hint">Applies the next time you open the app. Your current playback keeps running. Bookmarks, clips, vibe radio, equalizer, transcript search, reading and bedside modes are available under Player tools. Classic mode remains available for playback recovery; switching to it stops the current mix.</div>
+      <a id="enterPlayer" href="/app?p=%2Flibrary">Open persistent player</a>
+      <p><a id="morePlayerTools" href="/library?realm=core&amp;shell=0">Player tools</a></p>
+    </div>
+    <div class="card">
       <div class="vh">外観 <span class="en">Appearance · nav layout</span></div>
       <div class="runners" id="navGrp">
         <label><input type="radio" name="navlay" value="topbar">
@@ -83,8 +125,8 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
           <div class="rd">The current shared nav strip across the top of every page.</div></div></label>
         <label><input type="radio" name="navlay" value="sidebar">
           <div><div class="rt">Sidebar</div>
-          <div class="rd">Media-app style left rail (Plex/Jellyfin feel) — holds nav, realm switch and
-            NAS status. Applies site-wide once the unified nav shell lands.</div></div></label>
+          <div class="rd">Left navigation on larger screens. On phones it becomes a full-width top row.
+            Applies across Home, Library, Discover, and Settings.</div></div></label>
       </div>
 
       <div class="vh" style="margin-top:22px">検閲 <span class="en">Content mode</span></div>
@@ -123,21 +165,21 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
       <div class="vh">頭脳 <span class="en">AI stack</span></div>
       <label class="fl" for="llmApi">LLM endpoint</label>
       <input type="text" id="llmApi" spellcheck="false" placeholder="http://localhost:11434/v1">
-      <div class="hint">OpenAI-compatible. Ollama = <b>:11434/v1</b>, LM Studio = <b>:1234/v1</b> — a wrong
-        port here silently placeholder-floods translations, so it lives where you can see it.</div>
+      <div class="hint">OpenAI-compatible endpoint, for example your AI server, Ollama <b>:11434/v1</b>, or LM Studio <b>:1234/v1</b>. Localhost means the computer running Sasayaki.</div>
+      <button type="button" class="submit" id="connectModels">Connect &amp; list models</button>
+      <div id="modelsStatus" class="hint" role="status">Connect to choose from the models this endpoint offers. Your saved choices stay selected.</div>
 
       <label class="fl" for="llmModel">Bulk translation model</label>
-      <input type="text" id="llmModel" list="modelList" spellcheck="false">
+      <select id="llmModel" aria-describedby="modelsStatus"><option value="">Connect to list models</option></select>
       <label class="fl" for="reviseModel">Revise-lane model</label>
-      <input type="text" id="reviseModel" list="modelList" spellcheck="false">
+      <select id="reviseModel" aria-describedby="modelsStatus"><option value="">Connect to list models</option></select>
       <div class="hint">Slower, deeper model for targeted re-passes on flagged cues only.</div>
       <label class="fl" for="zhModel">ZH lane model</label>
-      <input type="text" id="zhModel" list="modelList" spellcheck="false">
+      <select id="zhModel" aria-describedby="modelsStatus"><option value="">Connect to list models</option></select>
       <label class="fl" for="asrModel">ASR model</label>
       <input type="text" id="asrModel" spellcheck="false">
       <label class="fl" for="resegMaxchars">Reseg max chars / cue</label>
       <input type="number" id="resegMaxchars" min="20" max="200">
-      <datalist id="modelList"></datalist>
 
       <button class="submit" id="saveBtn">Save settings</button>
       <div class="receipt" id="receipt"></div>
@@ -145,11 +187,72 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
       <div class="vh" style="margin-top:22px">経路 <span class="en">Paths · read-only, set via env / docker-compose</span></div>
       <div id="facts"></div>
     </div>
+
+    <section class="card comparison-connections" aria-labelledby="comparisonConnectionsHeading">
+      <div class="worker-toolbar"><h2 class="vh" id="comparisonConnectionsHeading">Comparison connections</h2><button class="worker-button" id="comparisonProfilesReload" type="button">Reload saved</button></div>
+      <p class="hint">Save a server and model together, such as your AI server or 3090. Choose one when generating a translation sample in AI outputs.</p>
+      <div id="comparisonProfilesList" class="connection-list"></div>
+      <div class="connection-actions"><button id="comparisonProfilesAdd" class="worker-button" type="button" disabled>Add connection</button><button id="comparisonProfilesSave" class="submit" type="button" disabled>Save connections</button><span id="comparisonProfilesCount" class="hint"></span></div>
+      <p id="comparisonProfilesStatus" class="hint connection-message" role="status" aria-live="polite">Loading saved connections…</p>
+    </section>
+
+    <div class="card workers-card" aria-labelledby="workersHeading">
+      <div class="worker-toolbar">
+        <h2 class="vh" id="workersHeading">Workers <span class="en">Machines and roles</span></h2>
+        <button class="worker-button" id="refreshWorkers" type="button">Refresh workers</button>
+      </div>
+      <p class="hint">Assigned roles guide worker discovery for new jobs. They do not start, stop, or move running jobs. Explicitly chosen endpoints are independent of this assignment. Embed excludes a worker from ASR and translation discovery; it does not start an embedding scheduler.</p>
+      <p class="hint">These assignments belong to this server. Dispatchers must use this same server's worker inventory to follow them. Existing explicit or manual lane commands keep their current behavior.</p>
+      <p class="hint">Heartbeat age shows when a worker last reported, not its GPU capacity or whether it is free. Endpoint and model details are the worker's last report; Connect checks the selected endpoint.</p>
+      <div id="workersStatus" class="hint worker-message" role="status" aria-live="polite">Loading worker inventory…</div>
+      <div id="workersList" class="worker-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="vh">再生目録 <span class="en">Playlist relay</span></div>
+      <label class="fl" for="watchPlaylistUrl">Watched YouTube playlist</label>
+      <input type="text" id="watchPlaylistUrl" spellcheck="false" placeholder="https://www.youtube.com/playlist?list=…">
+      <div class="hint">New additions land in the <b>sandbox</b> realm automatically (curated videos in,
+        nothing is deleted when you remove one from the playlist). Blank disables the relay. An unlisted
+        playlist needs your YouTube cookies in the vault (<a href="/import">Import page</a>) to enumerate.</div>
+      <button class="submit" id="relaySyncBtn" type="button">Sync now</button>
+      <div class="receipt" id="relayReceipt"></div>
+      <div class="hint" id="relayStatus"></div>
+    </div>
   </div>
 </div>
 
 <script>
 (function(){
+  const searchReceipt=document.getElementById('searchReceipt');
+  function showSearch(text,ok){searchReceipt.textContent=text;searchReceipt.className='receipt '+(ok?'ok':'err');}
+  fetch('/search/settings').then(r=>r.json()).then(d=>{
+    if(!d.settings)return;
+    document.getElementById('searchEnabled').value=d.settings.enabled?'1':'0';
+    document.getElementById('searchEndpoint').value=d.settings.endpoint||'';
+  }).catch(()=>showSearch('Search settings could not be loaded.',false));
+  document.getElementById('saveSearch').addEventListener('click',async function(){
+    this.disabled=true;
+    try{
+      const r=await fetch('/search/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'searxng',enabled:document.getElementById('searchEnabled').value==='1',endpoint:document.getElementById('searchEndpoint').value})});
+      const d=await r.json();showSearch(d.ok?'Search settings saved.':d.error,!!d.ok);
+    }catch(e){showSearch('Search settings could not be saved.',false);}finally{this.disabled=false;}
+  });
+  document.getElementById('testSearch').addEventListener('click',async function(){
+    this.disabled=true;showSearch('Checking the saved connection with “SearXNG documentation”…',true);
+    try{const d=await (await fetch('/search/test',{method:'POST'})).json();showSearch(d.status==='ok'?'Connected — search results received.':d.status==='empty'?'Connected — the test query returned no results.':d.error||'Connection failed.',['ok','empty'].includes(d.status));}
+    catch(e){showSearch('Connection test failed.',false);}finally{this.disabled=false;}
+  });
+  const shellMode=document.getElementById('shellMode');
+  const morePlayerTools=document.getElementById('morePlayerTools');
+  morePlayerTools.href='/library?realm='+(window.SASA_REALM==='sandbox'?'sandbox':'core')+'&shell=0';
+  morePlayerTools.addEventListener('click',e=>{if(window.SASA_EMBEDDED){e.preventDefault();e.stopPropagation();window.top.postMessage({sasa:true,v:1,type:'intent',op:'openPlayerTools',realm:window.SASA_REALM},location.origin);}});
+  try{shellMode.value=localStorage.getItem('sasa_shell')==='0'?'0':'1';}catch(e){}
+  shellMode.addEventListener('change',()=>{try{localStorage.setItem('sasa_shell',shellMode.value);}catch(e){}});
+  document.getElementById('enterPlayer').addEventListener('click',e=>{
+    try{localStorage.setItem('sasa_shell','1');}catch(err){}
+    if(window.SASA_EMBEDDED){e.preventDefault();window.sasaNavigate(window.realmUrl('/library'));}
+  });
   var S = {}, FIELDS = ["llmApi","llmModel","reviseModel","zhModel","asrModel","resegMaxchars","languages"];
   function radio(group, val){
     var els = document.querySelectorAll('#'+group+' input');
@@ -167,19 +270,51 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
       if (g === 'navGrp' && window.setNav) window.setNav(radioVal('navGrp'));
     });
   });
+  const modelKeys=['llmModel','reviseModel','zhModel'];
+  let modelRequest=0;
+  function fillModels(ids,saved){
+    const models=[...new Set(ids.filter(id=>typeof id==='string'&&id.trim()))].sort();
+    modelKeys.forEach(key=>{
+      const select=document.getElementById(key),current=saved?saved[key]:select.value;
+      select.replaceChildren();
+      const add=(value,label)=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);};
+      add('',models.length?'Choose a model…':'Connect to list models');
+      if(current&&!models.includes(current))add(current,current+' (saved choice)');
+      models.forEach(id=>add(id,id));
+      select.value=current||'';
+    });
+  }
+  document.getElementById('llmApi').addEventListener('input',()=>{
+    modelRequest++;
+    document.getElementById('modelsStatus').textContent='Endpoint changed. Connect to refresh its model list.';
+  });
+  document.getElementById('connectModels').addEventListener('click',async function(){
+    const button=this,request=++modelRequest,endpoint=document.getElementById('llmApi').value.trim();
+    const status=document.getElementById('modelsStatus');
+    button.disabled=true;status.textContent='Connecting…';
+    try{
+      const response=await fetch('/settings/models',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint})});
+      const result=await response.json();
+      if(request!==modelRequest)return;
+      if(!response.ok||!result.ok)throw new Error(result.error||'Could not list models.');
+      fillModels(result.models||[]);
+      status.textContent=result.models&&result.models.length?('Connected · '+result.models.length+' models available. Choose models, then Save settings.'):'Connected, but the endpoint reported no models.';
+    }catch(error){if(request===modelRequest)status.textContent=error.message||'Connection failed. Check the endpoint and try again.';}
+    finally{button.disabled=false;}
+  });
   function load(){
     fetch('/settings.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
       S = d.settings || {};
-      radio('cmodeGrp', S.contentMode); radio('roleGrp', S.workerRole); radio('navGrp', S.navLayout || 'topbar');
-      // settings.json is the source of truth for nav layout; sync it into localStorage so realm.js
-      // (which reads localStorage synchronously, flash-free) matches the saved server value everywhere.
-      if (window.setNav) window.setNav(S.navLayout || 'topbar');
+      radio('cmodeGrp', S.contentMode); radio('roleGrp', S.workerRole);
+      // A browser preference chosen moments ago must not be reset by an older server value.
+      var selectedNav=S.navLayout==='sidebar'?'sidebar':'topbar';
+      try{var storedNav=localStorage.getItem('sasa_nav');if(storedNav==='sidebar'||storedNav==='topbar')selectedNav=storedNav;}catch(e){}
+      radio('navGrp',selectedNav);
+      if (window.setNav) window.setNav(selectedNav);
       document.getElementById('langs').value = S.languages || '';
+      document.getElementById('watchPlaylistUrl').value = S.watchPlaylistUrl || '';
       FIELDS.slice(0,6).forEach(function(k){ var el = document.getElementById(k); if (el) el.value = S[k] != null ? S[k] : ''; });
-      var dl = document.getElementById('modelList'); dl.innerHTML = '';
-      ((d.facts && d.facts.ollamaModels) || []).forEach(function(m){
-        var o = document.createElement('option'); o.value = m; dl.appendChild(o);
-      });
+      fillModels([],S);
       var f = d.facts || {}, fx = document.getElementById('facts'); fx.innerHTML = '';
       [['library', f.libraryRoot], ['app data', f.dataRoot], ['settings', f.settingsFile]].forEach(function(p){
         if (!p[1]) return;
@@ -188,12 +323,16 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
         var v = document.createElement('span'); v.className = 'fv'; v.textContent = p[1];
         row.appendChild(k); row.appendChild(v); fx.appendChild(row);
       });
-    }).catch(function(){});
+    }).catch(function(){}).finally(function(){
+      const endpoint=document.getElementById('llmApi');endpoint.dataset.settingsLoaded='1';
+      endpoint.dispatchEvent(new Event('settingsloaded'));
+    });
   }
   document.getElementById('saveBtn').addEventListener('click', function(){
     var btn = this; btn.disabled = true;
     var body = { contentMode: radioVal('cmodeGrp'), workerRole: radioVal('roleGrp'),
-                 navLayout: radioVal('navGrp'), languages: document.getElementById('langs').value };
+                 navLayout: radioVal('navGrp'), languages: document.getElementById('langs').value,
+                 watchPlaylistUrl: document.getElementById('watchPlaylistUrl').value };
     ["llmApi","llmModel","reviseModel","zhModel","asrModel","resegMaxchars"].forEach(function(k){
       body[k] = document.getElementById(k).value;
     });
@@ -208,7 +347,126 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
         rc.className = 'receipt err'; rc.textContent = 'error: ' + e; btn.disabled = false;
       });
   });
+  function relayStatus(){
+    fetch('/playlist-relay/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+      var el = document.getElementById('relayStatus');
+      if (!d.configured) { el.textContent = 'no playlist configured yet'; return; }
+      var bits = [];
+      if (d.running) bits.push('syncing now…');
+      if (d.lastRun) bits.push('last attempt ' + new Date(d.lastRun).toLocaleString());
+      if (d.summary) bits.push(d.summary.replace(/^relay:\s*/, ''));
+      el.textContent = bits.length ? bits.join(' — ') : 'configured, not yet synced';
+    }).catch(function(){});
+  }
+  document.getElementById('relaySyncBtn').addEventListener('click', function(){
+    var btn = this; btn.disabled = true;
+    fetch('/playlist-relay/sync', { method:'POST' }).then(function(r){return r.json()}).then(function(d){
+      var rc = document.getElementById('relayReceipt');
+      rc.className = 'receipt ' + (d.ok ? 'ok' : 'err');
+      rc.textContent = d.ok ? 'sync started — this can take a while on a big backlog' : ('error: ' + d.error);
+      btn.disabled = false;
+      if (d.ok) setTimeout(relayStatus, 3000);
+    }).catch(function(e){
+      var rc = document.getElementById('relayReceipt'); rc.className = 'receipt err'; rc.textContent = 'error: ' + e; btn.disabled = false;
+    });
+  });
+  relayStatus();
   load();
+})();
+</script>
+<script>
+(function(){
+  const list=document.getElementById('workersList'),status=document.getElementById('workersStatus');
+  const refresh=document.getElementById('refreshWorkers');
+  const roles=[['auto','Auto · reported capabilities'],['asr','ASR only'],['translate','Translation only'],['embed','Embedding only'],['disabled','Disabled for discovery']];
+  let workers=[],policyOk=false,request=0,saving=false;
+  const text=value=>typeof value==='string'?value:typeof value==='number'?String(value):'';
+  function element(tag,className,value){const node=document.createElement(tag);if(className)node.className=className;if(value!==undefined)node.textContent=value;return node;}
+  function ageLabel(value){
+    if(typeof value!=='number'||!Number.isFinite(value)||value<0)return 'Heartbeat age unavailable';
+    const seconds=Math.floor(value);
+    if(seconds<60)return seconds+'s ago';
+    if(seconds<3600)return Math.floor(seconds/60)+'m ago';
+    if(seconds<86400)return Math.floor(seconds/3600)+'h ago';
+    return Math.floor(seconds/86400)+'d ago';
+  }
+  function endpoint(value){
+    if(typeof value!=='string'||!value.trim())return '';
+    try{const url=new URL(value.trim());if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)return '';return url.href.replace(/\/$/,'');}catch(e){return '';}
+  }
+  function useEndpoint(value){
+    const field=document.getElementById('llmApi');
+    field.value=/\/v1$/i.test(value)?value:value+'/v1';
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    document.getElementById('modelsStatus').textContent='Worker endpoint selected. Click Connect & list models to check it, then choose models and Save settings.';
+    document.getElementById('connectModels').focus();
+    document.getElementById('connectModels').scrollIntoView({block:'center',behavior:'smooth'});
+  }
+  function render(){
+    list.replaceChildren();
+    workers.forEach(worker=>{
+      if(!worker||typeof worker.id!=='string'||!worker.id)return;
+      const card=element('article','worker-item'),heading=element('div','worker-heading');
+      heading.append(element('h3','',text(worker.host)||worker.id));
+      heading.append(element('span','worker-freshness'+(worker.live===true?' live':''),(worker.live===true?'Reporting':'Stale / offline')+' · '+ageLabel(worker.ageSec)));
+      card.append(heading);
+      const meta=element('dl','worker-meta');
+      const detail=(label,value)=>{meta.append(element('dt','',label),element('dd','',value||'Not reported'));};
+      detail('Worker ID',worker.id);detail('Address',text(worker.ip));detail('Mode',text(worker.mode));detail('Reported role',text(worker.role));
+      const assigned=roles.some(([id])=>id===worker.assignedRole)?worker.assignedRole:'auto';
+      detail('Assigned role',assigned);
+      const llm=endpoint(worker.ollama),asr=endpoint(worker.asr);
+      detail('LLM endpoint',llm);detail('ASR endpoint',asr);
+      const models=Array.isArray(worker.models)?[...new Set(worker.models.filter(model=>typeof model==='string'&&model.trim()))]:[];
+      meta.append(element('dt','','Models'));
+      meta.append(element('dd','worker-models',models.length?models.join('\n'):'No model names reported'));
+      card.append(meta);
+      if(llm){const use=element('button','worker-button','Use endpoint');use.type='button';use.disabled=saving||document.getElementById('llmApi').dataset.settingsLoaded!=='1';use.addEventListener('click',()=>useEndpoint(llm));card.append(use);}
+      const actions=element('div','worker-actions'),label=element('label','fl','Assigned role');
+      const select=element('select');select.setAttribute('aria-label','Assigned role for '+(text(worker.host)||worker.id));
+      roles.forEach(([value,title])=>{const option=element('option','',title);option.value=value;select.append(option);});
+      select.value=assigned;select.disabled=!policyOk||saving;label.append(select);
+      const save=element('button','worker-button','Save role');save.type='button';save.disabled=!policyOk||saving;
+      const receipt=element('p','hint worker-message');receipt.setAttribute('role','status');
+      save.addEventListener('click',async()=>{
+        if(saving||!policyOk)return;
+        saving=true;++request;refresh.disabled=true;
+        list.querySelectorAll('select,button').forEach(control=>control.disabled=true);
+        receipt.textContent='Saving role…';
+        try{
+          const response=await fetch('/workers/role',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:worker.id,role:select.value})});
+          const result=await response.json();
+          if(!response.ok||result.ok!==true)throw new Error(response.status===409?'The saved role policy could not be read. Changes are locked until it is repaired.':result.error||'Could not save this role.');
+          status.textContent='Role saved for '+(text(worker.host)||worker.id)+'. New discovered jobs use this assignment; no job was started.';
+          await loadWorkers(status.textContent);
+        }catch(error){
+          status.textContent=error.message||'Could not save this role. Refresh before retrying.';
+          policyOk=false;render();
+        }finally{saving=false;refresh.disabled=false;render();}
+      });
+      actions.append(label,save);card.append(actions,receipt);list.append(card);
+    });
+  }
+  async function loadWorkers(message){
+    const current=++request;refresh.disabled=true;
+    if(!message)status.textContent='Refreshing worker inventory…';
+    try{
+      const response=await fetch('/workers.json',{cache:'no-store'});
+      const data=await response.json();
+      if(current!==request)return;
+      if(!response.ok||!data||!Array.isArray(data.workers))throw new Error('Worker inventory could not be loaded.');
+      workers=data.workers;policyOk=data.rolePolicyOk===true;
+      let stamp='';
+      if(data.updated){const date=new Date(typeof data.updated==='number'&&data.updated<1e12?data.updated*1000:data.updated);if(Number.isFinite(date.getTime()))stamp=' Inventory updated '+date.toLocaleString()+'.';}
+      const base=workers.length?workers.length+' worker'+(workers.length===1?'':'s')+' reported.':'No workers have reported yet. Start the existing worker heartbeat on a machine, then refresh.';
+      status.textContent=(message?message+' ':base+' ')+stamp+(policyOk?'':' Role policy is unreadable. Role changes and automatic discovery are disabled until it is repaired.');
+      render();
+    }catch(error){if(current===request){policyOk=false;status.textContent=(message?message+' ':'')+(error.message||'Worker inventory is unavailable.')+' Refresh to try again.';render();}}
+    finally{if(current===request)refresh.disabled=saving;}
+  }
+  refresh.addEventListener('click',()=>{if(!saving)loadWorkers();});
+  document.getElementById('llmApi').addEventListener('settingsloaded',render);
+  loadWorkers();
 })();
 </script>
 </body></html>

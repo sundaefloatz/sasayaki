@@ -1,0 +1,27 @@
+# Sasayaki binaural-ML worker (trigger_scan.py) as a CUDA container — checklist E of the v0.1 alpha.
+#
+# Zero-shot ASMR trigger detection: CLAP (laion/clap-htsat-unfused via transformers) tags
+# time-ranges per trigger class (ear-cleaning / mouth-sounds / whispering / tapping / ...) into
+# _data/derived/<creator>/<stem>/triggers.json. Same pattern as Dockerfile.asr: the APP is
+# BIND-MOUNTED at runtime (/app = the Sasayaki repo), the library at /media, and the HF model
+# cache at /hfcache — the image supplies only the pinned runtime.
+#
+# This is a BATCH worker, not a server: compose runs one scan pass and exits. Schedule it like the
+# other GPU lanes (serialized — never concurrent with the ASR/translate lanes on the same card).
+#
+# Build (from the Sasayaki repo root):
+#   docker build -f _deploy/Dockerfile.binaural -t sasayaki-binaural .
+# Run:
+#   docker compose -f _deploy/docker-compose.binaural.yml run --rm binaural --all --limit 100
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-pip ffmpeg ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+# pinned to the host-verified combo (2026-07-12: torch 2.6.0+cu124, transformers 5.x on the 3090)
+RUN python3 -m pip install --no-cache-dir \
+      torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 \
+ && python3 -m pip install --no-cache-dir "transformers>=4.40" numpy
+ENV SASAYAKI_ROOT=/media
+ENV HF_HOME=/hfcache
+WORKDIR /app
+ENTRYPOINT ["python3", "/app/trigger_scan.py"]

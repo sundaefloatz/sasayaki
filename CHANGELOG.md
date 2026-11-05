@@ -8,6 +8,28 @@ covers only what's actually in **this public CPU-only core**. The private GPU co
 worker (ASR, translation, trigger detection, the research wiki, AI chat) has its own history
 that isn't tracked here, since it isn't shipped in this repo.
 
+## 2026-11-05 — the whole pipeline, published
+
+Until now this repo held only the CPU-only core. This release publishes the full pipeline as it runs
+privately (the GPU worker, transcription, translation, sound-cue detection, the research wiki, the
+AI console, the sign-in gateway and the persistent-shell player), scrubbed of machine names,
+addresses and performer names, with its test suites (`_tests/`, about 1,000 Python tests plus the
+node and PowerShell ones). Since the last public state:
+
+- **Player**: audio starts inside the tap that asked for it; a per-work loudness ceiling
+  (`compute_loudness.py`, `/loudness`, the Normalize toggle); an honest message when a file cannot
+  be played in the browser.
+- **Translator**: a reply the model cut at its token cap is discarded and the batch retried in halves
+  (it used to be written as a thousands-of-characters line); an over-long line is refused.
+- **Transcriber** for English-and-Japanese works: decodes once and works on in-memory slices
+  (sixteen minutes per two-hour work instead of four hours); reports works that did not come out right.
+- **Integrity check**: counts every work the app can show before sweeping cached thumbnails.
+- **NAS push**: the per-host statistics files are no longer pushed.
+- **Sign-in gateway** (`auth_gateway.py`, `sasa_auth.py`): built and tested; not yet cut over.
+
+Left out of the public copy on purpose: the owner's operational notes, scripts written for one
+creator or one borrowed computer, browser-cookie readers, and the commercial fonts.
+
 ## 2026-10-08 — security fixes (update recommended)
 
 Five holes in the server. All were open to anyone who could reach the port and — because nothing

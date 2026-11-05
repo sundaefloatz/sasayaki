@@ -21,7 +21,9 @@
 param(
     [string]$Log = "$PSScriptRoot\library_run.log",
     [string]$Html = "$PSScriptRoot\library_run.html",
-    [string]$Root = $(if ($env:SASAYAKI_ROOT) { $env:SASAYAKI_ROOT } else { '/media' }),
+    [string]$Root = $(if ($env:SASAYAKI_ROOT) { $env:SASAYAKI_ROOT } else { 'D:\Resources\Media\Music\Asmr' }),
+    [string]$Data = $env:SASAYAKI_DATA,
+    [string]$Wiki = $env:SASAYAKI_WIKI,
     [int]$RefreshSeconds = 8,
     [int]$Feed = 14,                # recent cue lines to show
     [switch]$Loop,
@@ -33,24 +35,36 @@ param(
 
 # 2026-08-12 app-folder consolidation: _data/_wiki are moving from the library root to
 # <root>\Sasayaki\ (this script's own folder). Gated on an explicit completion marker, NOT a
-# plain Test-Path existence check -- Sasayaki\_data can exist pre-migration holding unrelated
+# plain Test-Path existence check -- Sasayaki\_data already exists today holding unrelated
 # per-script strays with no real content yet, so an existence check would silently break every
 # route the instant this script restarts, before the migration has actually moved anything.
 # Written by the migration script as its LAST step. Mirrors paths.py's _LAYOUT_MARKER exactly.
 function Get-AppDataRoot {
+    # Bind server parameters explicitly; caller-local $data/$wiki objects must
+    # never shadow path configuration through PowerShell's dynamic scope.
+    if ($script:Data) { return [IO.Path]::GetFullPath($script:Data) }
     if (-not $script:AppDataRoot) {
         $marker = Join-Path $PSScriptRoot '_data\.layout_migrated'
-        $script:AppDataRoot = if (Test-Path -LiteralPath $marker) { Join-Path $PSScriptRoot '_data' } else { Join-Path (Split-Path $PSScriptRoot -Parent) '_data' }
+        $script:AppDataRoot = if (Test-Path -LiteralPath $marker) { Join-Path $PSScriptRoot '_data' } else { Join-Path $script:Root '_data' }   # 2026-09-10: app lives outside the library now; legacy fallback is <library>\_data
     }
     $script:AppDataRoot
 }
 function Get-AppWikiRoot {
+    if ($script:Wiki) { return [IO.Path]::GetFullPath($script:Wiki) }
     if (-not $script:AppWikiRoot) {
         $marker = Join-Path $PSScriptRoot '_data\.layout_migrated'
-        $script:AppWikiRoot = if (Test-Path -LiteralPath $marker) { Join-Path $PSScriptRoot '_wiki' } else { Join-Path (Split-Path $PSScriptRoot -Parent) '_wiki' }
+        $script:AppWikiRoot = if (Test-Path -LiteralPath $marker) { Join-Path $PSScriptRoot '_wiki' } else { Join-Path $script:Root '_wiki' }
     }
     $script:AppWikiRoot
 }
+
+# Keep Python subprocess path resolution aligned with the HTTP server and fixture roots.
+$env:SASAYAKI_ROOT = $Root
+$env:SASAYAKI_DATA = Get-AppDataRoot
+$env:SASAYAKI_WIKI = Get-AppWikiRoot
+. (Join-Path $PSScriptRoot 'background_jobs.ps1')
+. (Join-Path $PSScriptRoot 'artwork.ps1')
+. (Join-Path $PSScriptRoot 'catalog_cache.ps1')
 
 function Get-Log([string]$p) {
     if (-not (Test-Path -LiteralPath $p)) { return @() }
@@ -116,7 +130,7 @@ function Get-LibraryRollup {
     # not beside media, so a bare '*.ja.srt'/'*.en.srt' filename glob here would badly under-count.
     # Mp4/Total stay a plain filesystem walk: burned .subbed.mp4 and raw track counts never moved.
     if (-not (Test-Path -LiteralPath $Root)) { return @() }
-    $tops = Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'Sasayaki' }
+    $tops = Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue | Where-Object { Test-CatalogCreatorName $_.Name -IncludeDLsite }   # never walk staging/app/personal-music folders
     $media = '.mp3', '.wav', '.m4a', '.flac', '.opus', '.ogg', '.aac', '.wma', '.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v', '.ts'
 
     $jaEn = @{}
@@ -695,7 +709,7 @@ $ServeShell = @'
   <!-- AI console removed from the dashboard 2026-07-10: it lives on its own page now -> /ai-chat.
        The JS below keeps null-guards so the missing #aiprompt/#airun/#aijobs ids are harmless. -->
   <h2 id="clh">cluster &middot; jacked-in workers</h2>
-  <div class="panel" id="clwrap"><div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run START-WORKER-DOCKER.bat</div></div>
+  <div class="panel" id="clwrap"><div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run JACK-IN.bat</div></div>
   <div class="actgrid">
     <div>
       <h2 id="acth">system activity &middot; all processes</h2>
@@ -754,7 +768,7 @@ $ServeShell = @'
   function renderWorkers(d){
     var w=((d&&d.workers)||[]).filter(function(x){return x.live;});
     var el=q("#clwrap"),hd=q("#clh");
-    if(!w.length){el.innerHTML='<div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run START-WORKER-DOCKER.bat</div>';hd.innerHTML='cluster &middot; jacked-in workers';return;}
+    if(!w.length){el.innerHTML='<div class="clempty">no workers jacked in &middot; plug a Sasayaki drive into a PC and run JACK-IN.bat</div>';hd.innerHTML='cluster &middot; jacked-in workers';return;}
     hd.innerHTML='cluster &middot; '+w.length+' worker'+(w.length>1?'s':'')+' jacked in';
     el.innerHTML=w.map(function(x){
       var r=(x.role==='asr'?'asr':(x.role==='both'?'both':'llm'));
@@ -1391,7 +1405,7 @@ function Test-CrossSiteRequest {
 }
 
 function Invoke-LibMutation($action, $o) {
-    $root = Split-Path $PSScriptRoot -Parent   # true library root -- $audSrc below needs this, NOT the app-data root
+    $root = $Root   # library root (param); app no longer lives inside the library (2026-09-10)   # true library root -- $audSrc below needs this, NOT the app-data root
     $trashRoot = Join-Path (Get-AppDataRoot) '_trash'
     $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
     $st = Get-LibState
@@ -1401,12 +1415,11 @@ function Invoke-LibMutation($action, $o) {
     }
     elseif ($o.ids) { $ids = @($o.ids | ForEach-Object { "$_" }) }
     if ($ids.Count -eq 0) { return (@{ ok = $false; error = 'no ids' } | ConvertTo-Json) }
-    $done = 0; $errs = @()
-    # Containment: an id is a library-relative key, never a path of its own. Before this, a purge with
-    # '..\..\X' removed a folder outside the trash. Refuse an empty or rooted id, a ':' (drive / stream)
-    # and any '.' / '..' segment, then require every path built from the id to stay under its own root --
-    # Resolve-AudioPath's shape (GetFullPath + prefix check with a trailing separator). A refused id goes
-    # to errors and nothing is done with it.
+    # Containment (2026-10-02): an id is a library-relative key, never a path of its own. Proven before
+    # this: purge with '..\..\X' deleted a folder outside the trash. Refuse an empty or rooted id, a ':'
+    # (drive / stream / remote:) and any dot-only segment, then require every path built from it to
+    # stay under its own root -- Resolve-AudioPath's shape (GetFullPath + prefix check with a trailing
+    # separator). A refused id goes to errors and nothing is done with it.
     $sep = [IO.Path]::DirectorySeparatorChar
     $isUnder = {
         param($path, $base)
@@ -1416,7 +1429,15 @@ function Invoke-LibMutation($action, $o) {
         } catch { return $false }
         return $full.StartsWith($baseFull, [StringComparison]::OrdinalIgnoreCase)
     }
+    $done = 0; $errs = @()
     foreach ($id in $ids) {
+        # A saved remote bookmark (remote:youtube:<id>) is never a file: hide/unhide only flip its state,
+        # so those two actions keep working for it. Every other action refuses it below (':').
+        if ($action -in @('hide', 'unhide') -and $id -cmatch '^remote:[a-z0-9]{1,32}:[A-Za-z0-9_-]{1,128}$') {
+            if ($action -eq 'hide') { $st[$id] = @{ s = 'hidden'; at = (Get-Date -Format s) } }
+            elseif ($st.ContainsKey($id)) { $st.Remove($id) }
+            $done++; continue
+        }
         # ':' is refused everywhere: a drive letter or alternate data stream on Windows, and elsewhere a name
         # PowerShell's path cmdlets cannot split (this handler never worked for such names). A segment made
         # only of dots and spaces is refused too.
@@ -1471,6 +1492,39 @@ function Invoke-LibMutation($action, $o) {
     @{ ok = $true; action = $action; done = $done; errors = @($errs) } | ConvertTo-Json -Depth 4
 }
 
+function Get-DerivedKey([string]$Id) {
+    # A work's folder under _data\derived, exactly as paths.art() builds it:
+    #   DLsite    -> every folder of the id, then the file's stem (track names repeat across products)
+    #   otherwise -> the creator folder (first part of the id), then the stem; subfolders are dropped
+    # Folder and stem names lose trailing spaces and dots, as paths._win_safe does. $null for an id
+    # that is not at least creator + file.
+    $parts = @("$Id" -split '[\\/]' | Where-Object { $_ })
+    if ($parts.Count -lt 2) { return $null }
+    $stem = [IO.Path]::GetFileNameWithoutExtension($parts[-1]).TrimEnd(' ', '.')
+    if (-not $stem) { return $null }
+    if ($parts[0] -ceq 'DLsite') { $dirs = @($parts[0..($parts.Count - 2)] | ForEach-Object { $_.TrimEnd(' ', '.') }) }
+    else { $dirs = @($parts[0]) }
+    return ((@($dirs) + $stem) -join '/')
+}
+
+function Get-DerivedFile([string]$Id, [string]$Name) {
+    # The first existing copy of a derived file for a work id: where paths.art() puts it, then the older
+    # full-parent-path location (so anything stored that way keeps working). Both must resolve inside
+    # _data\derived. $null when there is none.
+    if ([string]::IsNullOrWhiteSpace($Id)) { return $null }
+    $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
+    $rootFull = [IO.Path]::GetFullPath($derivedRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $base = [IO.Path]::GetFileNameWithoutExtension(("$Id" -split '[\\/]')[-1])
+    $legacy = $null; try { $legacy = (Split-Path $Id -Parent) + '\' + $base } catch {}
+    foreach ($key in @((Get-DerivedKey $Id), $legacy | Where-Object { $_ } | Select-Object -Unique)) {
+        try { $dd = [IO.Path]::GetFullPath((Join-Path $derivedRoot $key)) } catch { continue }
+        if (-not $dd.StartsWith($rootFull, [StringComparison]::OrdinalIgnoreCase)) { continue }   # block ..\ traversal
+        $file = Join-Path $dd $Name
+        if (Test-Path -LiteralPath $file -PathType Leaf) { return $file }
+    }
+    return $null
+}
+
 function Test-PathUnder {
     # $true when $Path resolves to something inside $Base (never $Base itself). GetFullPath collapses '..'
     # and, on Windows, trailing dots and spaces, so this is the check that counts after the cheap textual
@@ -1491,7 +1545,7 @@ function Invoke-SandboxPromote($o) {
     # live-merge (as a pending card) and enters the normal pipeline on the next index run. USER-driven
     # only (a Manage-mode click). A move, not a copy — reversible by moving back; never clobbers an
     # existing core file.
-    $root = Split-Path $PSScriptRoot -Parent
+    $root = $Root   # library root (param); app no longer lives inside the library (2026-09-10)
     $ids = @($o.ids | ForEach-Object { "$_" })
     if (-not $ids.Count) { return (@{ ok = $false; error = 'no ids' } | ConvertTo-Json) }
     $moved = 0; $errs = @()
@@ -1560,7 +1614,7 @@ function Invoke-LibRetrigger($o) {
     $jid = (Get-Date -Format 'HHmmss') + '-' + ([guid]::NewGuid().ToString('N').Substring(0, 4))
     $wiki = [bool]$o.wiki
     $argf = Join-Path $jd "retrig-$jid-args.json"
-    (@{ ids = @($valid); wiki = $wiki; root = (Split-Path $PSScriptRoot -Parent) } | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $argf -Encoding utf8
+    (@{ ids = @($valid); wiki = $wiki; root = $Root } | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $argf -Encoding utf8
     $names = @($valid | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension(($_ -split '[\\/]')[-1]) })
     $prompt = 're-run pipeline: ' + ($names -join ', ') + $(if ($wiki) { ' (+ wiki research)' } else { '' })
     $cmdArgs = @($script, '--file', $argf, '--job', $jid)
@@ -1739,15 +1793,19 @@ function Save-Progress($h) {
     Set-HostWritable $p
 }
 function Invoke-ProgressSave($o) {
-    # POST {id, sec, dur, finished?, hidden?} -- upserts just this work's entry.
-    # finished defaults to sec/dur >= 0.9 (matches the 80%+ "listened" convention used elsewhere,
-    # biased slightly higher here since finishing near the very end is what "done" means for resume).
+    # POST {id, sec, dur, finished?, hidden?, resetFinished?} -- upserts one work.
+    # Completion is sticky across automatic writes, including late beacons from stale tabs.
+    # Only an explicit JSON boolean resetFinished:true clears it. No existing automatic
+    # caller sets this flag; an intentional reset can supply sec:0 at the same time.
+    # Omitted finished retains the legacy near-end position inference for first completion.
     $id = "$($o.id)".Trim()
     if (-not $id -or $null -eq $o.sec) { return (@{ ok = $false; error = 'need id + sec' } | ConvertTo-Json -Compress) }
     $sec = [double]$o.sec; $dur = if ($o.dur) { [double]$o.dur } else { 0 }
     $pct = if ($dur -gt 0) { [math]::Round($sec / $dur, 4) } else { 0 }
     $finished = if ($null -ne $o.finished) { [bool]$o.finished } else { $pct -ge 0.9 }
     $h = Get-Progress
+    if ($o.resetFinished -is [bool] -and $o.resetFinished) { $finished = $false }
+    elseif ($h[$id] -and $h[$id].finished) { $finished = $true }
     $h[$id] = [ordered]@{
         sec      = $sec; dur = $dur; pct = $pct; finished = $finished
         hidden   = if ($null -ne $o.hidden) { [bool]$o.hidden } elseif ($h[$id]) { [bool]$h[$id].hidden } else { $false }
@@ -1908,9 +1966,11 @@ function Test-DLsiteAudioId {
 
 function Get-Library {
     # assemble the cover-art library from the audio index + title translations.
-    # ~30s cache: rebuilding 300+ records from audio_index.json each request was 119ms/load.
+    # Stable metadata + filesystem generation keep idle browsing on the serialized cache.
     $now = [Environment]::TickCount64
-    if ($script:LibCache -and [math]::Abs($now - $script:LibAt) -lt 30000) { return $script:LibCache }
+    $generation = Get-CatalogGeneration
+    $signature = Get-CatalogSignature -Generation $generation
+    if ($script:LibCache -and $script:LibAt -and $signature -eq $script:LibSignature -and [math]::Abs($now - $script:LibAt) -lt 300000) { return $script:LibCache }
     $wiki = Get-AppWikiRoot
     $aip = Join-Path $wiki 'audio_index.json'; $ttp = Join-Path $wiki 'title_translations.json'
     $ai = $null; $tt = $null
@@ -1935,20 +1995,42 @@ function Get-Library {
             }
         } catch {}
     }
+    try {
+        $snapshot = Get-CatalogSnapshot -Generation $generation
+        $coreInventory = Get-CoreMediaInventory -Snapshot $snapshot -Generation $generation
+    } catch {
+        # Retain the old cache internally, but do not claim it is a fresh success.
+        # The client preserves its visible cards and retries this same generation.
+        throw 'Library inventory unavailable'
+    }
     $works = [System.Collections.Generic.List[object]]::new()
     if ($ai) {
         foreach ($p in $ai.PSObject.Properties) {
             $v = $p.Value
-            if (-not $v.creator) { continue }
+            if (-not $v.creator -or -not (Test-CatalogCreatorName $v.creator -IncludeDLsite)) { continue }
+            # Reuse the pending-media inventory to omit moved/deleted community entries.
+            # DLsite is not in that inventory; its indexed records are checked only on a cache rebuild.
+            if (Test-DLsiteAudioId $p.Name) {
+                if ($snapshot) { if (-not $snapshot.media.ContainsKey($p.Name.Replace('\', '/'))) { continue } }
+                elseif (-not (Resolve-AudioPath $p.Name)) { continue }
+            } elseif (-not $coreInventory.ContainsKey($p.Name.Replace('\', '/'))) { continue }
             $base = [IO.Path]::GetFileNameWithoutExtension(($p.Name -split '[\\/]')[-1])
             $en = $null
             if ($tt) { $tp = $tt.PSObject.Properties[$base]; if ($tp) { $en = "$($tp.Value)" } }
             $wtags = $v.tags
             if ($tg) { $tgo = $tg.PSObject.Properties[$p.Name]; if ($tgo) { $wtags = $tgo.Value } }
+            # `added` = when the file landed in the library (unix seconds), for the "Added" sort --
+            # a DIFFERENT axis from `date` (the work's own stream/release date, stamped further down).
+            # Free: analyze_audio.py already stores "<size>:<mtime>" as _sig, so no extra stat() per
+            # work on a ~2k-row build. Verified 2026-08-22 against the real files (1966/2040 exact
+            # size+mtime match) and against the filename dates -- mtime differs from the stream date
+            # for 1117 of 1124 dated works, i.e. it really is arrival time here, not the upload date.
+            $addedTs = $null
+            if ($v._sig -and "$($v._sig)" -match ':(\d+)$') { $addedTs = [long]$Matches[1] }
             $row = [ordered]@{ id = $p.Name; creator = $v.creator; base = $base; ja = $base
                     title = $(if ($en) { $en } else { $base }); tags = $wtags
                     rms = $v.rmsDb; width = $v.stereoWidthDb; silence = $v.silenceRatio; dur = $v.durationSec
-                    lrbal = $v.lrBalanceDb; ch = $v.channels
+                    lrbal = $v.lrBalanceDb; ch = $v.channels; added = $addedTs
                     kind = $(if ($script:VidExt -contains [IO.Path]::GetExtension($p.Name).ToLower()) { 'video' } else { 'audio' })
                     thumb = '/thumb?id=' + [uri]::EscapeDataString($p.Name) }
             if ($prodMap.Count -and (Test-DLsiteAudioId $p.Name)) {
@@ -1964,9 +2046,26 @@ function Get-Library {
             $works.Add($row)
         }
     }
+    # Merge filesystem inventory BEFORE dedupe: new community and DLsite Audio
+    # works are playable pending rows without waiting for analysis. Both indexed
+    # and pending format twins use the same representative selection below.
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($w in $works) { [void]$seen.Add("$($w.id)".Replace('\', '/')) }
+    foreach ($entry in $coreInventory.GetEnumerator()) {
+        $rel = $entry.Key; $f = $entry.Value
+        if (-not $seen.Add($rel)) { continue }
+        $b = [IO.Path]::GetFileNameWithoutExtension($f.Name)
+        $creator = ($rel -split '/')[0]
+        $row = [ordered]@{ id = $rel; creator = $creator; base = $b; ja = $b; title = $b
+                tags = @(); pending = $true
+                kind = $(if ($script:VidExt -contains $f.Extension.ToLower()) { 'video' } else { 'audio' })
+                thumb = '/thumb?id=' + [uri]::EscapeDataString($rel) }
+        if (Test-DLsiteAudioId $rel) { $row.platform = 'dlsite' }
+        $works.Add($row)
+    }
     # --- DLsite lossy/lossless dedupe: a product usually ships the SAME tracks as mp3 + wav
     # (SEありmp3/SEありwav, 【mp3】X/【wav】X, MP3\01_x/wav\01_x ...). Treat each such pair as ONE
-    # track: group by (dir path with format tokens + digits/punct stripped) + basename, and keep
+    # track: group by product + variant path with format tokens/punctuation stripped + basename, and keep
     # the variant that HAS derived subs (that's where the pipeline transcribed), tiebreak mp3.
     # SEあり/SEなし, 音声のみ, 左右反転, language dirs (English/Chinese) survive normalization as
     # distinct groups — those are different content, not format dupes. Nothing is deleted on disk.
@@ -1980,16 +2079,22 @@ function Get-Library {
                 # normalize the dir (strip format tokens + digits/punct) so those collapse.
                 # Split-WorkId (not Split-Path) so a '/'-keyed index groups identically to a '\'-keyed one.
                 $segs = Split-WorkId $w.id
-                $dir = ($segs[0..($segs.Count - 2)] -join '\')
-                $norm = ($dir.ToLowerInvariant() -replace 'mp3|wav|flac|m4a', '' -replace '[0-9【】\[\]\(\)_\-\\\/\. ]', '')
-                $gk = "dl|$norm|$($w.base)"
+                # Product identity (including digits) must never be normalized away.
+                # Only the format-bearing folders WITHIN that product are comparable.
+                $productEnd = [math]::Min(3, $segs.Count - 2)
+                $product = ($segs[0..$productEnd] -join '/').ToLowerInvariant()
+                $variant = if ($segs.Count -gt 5) { $segs[4..($segs.Count - 2)] -join '/' } else { '' }
+                # Keep disc/version numbers: CD1/01 and CD2/01 are different tracks.
+                $norm = ($variant.ToLowerInvariant() -replace 'mp3|wav|flac|m4a', '' -replace '[【】\[\]\(\)_\-\\\/\. ]', '')
+                $gk = "dl|$product|$norm|$($w.base)"
             }
             else {
                 # community creators: collapse ONLY exact format twins -- the SAME recording saved as both
                 # .mp3 and .m4a (etc) in the same folder with the same basename. Different masters
                 # (無編集/編集あり), after-talks, L/R-reversed and language variants keep distinct filenames,
-                # so they get distinct keys and stay separate. (This is what left Nakia's mp3+m4a twins doubled.)
-                $gk = 'c|' + (Split-Path $w.id -Parent).ToLowerInvariant() + '|' + "$($w.base)".ToLowerInvariant()
+                # so they get distinct keys and stay separate. (This is what left Creator23's mp3+m4a twins doubled.)
+                $segs = Split-WorkId $w.id
+                $gk = 'c|' + ($segs[0..($segs.Count - 2)] -join '/').ToLowerInvariant() + '|' + "$($w.base)".ToLowerInvariant()
             }
             if (-not $groups.Contains($gk)) { $groups[$gk] = [System.Collections.Generic.List[object]]::new() }
             $groups[$gk].Add($w)
@@ -1997,45 +2102,22 @@ function Get-Library {
         foreach ($g in $groups.Values) {
             if ($g.Count -eq 1) { $keep.Add($g[0]); continue }
             $best = $null
-            foreach ($w in $g) {   # prefer the variant with derived subs
-                $dd = Join-Path $derivedRoot ((Split-Path $w.id -Parent) + '\' + $w.base)
-                if ((Test-Path -LiteralPath (Join-Path $dd 'ja.srt')) -or (Test-Path -LiteralPath (Join-Path $dd 'en.srt'))) { $best = $w; break }
+            # Preserve analyzed metadata when a newly imported format twin has no
+            # subtitles. Within the same analysis tier, mp3 stays the stable default.
+            $ordered = @($g | Sort-Object @{ Expression = { [int][bool]$_.pending } }, @{ Expression = { if ($_.id -match '(?i)\.mp3$') { 0 } else { 1 } } }, @{ Expression = { "$($_.id)" } })
+            foreach ($w in $ordered) {   # prefer the variant with derived subs
+                $segs = Split-WorkId $w.id
+                $derivedKey = ($segs[0..($segs.Count - 2)] -join '/') + '/' + $w.base
+                $dd = Join-Path $derivedRoot $derivedKey
+                $hasSubs = if ($snapshot) { $snapshot.subtitles.Contains($derivedKey + '/ja.srt') -or $snapshot.subtitles.Contains($derivedKey + '/en.srt') }
+                           else { (Test-Path -LiteralPath (Join-Path $dd 'ja.srt')) -or (Test-Path -LiteralPath (Join-Path $dd 'en.srt')) }
+                if ($hasSubs) { $best = $w; break }
             }
-            if (-not $best) { $best = @($g | Where-Object { $_.id -match '(?i)mp3' })[0] }
-            if (-not $best) { $best = $g[0] }
+            if (-not $best) { $best = $ordered[0] }
             $keep.Add($best)
         }
         $works = $keep
     }
-    # --- live-merge NEW audio: anything on disk the index hasn't seen yet shows as a PENDING card,
-    # so a freshly-dropped creator/work is visible in the library immediately -- before the next
-    # analyze_audio run. Community creator folders only (the DLsite tree is huge + rarely gets ad-hoc
-    # drops). Pending rows are playable (audio exists) but carry no tags/dur/subs yet + pending:true.
-    try {
-        $root = Split-Path $PSScriptRoot -Parent
-        $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-        # $seenStem tracks (folder|basename-without-ext) so we don't re-add a work we already kept in a
-        # DIFFERENT container -- e.g. the dedup collapsed X.mp3 + X.m4a to one card; without this the FS
-        # scan would find the dropped X.m4a on disk and re-add it as a pending twin.
-        $seenStem = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-        foreach ($w in $works) { [void]$seen.Add("$($w.id)"); [void]$seenStem.Add(((Split-Path "$($w.id)" -Parent) + '|' + "$($w.base)")) }
-        $audExt = '.m4a', '.mp3', '.wav', '.flac', '.opus', '.ogg', '.mp4', '.mkv', '.webm'
-        foreach ($cd in (Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
-            if ($cd.Name -in @('DLsite', 'Sasayaki') -or $cd.Name -like '_*' -or $cd.Name -like '.*') { continue }
-            foreach ($f in (Get-ChildItem -LiteralPath $cd.FullName -Recurse -File -ErrorAction SilentlyContinue)) {
-                if ($audExt -notcontains $f.Extension.ToLower() -or $f.Name -like '*.subbed.*') { continue }
-                $rel = $f.FullName.Substring($root.Length).TrimStart('\', '/')
-                if (-not $seen.Add($rel)) { continue }
-                $b = [IO.Path]::GetFileNameWithoutExtension($f.Name)
-                $stem = (Split-Path $rel -Parent) + '|' + $b
-                if (-not $seenStem.Add($stem)) { continue }   # already have this recording in another container
-                $works.Add([ordered]@{ id = $rel; creator = $cd.Name; base = $b; ja = $b; title = $b
-                        tags = @(); pending = $true
-                        kind = $(if ($script:VidExt -contains $f.Extension.ToLower()) { 'video' } else { 'audio' })
-                        thumb = '/thumb?id=' + [uri]::EscapeDataString($rel) })
-            }
-        }
-    } catch {}
     # --- grouping: collapse DLsite products into one "album" card, and community same-title edits
     # (無編集 / 編集あり / final master of one session) into one "versions" card. The server just tags each
     # work with a stable group id + kind + display title; the client shows ONE representative card per
@@ -2116,20 +2198,24 @@ function Get-Library {
     $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
     foreach ($w in $works) {
         if ($w.pending) { continue }
-        $dd = Join-Path $derivedRoot ((Split-Path "$($w.id)" -Parent) + '\' + $w.base)
-        $tp = Join-Path $dd 'triggers.json'
-        if (Test-Path -LiteralPath $tp) {
+        # the mirror folder as paths.art() builds it (creator + stem; DLsite keeps its full path); the old
+        # full-parent-path key is tried second so anything stored that way keeps showing
+        $legacyKey = ((Split-Path "$($w.id)" -Parent) + '/' + $w.base).Replace('\', '/')
+        $derivedKey = Get-DerivedKey "$($w.id)"
+        $profile = $null
+        foreach ($key in @($derivedKey, $legacyKey | Where-Object { $_ } | Select-Object -Unique)) {
+            $profile = if ($snapshot) { $snapshot.profiles[$key] } else { Get-CachedTriggerProfile (Join-Path (Join-Path $derivedRoot $key) 'triggers.json') }
+            if ($profile) { break }
+        }
+        if ($profile) {
             try {
-                $tj = Get-Content -LiteralPath $tp -Raw | ConvertFrom-Json
-                if ($tj.profile) {
-                    $top = $tj.profile.PSObject.Properties | Sort-Object { [double]$_.Value } -Descending | Select-Object -First 3
-                    if ($top) { $w.triggers = @($top | ForEach-Object { [ordered]@{ c = $_.Name; s = [math]::Round([double]$_.Value, 1) } }) }
-                }
+                $top = $profile.PSObject.Properties | Sort-Object { [double]$_.Value } -Descending | Select-Object -First 3
+                if ($top) { $w.triggers = @($top | ForEach-Object { [ordered]@{ c = $_.Name; s = [math]::Round([double]$_.Value, 1) } }) }
             } catch {}
         }
     }
     $script:LibCache = $(if ($works.Count) { $works | ConvertTo-Json -Depth 5 -Compress -AsArray } else { '[]' })
-    $script:LibAt = $now
+    $script:LibAt = [Environment]::TickCount64; $script:LibSignature = $signature
     $script:LibCache
 }
 
@@ -2142,8 +2228,10 @@ function Get-SandboxLibrary {
     # SAME row schema Get-Library does. Ids are ROOT-RELATIVE with FORWARD slashes (the /audio + /subs
     # routes resolve them; forward slashes survive a Linux container).
     $now = [Environment]::TickCount64
-    if ($script:SbxLibCache -and [math]::Abs($now - $script:SbxLibAt) -lt 30000) { return $script:SbxLibCache }
+    $signature = Get-SandboxCatalogSignature
+    if ($script:SbxLibCache -and $script:SbxLibAt -and $signature -eq $script:SbxLibSignature) { return $script:SbxLibCache }
     $dataDir = Get-AppDataRoot
+    if (-not (Test-Path -LiteralPath $dataDir -PathType Container) -and $script:SbxLibCache) { throw 'Library inventory unavailable' }
     # ingest dir prefix -> platform label (matches source_scan.py's taxonomy). yt_ingest is the current
     # populated one; the rest light up automatically the moment a scraper stages content there.
     $ingestRoots = @(
@@ -2162,15 +2250,15 @@ function Get-SandboxLibrary {
     } catch {}
     $works = [System.Collections.Generic.List[object]]::new()
     $audio = '.m4a', '.mp3', '.wav', '.flac', '.opus', '.ogg', '.aac', '.mp4', '.mkv', '.webm'
-    foreach ($rt in $ingestRoots) {
+    try { foreach ($rt in $ingestRoots) {
         $ing = Join-Path $dataDir $rt.leaf
         if (-not (Test-Path -LiteralPath $ing)) { continue }
-        foreach ($ch in (Get-ChildItem -LiteralPath $ing -Directory -ErrorAction SilentlyContinue)) {
+        foreach ($ch in (Get-ChildItem -LiteralPath $ing -Directory -ErrorAction Stop)) {
             # index this channel's sibling files by basename so we can flag ja/en + pick the audio track
             $srt = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
             $ensrt = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
             $picks = [ordered]@{}   # base -> audio file
-            foreach ($f in (Get-ChildItem -LiteralPath $ch.FullName -File -ErrorAction SilentlyContinue)) {
+            foreach ($f in (Get-ChildItem -LiteralPath $ch.FullName -File -ErrorAction Stop)) {
                 $n = $f.Name
                 if ($n -like '*.ja.srt') { [void]$srt.Add($n.Substring(0, $n.Length - 7)); continue }
                 if ($n -like '*.en.srt') { [void]$ensrt.Add($n.Substring(0, $n.Length - 7)); continue }
@@ -2191,6 +2279,15 @@ function Get-SandboxLibrary {
             }
         }
     }
+    } catch { throw 'Library inventory unavailable' }
+    # Remote bookmarks have explicit capabilities and never masquerade as local /audio paths.
+    $remote = Join-Path $dataDir 'sandbox_remote/catalog.json'
+    if (Test-Path -LiteralPath $remote) {
+        try {
+            $catalog = Get-Content -LiteralPath $remote -Raw | ConvertFrom-Json
+            foreach ($p in $catalog.works.PSObject.Properties) { $works.Add($p.Value) }
+        } catch {} # atomic writers keep the prior valid catalog visible on import failure
+    }
     # --- title overrides, same as Get-Library applies them (see #112a there). Sandbox rows used to
     # skip this entirely, which failed silently-positive: POST /library/title resolves a sandbox id
     # fine, answers ok:true and persists the entry, but the card kept showing the filename forever.
@@ -2209,7 +2306,7 @@ function Get-SandboxLibrary {
         }
     } catch {}
     $script:SbxLibCache = $(if ($works.Count) { $works | ConvertTo-Json -Depth 5 -Compress -AsArray } else { '[]' })
-    $script:SbxLibAt = $now
+    $script:SbxLibAt = [Environment]::TickCount64; $script:SbxLibSignature = $signature
     $script:SbxLibCache
 }
 
@@ -2289,7 +2386,7 @@ function Get-WikiIndex {
         }
         # 2026-08-12: avatars moved into the wiki mirror -- check there first, then legacy root-relative (matches /pfp's fork)
         $pfp = (Test-Path -LiteralPath (Join-Path (Get-AppWikiRoot) (Join-Path $cd.Name '_avatar.jpg'))) -or
-               (Test-Path -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) (Join-Path $cd.Name '_avatar.jpg')))
+               (Test-Path -LiteralPath (Join-Path $Root (Join-Path $cd.Name '_avatar.jpg')))
         $out.Add([ordered]@{ creator = $cd.Name; notes = $notes.Count; profile = $hasP; overview = $hasO; pfp = $pfp; works = @($works) })
     }
     $json = if ($out.Count) { ($out | Sort-Object { -$_.notes }) | ConvertTo-Json -Depth 6 -Compress -AsArray } else { '[]' }
@@ -2300,10 +2397,13 @@ function Get-WikiIndex {
 function Get-WikiNote {
     # serve ONE research note's markdown to the browser, sandboxed to _wiki, .md only. The content flows
     # file -> HTTP -> the user's browser; it is the LOCAL AI's private research and is not surfaced to Claude.
+    # URL-decode $Id before path resolution so emoji (e.g. ⚜💎) in folder names resolve correctly.
     param([string]$Id)
     if ([string]::IsNullOrWhiteSpace($Id)) { return $null }
+    if ($Id -like 'remote:*') { return $null }
     $wiki = [IO.Path]::GetFullPath((Get-AppWikiRoot)).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-    $rel = ($Id -replace '/', '\').TrimStart('\')
+    $decoded = [Uri]::UnescapeDataString($Id)
+    $rel = ($decoded -replace '/', '\').TrimStart('\')
     $full = try { [IO.Path]::GetFullPath((Join-Path $wiki $rel)) } catch { return $null }
     if (-not $full.StartsWith($wiki, [StringComparison]::OrdinalIgnoreCase)) { return $null }
     if ($full -notmatch '\.md$') { return $null }
@@ -2320,7 +2420,8 @@ function Get-WikiTr {
     if ($Lang -notin @('en', 'ja', 'zh')) { $Lang = 'en' }
     if ([string]::IsNullOrWhiteSpace($Id)) { return @{ status = 404; body = '# not found' } }
     $wiki = [IO.Path]::GetFullPath((Get-AppWikiRoot)).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-    $rel = ($Id -replace '/', '\').TrimStart('\')
+    $decoded = [Uri]::UnescapeDataString($Id)
+    $rel = ($decoded -replace '/', '\').TrimStart('\')
     $src = try { [IO.Path]::GetFullPath((Join-Path $wiki $rel)) } catch { return @{ status = 404; body = '# not found' } }
     if (-not $src.StartsWith($wiki, [StringComparison]::OrdinalIgnoreCase) -or $src -notmatch '\.md$' -or -not (Test-Path -LiteralPath $src -PathType Leaf)) {
         return @{ status = 404; body = '# not found' }
@@ -2369,7 +2470,7 @@ function Send-WikiImage {
         # root-relative one (in case the physical move hasn't run yet), then sandbox ingest
         # (already _data-relative, unaffected by the avatar move decision).
         foreach ($cand in @((Join-Path (Get-AppWikiRoot) (Join-Path $id '_avatar.jpg')),
-                            (Join-Path (Split-Path $PSScriptRoot -Parent) (Join-Path $id '_avatar.jpg')),
+                            (Join-Path $Root (Join-Path $id '_avatar.jpg')),
                             (Join-Path (Get-AppDataRoot) (Join-Path 'yt_ingest' (Join-Path $id '_avatar.jpg'))))) {
             if (Test-Path -LiteralPath $cand) { $img = Get-Item -LiteralPath $cand; break }
         }
@@ -2428,8 +2529,10 @@ function Get-StateJson {
     $s = $script:StateCache
     $eta = Get-Eta $s
     $now = [Environment]::TickCount64
-    if (-not $script:RollCache -or [math]::Abs($now - $script:RollAt) -gt 8000) {
-        $script:RollCache = @(Get-LibraryRollup); $script:RollAt = $now
+    $rollSignature = Get-CatalogSignature
+    $rollAge = [math]::Abs($now - $script:RollAt)
+    if (-not $script:RollCache -or $rollAge -gt 300000 -or ($rollSignature -ne $script:RollSignature -and $rollAge -gt 15000)) {
+        $script:RollCache = @(Get-LibraryRollup); $script:RollAt = [Environment]::TickCount64; $script:RollSignature = $rollSignature
     }
     $roll = $script:RollCache
     if (-not $script:WikiAt -or [math]::Abs($now - $script:WikiAt) -gt 4000) {
@@ -2661,18 +2764,19 @@ function Get-DebugJson {
 function Resolve-AudioPath {
     # id is the audio_index relative key "Creator\file.ext"; resolve to a real file, sandboxed under the archive root
     param([string]$Id)
-    if ([string]::IsNullOrWhiteSpace($Id)) { return $null }
-    $root = if ($ArchiveRoot) { $ArchiveRoot } else { Split-Path $PSScriptRoot -Parent }   # $ArchiveRoot is injected when this runs in the streaming runspace ($PSScriptRoot isn't available there)
+    if ([string]::IsNullOrWhiteSpace($Id) -or $Id -like 'remote:*' -or $Id -match '^[\\/]|:') { return $null }
+    $root = if ($ArchiveRoot) { $ArchiveRoot } else { $Root }   # $ArchiveRoot is injected when this runs in the streaming runspace ($PSScriptRoot isn't available there)
     $rel = ($Id -replace '\\', '/').TrimStart('/')   # forward slashes normalize on BOTH OSes via GetFullPath below; on Linux a '\' would be a literal filename char -> audio never resolves (Linux container fix)
     # Sandbox-realm ids (Get-SandboxLibrary) bake a literal "_data/" first segment into the id itself
     # (a stable identifier, not a literal root-relative path) -- 2026-08-12: resolve those against
     # wherever _data ACTUALLY lives rather than the true archive root, so sandbox audio keeps
     # resolving whether _data is still at root or has moved under Sasayaki\. Get-AppDataRoot isn't
     # available in the streaming runspace (same $PSScriptRoot-unreliable reason $ArchiveRoot is
-    # injected above) -- $SandboxDataParent is injected there the same way; falls back to
+    # injected above) -- $SandboxDataRoot is injected there the same way; falls back to
     # Get-AppDataRoot directly on the main thread, where it's always available.
     if ($rel -like '_data/*') {
-        $root = if ($SandboxDataParent) { $SandboxDataParent } else { Split-Path (Get-AppDataRoot) -Parent }
+        $root = if ($SandboxDataRoot) { $SandboxDataRoot } else { Get-AppDataRoot }
+        $rel = $rel.Substring(6)   # logical _data/ prefix is not the override directory's physical name
     }
     try { $full = [IO.Path]::GetFullPath((Join-Path $root $rel)) } catch { return $null }
     # trailing separator on the root prevents a sibling whose name is prefixed by the root (…\Asmr-backup) from passing
@@ -2683,93 +2787,8 @@ function Resolve-AudioPath {
 }
 
 function Get-WorkThumb {
-    # real cover art for a library work: a sibling <base>.webp/jpg (yt-dlp thumbnail, in the work
-    # folder OR the creator root), else a DATE-MATCHED cover in the creator's _covers\ folder (some
-    # creators keep a hand-curated cover set there named by release title, not by any audio's exact
-    # basename, so it can't be found by the sibling-name check above), else the cover embedded in the
-    # .m4a/.mp4 (extracted once + cached under _wiki\thumbs), else a frame grabbed from a SIBLING
-    # video matched by date (raw stream archives often split into an audio-only track sitting in its
-    # own per-work subfolder + a video release flat in the creator root with no shared filename or
-    # folder -- the audio has nothing to grab a frame from, but the video does; search the creator
-    # root, not just the audio's own folder, for exactly this reason).
-    # Returns an image path, or $null so the library falls back to its canvas.
     param([string]$Id)
-    $audio = Resolve-AudioPath $Id
-    if (-not $audio) { return $null }
-    $base = [IO.Path]::GetFileNameWithoutExtension($audio)
-    $dir = Split-Path $audio -Parent
-    foreach ($loc in @($dir, (Split-Path $dir -Parent))) {
-        if (-not $loc) { continue }
-        foreach ($name in @($base, 'cover', 'folder')) {   # <base>.* (yt-dlp), or a folder-level cover.*/folder.* (Booth)
-            foreach ($ext in 'webp', 'jpg', 'jpeg', 'png') {
-                $cand = Join-Path $loc "$name.$ext"
-                if (Test-Path -LiteralPath $cand) { return $cand }
-            }
-        }
-    }
-    # Creator root = the ancestor of $audio whose name matches $Id's first path segment. Walking up
-    # from $audio rather than trusting a single fixed depth, since some works sit flat in the
-    # creator root and others sit one level deeper in a per-work subfolder.
-    $creatorName = (($Id -replace '\\', '/') -split '/')[0]
-    $creatorRoot = $null
-    for ($p = $dir; $p; $p = Split-Path $p -Parent) {
-        if ((Split-Path $p -Leaf) -eq $creatorName) { $creatorRoot = $p; break }
-    }
-    $dateMatch0 = [regex]::Match($base, '^\d{4}-\d{2}-\d{2}')
-    if ($creatorRoot -and $dateMatch0.Success) {
-        $coversDir = Join-Path $creatorRoot '_covers'
-        if (Test-Path -LiteralPath $coversDir) {
-            $cov = Get-ChildItem -LiteralPath $coversDir -File -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name.StartsWith($dateMatch0.Value) -and $_.Extension -match '^\.(webp|jpe?g|png)$' } |
-                Select-Object -First 1
-            if ($cov) { return $cov.FullName }
-        }
-    }
-    $cacheDir = Join-Path (Get-AppWikiRoot) 'thumbs'
-    if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory -Force $cacheDir | Out-Null }
-    $h = [BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Id))).Replace('-', '').Substring(0, 16)
-    $cache = Join-Path $cacheDir "$h.jpg"
-    if (Test-Path -LiteralPath $cache) { return $(if ((Get-Item -LiteralPath $cache).Length -gt 0) { $cache } else { $null }) }  # 0-byte = "no art, don't re-probe"
-    $frameSource = $audio
-    $seek = $false
-    try {
-        # Probe codec AND attached_pic disposition: an embedded cover (attached_pic=1) has its
-        # single frame at t=0, so seeking past it grabs NOTHING while ffmpeg still exits 0 -- this
-        # is how a naive -ss seek can silently poison a whole batch of works with permanent
-        # negative markers. Seek only when there's a REAL video stream (attached_pic=0) or a
-        # sibling video.
-        $probe = & ffprobe -v error -select_streams v -show_entries 'stream=codec_name:stream_disposition=attached_pic' -of csv=p=0 -- "$audio" 2>$null
-        $v = [bool]$probe
-        if ($v) { $seek = [bool]($probe | Where-Object { $_ -match ',0$' }) }
-        if (-not $v) {
-            # audio itself has no picture/video stream -- try a sibling video matched by the SAME
-            # LEADING DATE (yyyy-MM-dd), not just "any video in the folder" -- these raw-archive
-            # folders are flat, so an unscoped match can grab a totally unrelated work. Search the
-            # audio's own folder first, then the creator root -- some works sit in a per-work
-            # subfolder while the matching video release sits flat in the creator root one level up.
-            $dateMatch = [regex]::Match($base, '^\d{4}-\d{2}-\d{2}')
-            if ($dateMatch.Success) {
-                $datePrefix = $dateMatch.Value
-                $searchDirs = @($dir); if ($creatorRoot -and $creatorRoot -ne $dir) { $searchDirs += $creatorRoot }
-                $sibVid = $searchDirs | ForEach-Object {
-                    Get-ChildItem -LiteralPath $_ -File -ErrorAction SilentlyContinue |
-                        Where-Object { $_.Extension -match '^\.(mp4|mkv|mov|m4v|webm)$' -and $_.BaseName.StartsWith($datePrefix) }
-                } | Select-Object -First 1
-                if ($sibVid) { $frameSource = $sibVid.FullName; $v = 'sibling'; $seek = $true }
-            }
-        }
-        if ($v) {
-            if ($seek) { & ffmpeg -v error -y -ss 30 -i "$frameSource" -an -frames:v 1 -vf 'scale=420:-1,format=yuvj420p' -- "$cache" 2>$null | Out-Null }
-            # Retry without the seek when the seeked grab produced nothing (video shorter than
-            # 30s), and as the primary path for embedded covers (frame lives at t=0).
-            if (-not $seek -or -not ((Test-Path -LiteralPath $cache) -and (Get-Item -LiteralPath $cache).Length -gt 0)) {
-                & ffmpeg -v error -y -i "$frameSource" -an -frames:v 1 -vf 'scale=420:-1,format=yuvj420p' -- "$cache" 2>$null | Out-Null
-            }
-        }
-    } catch {}
-    if ((Test-Path -LiteralPath $cache) -and (Get-Item -LiteralPath $cache).Length -gt 0) { return $cache }
-    try { Set-Content -LiteralPath $cache -Value $null -NoNewline } catch {}   # marker: no art
-    return $null
+    Get-CachedWorkThumb $Id
 }
 
 function Get-AudioContentType {
@@ -2788,9 +2807,11 @@ function Send-AudioFile {
     param($Ctx)
     $req = $Ctx.Request; $res = $Ctx.Response
     $full = Resolve-AudioPath $req.QueryString['id']
-    # Media files only. Without this, /audio?id=_data/settings.json returned any file under the library
-    # folder -- and the app folder and its _data/_wiki live inside it. A literal list because this function
-    # also runs in the streaming runspace, where script-scope variables do not exist.
+    $download = $req.Url.AbsolutePath -eq '/download'
+    # Media files only, on /audio as well as /download (2026-10-02): without it /audio?id=_data/settings.json
+    # served any file under the data root, and on the NAS any file of the app folder. The list is the
+    # login gateway's (docs/2026-10-02-login-design.md 3.4) and a literal because this runs in the
+    # streaming runspace, where script-scope variables do not exist.
     if ($full -and [IO.Path]::GetExtension($full).ToLower() -notin @('.mp3','.m4a','.flac','.wav','.opus','.ogg','.aac','.wma','.mp4','.m4v','.mkv','.webm','.mov','.avi','.ts')) { $full = $null }
     if (-not $full) {
         $res.StatusCode = 404
@@ -2800,6 +2821,12 @@ function Send-AudioFile {
     try {
         $len = $fs.Length
         $res.ContentType = Get-AudioContentType ([IO.Path]::GetExtension($full))
+        if ($download) {
+            $name = [IO.Path]::GetFileName($full) -replace '[\x00-\x1f\x7f]', '_'
+            $ascii = $name -replace '[^\x20-\x7e]|["\\;]', '_'
+            $encoded = [uri]::EscapeDataString($name).Replace("'", '%27')
+            $res.Headers.Add('Content-Disposition', "attachment; filename=`"$ascii`"; filename*=UTF-8''$encoded")
+        }
         $res.Headers.Add('Accept-Ranges', 'bytes')
         $start = 0L; $end = $len - 1
         $range = $req.Headers['Range']
@@ -2819,6 +2846,7 @@ function Send-AudioFile {
         }
         $count = $end - $start + 1
         $res.ContentLength64 = $count
+        if ($req.HttpMethod -eq 'HEAD') { return }
         $fs.Seek($start, [IO.SeekOrigin]::Begin) | Out-Null
         $buf = New-Object byte[] 131072
         $remaining = $count; $out = $res.OutputStream
@@ -2869,18 +2897,22 @@ function Invoke-OpenLocal {
 # Workers POST /worker/register to announce themselves + heartbeat; the host keeps a live
 # roster in _jobs\workers.json (entries expire 60s after the last heartbeat -> unplug = gone).
 # /worker/manifest + /worker/file let the dongle auto-update its scripts from the host on jack-in.
+. (Join-Path $PSScriptRoot 'worker_roles.ps1')
+. (Join-Path $PSScriptRoot 'ai_outputs_routes.ps1')
 $script:WorkerFiles = @(
+    @{ name = 'JACK-IN.bat'; src = '_remote\JACK-IN.bat' },
     @{ name = 'worker-core.ps1'; src = '_remote\worker-core.ps1' },
     @{ name = 'node-info-server.ps1'; src = '_remote\node-info-server.ps1' },
     @{ name = 'worker-register.ps1'; src = '_remote\worker-register.ps1' },
     @{ name = 'update-worker.ps1'; src = '_remote\update-worker.ps1' },
     @{ name = 'asr_worker.py'; src = 'asr_worker.py' },
     @{ name = 'fw_transcribe.py'; src = 'fw_transcribe.py' },
+    @{ name = 'ai_candidate_receipts.py'; src = 'ai_candidate_receipts.py' },
     @{ name = 'dispatch_translate.py'; src = 'dispatch_translate.py' },
+    @{ name = 'worker_policy.py'; src = 'worker_policy.py' },
     @{ name = 'translate_subs.py'; src = 'translate_subs.py' },
     @{ name = 'verify_translations.py'; src = 'verify_translations.py' },
     @{ name = 'eta.py'; src = 'eta.py' },
-    @{ name = 'START-WORKER-DOCKER.bat'; src = '_remote\START-WORKER-DOCKER.bat' },
     @{ name = 'docker-compose.asr.yml'; src = '_deploy\docker-compose.asr.yml' },
     @{ name = 'Dockerfile.asr'; src = '_deploy\Dockerfile.asr' },
     @{ name = 'requirements-worker.txt'; src = 'requirements-worker.txt' }
@@ -2920,10 +2952,15 @@ function Get-WorkersJson {
             }
         } catch {}
     }
+    $policy = Read-WorkerRolePolicy (Get-AppDataRoot)
     $now = [int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     $out = foreach ($k in @($h.Keys)) { $w = $h[$k]; $age = $now - [int]$w.lastSeen
-        [ordered]@{ id = $w.id; host = $w.host; ip = $w.ip; mode = $w.mode; role = $w.role; ollama = $w.ollama; asr = $w.asr; models = @($w.models); ageSec = $age; live = ($age -lt 60) } }
-    (@{ workers = @($out); updated = $now } | ConvertTo-Json -Depth 6)
+        $assigned = if (-not $policy.ok) { 'disabled' } elseif ($policy.roles.Contains("$($w.id)")) { $policy.roles["$($w.id)"] } else { 'auto' }
+        [ordered]@{ id = $w.id; host = $w.host; ip = $w.ip; mode = $w.mode; role = $w.role; assignedRole = $assigned
+            ollama = $w.ollama; asr = $w.asr; models = @($w.models); ageSec = $age; live = ($age -ge 0 -and $age -lt 60)
+            gpu = $w.gpu; vramGB = $w.vramGB; tier = $w.tier; capabilities = $w.capabilities
+            safeToLoad = $(if ($null -ne $w.safeToLoad) { [bool]$w.safeToLoad } else { $true }) } }
+    (@{ workers = @($out); updated = $now; rolePolicyOk = $policy.ok } | ConvertTo-Json -Depth 6)
 }
 function Get-WorkerManifest {
     $list = foreach ($f in $script:WorkerFiles) { $fp = Join-Path $PSScriptRoot $f.src
@@ -3200,8 +3237,10 @@ $script:SettingsDefaults = [ordered]@{
     workerRole    = 'full'          # 'full' (24GB) | 'asr' (8-12GB worker) | 'serve' (no GPU)
     languages     = 'ja,en,zh,ko'   # core lanes; unknown audio languages quarantine (task #61)
     navLayout     = 'topbar'        # 'topbar' | 'sidebar' -- read by realm.js once nav unification (#102) lands
+    watchPlaylistUrl = ''           # owner-curated YouTube playlist relayed into the sandbox (playlist_relay.py); blank = disabled
 }
 
+. (Join-Path $PSScriptRoot 'model_discovery.ps1')
 function Get-SettingsPath { Join-Path (Get-AppDataRoot) 'settings.json' }
 
 function Get-SettingsJson {
@@ -3212,12 +3251,9 @@ function Get-SettingsJson {
         $merged[$k] = if ($saved.ContainsKey($k)) { $saved[$k] } else { $script:SettingsDefaults[$k] }
     }
     # read-only facts: paths come from env/docker config, never editable through a web form
-    $root = Split-Path $PSScriptRoot -Parent
+    $root = $Root   # library root (param); app no longer lives inside the library (2026-09-10)
+    # Discovery is explicit through /settings/models; opening Settings must not probe a hardcoded host.
     $models = @()
-    try {
-        $r = Invoke-RestMethod -Uri 'http://localhost:11434/api/tags' -TimeoutSec 2 -ErrorAction Stop
-        $models = @($r.models | ForEach-Object { $_.name })
-    } catch {}   # no Ollama on this host (e.g. NAS container) -> model fields stay free-text
     @{ settings = $merged
        defaults = $script:SettingsDefaults
        facts    = [ordered]@{ libraryRoot = $root; dataRoot = (Get-AppDataRoot)
@@ -3237,6 +3273,12 @@ function Save-Settings($o) {
             'workerRole'    { if ($v -notin @('full', 'asr', 'serve')) { continue } }
             'navLayout'     { if ($v -notin @('topbar', 'sidebar')) { continue } }
             'resegMaxchars' { $v = [int]$v; if ($v -lt 20 -or $v -gt 200) { continue } }
+            'watchPlaylistUrl' {
+                # unlike every other setting, blank is a VALID value here (it's how the relay gets
+                # disabled) -- so this can't fall through to the generic non-blank-required default.
+                $v = ([string]$v).Trim()
+                if ($v -and ($v -notmatch '^https?://' -or $v -notmatch 'youtu')) { continue }
+            }
             default         { $v = ([string]$v).Trim(); if (-not $v) { continue } }
         }
         if (-not $saved.ContainsKey($p.Name) -or "$($saved[$p.Name])" -ne "$v") { $changed += $p.Name }
@@ -3250,7 +3292,7 @@ function Save-Settings($o) {
 
 # --- playlist research sandbox (the /sandbox page). Presence + byte sizes only; never the research text. ---
 function Get-SandboxJson {
-    $root = Split-Path $PSScriptRoot -Parent   # true library root -- $sf below needs this, NOT the app-data/wiki roots
+    $root = $Root   # library root (param); app no longer lives inside the library (2026-09-10)   # true library root -- $sf below needs this, NOT the app-data/wiki roots
     $tp = Join-Path (Get-AppDataRoot) 'sandbox\creator_triage.json'
     $tri = $null; try { if (Test-Path -LiteralPath $tp) { $tri = Get-Content -LiteralPath $tp -Raw | ConvertFrom-Json } } catch {}
     $new = [System.Collections.Generic.List[object]]::new()
@@ -3343,7 +3385,7 @@ function Get-WikiSeedsJson {
 function Get-MetricsJson {
     $now = [Environment]::TickCount64
     if ($script:MetCache -and [math]::Abs($now - $script:MetAt) -lt 45000) { return $script:MetCache }
-    $root = Split-Path $PSScriptRoot -Parent   # true library root -- still needed below for creator-tree size/research-byte walks
+    $root = $Root   # library root (param); app no longer lives inside the library (2026-09-10)   # true library root -- still needed below for creator-tree size/research-byte walks
     $data = Get-AppDataRoot; $wiki = Get-AppWikiRoot
     $cacheFile = Join-Path $data '_cache\metrics.json'
     # cold start (server just restarted): serve the last persisted snapshot instantly so the page never blocks on a full scan; it refreshes on the next poll
@@ -3489,18 +3531,37 @@ function Get-SandboxMetricsJson {
     $script:SbxMetCache
 }
 
+function Invoke-PlaylistRelaySync() {
+    # manual "sync now" for playlist_relay.py -- same detached-launch shape as Invoke-MetaArchive
+    # (the script isn't job-id-aware, so redirect its own stdout/stderr rather than pre-creating a
+    # _jobs/<id>.log for it to write into). One rolling log, not a fresh job id per run: this fires
+    # both from the button below AND from the scheduled task, so "tail the last run" should always
+    # mean the same file regardless of which one triggered it.
+    $settings = $null
+    try { $settings = Get-Content -LiteralPath (Get-SettingsPath) -Raw -ErrorAction Stop | ConvertFrom-Json } catch {}
+    if (-not ($settings -and "$($settings.watchPlaylistUrl)".Trim())) {
+        return (@{ ok = $false; error = 'no playlist configured -- set a playlist URL in Settings first' } | ConvertTo-Json)
+    }
+    $script = Join-Path $PSScriptRoot 'playlist_relay.py'
+    if (-not (Test-Path -LiteralPath $script)) { return (@{ ok = $false; error = 'playlist_relay.py not present' } | ConvertTo-Json) }
+    $log = Join-Path $PSScriptRoot '_jobs\playlist_relay.log'
+    try {
+        Start-Process -FilePath 'python' -ArgumentList @($script) -WorkingDirectory $PSScriptRoot `
+            -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+        return (@{ ok = $true; started = $true } | ConvertTo-Json)
+    } catch { return (@{ ok = $false; error = $_.Exception.Message } | ConvertTo-Json) }
+}
+
 function Invoke-MetaArchive($o) {
     $url = "$($o.url)".Trim()
-    if ($url -notmatch '^https?://') { return (@{ ok = $false; error = 'paste a full http(s) URL' } | ConvertTo-Json) }
-    if ($url -notmatch 'youtu') { return (@{ ok = $false; error = 'not a YouTube video/playlist URL' } | ConvertTo-Json) }
-    $script = Join-Path $PSScriptRoot 'archive_meta.py'
-    $argl = @($script, $url); if ($o.light) { $argl += '--light' }
-    $log = Join-Path $PSScriptRoot '_jobs\archive_meta.log'
-    try {
-        Start-Process -FilePath 'python' -ArgumentList $argl -WorkingDirectory $PSScriptRoot `
-            -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-        return (@{ ok = $true; started = $true; url = $url } | ConvertTo-Json)
-    } catch { return (@{ ok = $false; error = $_.Exception.Message } | ConvertTo-Json) }
+    $uri = $null
+    if (-not [uri]::TryCreate($url, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -notin @('http','https') -or
+        $uri.Host -notin @('youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be') -or $uri.UserInfo) {
+        return (@{ ok = $false; error = 'Paste a YouTube video or playlist URL.' } | ConvertTo-Json)
+    }
+    $destination = if ($o.destination) { [string]$o.destination } else { 'sandbox' }
+    if ($destination -notin @('sandbox','wiki')) { return (@{ ok = $false; error = 'Choose Sandbox or wiki.' } | ConvertTo-Json) }
+    Start-MetadataJob @{ url = $url; destination = $destination; light = [bool]$o.light } | ConvertTo-Json -Depth 8
 }
 
 function Start-Server {
@@ -3509,9 +3570,7 @@ function Start-Server {
     # a hostname that just doesn't resolve in that container) silently collapsed all the way to
     # localhost-only even when LAN ("+") would have bound fine. Retry tier-by-tier instead so a single
     # unavailable prefix only drops itself, not everything beneath it.
-    # no default here (unlike SASAYAKI_ROOT/SASAYAKI_LAN) -- a Tailscale hostname is unique per
-    # deployment, so this tier is opt-in only: set SASAYAKI_TSHOST to your own <box>.<tailnet>.ts.net.
-    $tsHost = $env:SASAYAKI_TSHOST
+    $tsHost = if ($env:SASAYAKI_TSHOST) { $env:SASAYAKI_TSHOST } else { 'a-host.tailXXXXXX.ts.net' }
     $lan = ($env:SASAYAKI_LAN -eq '1')
     $tiers = [System.Collections.Generic.List[string[]]]::new()
     # tier 1: everything -- localhost + LAN (needs enable-lan.ps1's urlacl) + the ts.net proxy host
@@ -3525,10 +3584,10 @@ function Start-Server {
     # tier 2.5: strong wildcard ALONE. When an http://+:PORT urlacl already exists (enable-lan.ps1
     # created one for Everyone on this box), HTTP.SYS gives that reservation ownership of the port
     # and DENIES specific-host prefixes (localhost/127.0.0.1) to non-admin processes -- which
-    # poisons every tier above AND the localhost-only tier below, so the server can't start at all
-    # from a normal shell ('+' binds fine, localhost -> Access denied). A wildcard listener serves
-    # localhost requests anyway, so nothing is lost; on machines WITHOUT the urlacl this tier fails
-    # for non-admins and falls through to localhost as before.
+    # poisoned every tier above AND the localhost-only tier below, so the server could not start
+    # at all from a normal shell (verified 2026-08-09: '+' binds fine, localhost -> Access denied).
+    # A wildcard listener serves localhost requests anyway, so nothing is lost; on machines
+    # WITHOUT the urlacl this tier fails for non-admins and falls through to localhost as before.
     $tiers.Add(@("http://+:$Port/"))
     $tiers.Add(@("http://localhost:$Port/"))                                    # tier 3: localhost only
     $listener = $null
@@ -3548,14 +3607,14 @@ function Start-Server {
     # freeze every other route (live metrics, AI console, library). Serve audio from a small background runspace
     # pool. The streaming fns are injected inline (param() first so it stays a valid scriptblock) and the archive
     # root is passed as an argument, since $PSScriptRoot/ISS-seeded vars aren't reliable in a fresh runspace.
-    $archiveRoot = Split-Path $PSScriptRoot -Parent
-    $sandboxDataParent = Split-Path (Get-AppDataRoot) -Parent   # computed once here (main thread) -- see Resolve-AudioPath's $SandboxDataParent comment
+    $archiveRoot = $Root
+    $sandboxDataRoot = Get-AppDataRoot   # computed once here (main thread) -- see Resolve-AudioPath's $SandboxDataRoot comment
     $streamFnDefs = ('Resolve-AudioPath', 'Get-AudioContentType', 'Send-AudioFile' | ForEach-Object {
             "function $_ {`r`n$((Get-Item "Function:\$_").Definition)`r`n}" }) -join "`r`n"
-    $streamScript = "param(`$c, `$ArchiveRoot, `$SandboxDataParent)`r`n$streamFnDefs`r`ntry { Send-AudioFile `$c } catch {} finally { try { `$c.Response.OutputStream.Close() } catch {} }"
+    $streamScript = "param(`$c, `$ArchiveRoot, `$SandboxDataRoot)`r`n$streamFnDefs`r`ntry { Send-AudioFile `$c } catch {} finally { try { `$c.Response.OutputStream.Close() } catch {} }"
     # 12, not 4: Kasane layering plays two decks at once, and a slow-reading client pins its slot until
     # its next 128KB write throws -- so a seek transiently double-occupies. 4 was already tight for one
-    # deck plus the /app shell plus a second LAN device; two decks would stall on the 5th request.
+    # deck plus the /app shell plus a LAN/Tailscale device; two decks would stall on the 5th request.
     $streamPool = [runspacefactory]::CreateRunspacePool(1, 12); $streamPool.Open()
     $streamJobs = [System.Collections.Generic.List[object]]::new()
     try {
@@ -3578,9 +3637,9 @@ function Start-Server {
                     $res.StatusCode = 403; $body = '{"ok":false,"error":"cross-site request refused"}'
                     $res.ContentType = 'application/json; charset=utf-8'
                 }
-                elseif ($path -eq '/audio') {
+                elseif ($path -in @('/audio','/download')) {
                     $ps = [powershell]::Create(); $ps.RunspacePool = $streamPool
-                    [void]$ps.AddScript($streamScript).AddArgument($ctx).AddArgument($archiveRoot).AddArgument($sandboxDataParent)
+                    [void]$ps.AddScript($streamScript).AddArgument($ctx).AddArgument($archiveRoot).AddArgument($sandboxDataRoot)
                     $streamJobs.Add(@{ PS = $ps; Handle = $ps.BeginInvoke() }); $handled = $true; $async = $true   # runspace owns this response
                 }
                 elseif ($path -eq '/open' -and $ctx.Request.HttpMethod -eq 'POST') {
@@ -3602,7 +3661,33 @@ function Start-Server {
                     $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
                     $body = Unregister-Worker $o; $res.ContentType = 'application/json; charset=utf-8'
                 }
+                elseif ($path.StartsWith('/ai-outputs/', [StringComparison]::Ordinal)) {
+                    $comparisonPython = (Get-Command python -ErrorAction SilentlyContinue).Source
+                    $comparison = Invoke-AiOutputsHttp -Request $ctx.Request -DataRoot (Get-AppDataRoot) -PythonExecutable $comparisonPython -ExpectedOrigin $env:SASAYAKI_PUBLIC_ORIGIN
+                    $res.StatusCode = $comparison.StatusCode; $res.ContentType = 'application/json; charset=utf-8'
+                    $res.Headers.Add('Vary', 'Origin')
+                    $body = $comparison.Payload | ConvertTo-Json -Depth 24 -Compress
+                }
                 elseif ($path -eq '/workers.json') { $body = Get-WorkersJson; $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/workers/role') {
+                    $res.ContentType = 'application/json; charset=utf-8'
+                    if ($ctx.Request.HttpMethod -ne 'POST') { $res.StatusCode = 405; $body = '{"ok":false,"error":"Method not allowed."}' }
+                    elseif ($ctx.Request.ContentLength64 -lt 0) { $res.StatusCode = 411; $body = '{"ok":false,"error":"Content-Length is required."}' }
+                    elseif ($ctx.Request.ContentLength64 -gt 4096) { $res.StatusCode = 413; $body = '{"ok":false,"error":"Worker role request too large."}' }
+                    else {
+                        $readDeadline = [Threading.CancellationTokenSource]::new(2000)
+                        try {
+                            $rawBytes = Read-ModelDiscoveryBytes $ctx.Request.InputStream 4096 $readDeadline.Token
+                            $o = [Text.Encoding]::UTF8.GetString($rawBytes) | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+                            if ($o -isnot [Collections.IDictionary] -or $o['id'] -isnot [string] -or $o['role'] -isnot [string]) { throw 'invalid request' }
+                            $roster = Get-WorkersJson | ConvertFrom-Json
+                            $savedRole = Save-WorkerRolePolicy -DataRoot (Get-AppDataRoot) -Id $o['id'] -Role $o['role'] -KnownIds @($roster.workers | ForEach-Object { $_.id })
+                            $res.StatusCode = $savedRole.StatusCode
+                            $body = $savedRole.Payload | ConvertTo-Json -Depth 4
+                        } catch { $res.StatusCode = 400; $body = '{"ok":false,"error":"Send a JSON object with id and role strings."}' }
+                        finally { $readDeadline.Dispose() }
+                    }
+                }
                 elseif ($path -eq '/nas.json') { $np = Join-Path (Get-AppWikiRoot) 'nas_health.json'; $body = $(if (Test-Path -LiteralPath $np) { Get-Content -LiteralPath $np -Raw } else { '{"ok":false,"reachable":false}' }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/activity.json') { $body = Get-ActivityJson; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/worker/manifest') { $body = Get-WorkerManifest; $res.ContentType = 'application/json; charset=utf-8' }
@@ -3617,7 +3702,19 @@ function Start-Server {
                 elseif ($path -eq '/command_result') { $body = Get-RouteResult $ctx.Request.QueryString['id']; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/debug.json') { $body = Get-DebugJson; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/debug') { $body = $DebugShell; $res.ContentType = 'text/html; charset=utf-8' }
-                elseif ($path -eq '/library.json') { $body = $(if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { Get-SandboxLibrary } else { Get-Library }); $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/library/revision') {
+                    $realm = if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { 'sandbox' } else { 'core' }
+                    $body = @{ revision = (Get-LibraryRevisionToken $realm) } | ConvertTo-Json -Compress
+                    $res.ContentType = 'application/json; charset=utf-8'
+                    $res.Headers['Cache-Control'] = 'no-store'
+                }
+                elseif ($path -eq '/library.json') {
+                    $realm = if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { 'sandbox' } else { 'core' }
+                    if ($ctx.Request.QueryString['refresh'] -eq '1') { Reset-LibraryCatalog $realm }
+                    $catalogBody = if ($realm -eq 'sandbox') { Get-SandboxLibrary } else { Get-Library }
+                    Send-CatalogJson -Context $ctx -Body $catalogBody -Realm $realm
+                    $handled = $true
+                }
                 elseif ($path -eq '/library/trash.json') { $body = Get-TrashJson; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/library/retrigger' -and $ctx.Request.HttpMethod -eq 'POST') {
                     # #111 Manage-bar "re-run pipeline": re-triggers ASR->resegment->translate (+ optional
@@ -3751,6 +3848,8 @@ function Start-Server {
                     $body = Invoke-SandboxPromote $o
                     $res.ContentType = 'application/json; charset=utf-8'
                 }
+                elseif ($path -eq '/artwork-retry.js') { $body = Get-CachedHtml 'artwork-retry.js'; $res.ContentType = 'application/javascript; charset=utf-8' }
+                elseif ($path -eq '/listening-lease.js') { $body = Get-CachedHtml 'listening-lease.js'; $res.ContentType = 'application/javascript; charset=utf-8' }
                 elseif ($path -eq '/realm.js') { $rjp = Join-Path $PSScriptRoot 'realm.js'; $body = $(if (Test-Path -LiteralPath $rjp) { Get-Content -LiteralPath $rjp -Raw } else { '' }); $res.Headers.Add('Cache-Control', 'max-age=60'); $res.ContentType = 'application/javascript; charset=utf-8' }
                 elseif ($path -eq '/tags.json') { $tjp = Join-Path (Get-AppWikiRoot) 'tags.json'; $body = $(if (Test-Path -LiteralPath $tjp) { Get-Content -LiteralPath $tjp -Raw } else { '{"top":[],"counts":{}}' }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/tagmap.json') { $tmp = Join-Path (Get-AppWikiRoot) 'tags_i18n.json'; $body = $(if (Test-Path -LiteralPath $tmp) { Get-Content -LiteralPath $tmp -Raw } else { '{}' }); $res.Headers.Add('Cache-Control', 'max-age=600'); $res.ContentType = 'application/json; charset=utf-8' }
@@ -3816,14 +3915,8 @@ function Start-Server {
                     $body = '{"durSec":0,"ranges":[],"profile":{}}'
                     if (-not [string]::IsNullOrWhiteSpace($id)) {
                         try {
-                            $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
-                            $base = [IO.Path]::GetFileNameWithoutExtension(($id -split '[\\/]')[-1])
-                            $dd = [IO.Path]::GetFullPath((Join-Path $derivedRoot ((Split-Path $id -Parent) + '\' + $base)))
-                            $rootFull = [IO.Path]::GetFullPath($derivedRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-                            if ($dd.StartsWith($rootFull, [StringComparison]::OrdinalIgnoreCase)) {   # block ..\ traversal
-                                $tp = Join-Path $dd 'triggers.json'
-                                if (Test-Path -LiteralPath $tp) { $body = Get-Content -LiteralPath $tp -Raw }
-                            }
+                            $tp = Get-DerivedFile $id 'triggers.json'      # where paths.art() writes it, then the older location
+                            if ($tp) { $body = Get-Content -LiteralPath $tp -Raw }
                         } catch {}
                     }
                     $res.ContentType = 'application/json; charset=utf-8'
@@ -3835,14 +3928,22 @@ function Start-Server {
                     $body = '{"n":0,"p":[]}'
                     if (-not [string]::IsNullOrWhiteSpace($id)) {
                         try {
-                            $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
-                            $base = [IO.Path]::GetFileNameWithoutExtension(($id -split '[\\/]')[-1])
-                            $dd = [IO.Path]::GetFullPath((Join-Path $derivedRoot ((Split-Path $id -Parent) + '\' + $base)))
-                            $rootFull = [IO.Path]::GetFullPath($derivedRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-                            if ($dd.StartsWith($rootFull, [StringComparison]::OrdinalIgnoreCase)) {   # block ..\ traversal
-                                $pp = Join-Path $dd 'peaks.json'
-                                if (Test-Path -LiteralPath $pp) { $body = Get-Content -LiteralPath $pp -Raw }
-                            }
+                            $pp = Get-DerivedFile $id 'peaks.json'      # where paths.art() writes it, then the older location
+                            if ($pp) { $body = Get-Content -LiteralPath $pp -Raw }
+                        } catch {}
+                    }
+                    $res.Headers.Add('Cache-Control', 'max-age=3600')
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/loudness') {
+                    # precomputed EBU R128 loudness for playback gain (compute_loudness.py); same id ->
+                    # derived-mirror-dir resolution as /peaks just above, same blank default instead of a 404.
+                    $id = $ctx.Request.QueryString['id']
+                    $body = '{"i":null,"tp":null,"lra":null}'
+                    if (-not [string]::IsNullOrWhiteSpace($id)) {
+                        try {
+                            $lp = Get-DerivedFile $id 'loudness.json'      # where paths.art() writes it, then the older location
+                            if ($lp) { $body = Get-Content -LiteralPath $lp -Raw }
                         } catch {}
                     }
                     $res.Headers.Add('Cache-Control', 'max-age=3600')
@@ -3872,6 +3973,12 @@ function Start-Server {
                 elseif ($path -eq '/library') { $body = Get-CachedHtml 'library.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/home') { $body = Get-CachedHtml 'home.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/app') { $body = Get-CachedHtml 'app.html'; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -in @('/player-engine.js','/player-shell.js','/shell-navigation.js','/player.css','/player-tools.js','/player-tools.css','/player-radio.js','/creator-art-cache.js','/transcript-window.js','/search-suggestions.js','/ai-outputs.js','/ai-outputs.css','/comparison-profiles.js','/catalog-refresh.js')) {
+                    $asset = Join-Path $PSScriptRoot $path.TrimStart('/')
+                    if (Test-Path -LiteralPath $asset) { $body = Get-Content -LiteralPath $asset -Raw }
+                    else { $res.StatusCode = 404; $body = '' }
+                    $res.ContentType = if ($path.EndsWith('.css')) { 'text/css; charset=utf-8' } else { 'text/javascript; charset=utf-8' }
+                }
                 elseif ($path -eq '/wiki.json') { $body = $(if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { Get-SandboxWikiIndex } else { Get-WikiIndex }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/wikinote') { $body = Get-WikiNote $ctx.Request.QueryString['id']; if ($null -eq $body) { $res.StatusCode = 404; $body = '# not found' } else { $keepCache = $true }; $res.ContentType = 'text/markdown; charset=utf-8' }
                 elseif ($path -eq '/wikitr') { $tr = Get-WikiTr $ctx.Request.QueryString['id'] $ctx.Request.QueryString['lang']; $res.StatusCode = [int]$tr.status; if ($tr.status -eq 202) { $res.ContentType = 'application/json; charset=utf-8' } else { $res.ContentType = 'text/markdown; charset=utf-8'; if ($tr.status -eq 200) { $keepCache = $true } }; $body = $tr.body }
@@ -3887,11 +3994,21 @@ function Start-Server {
                 }
                 elseif ($path -eq '/thumb') {
                     $full = Get-WorkThumb $ctx.Request.QueryString['id']
-                    if ($full -and (Test-Path -LiteralPath $full)) {
-                        $ct = switch ([IO.Path]::GetExtension($full).ToLower()) { '.png' { 'image/png' }; '.jpg' { 'image/jpeg' }; '.jpeg' { 'image/jpeg' }; '.webp' { 'image/webp' }; '.gif' { 'image/gif' }; default { 'image/jpeg' } }
-                        try { $b = [IO.File]::ReadAllBytes($full); $res.ContentType = $ct; $res.Headers.Add('Cache-Control', 'max-age=3600'); $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length) } catch {}
-                    } else { $res.StatusCode = 404 }
-                    $handled = $true
+                    if ($ctx.Request.QueryString['status'] -eq '1') {
+                        $body = $script:ArtworkReply | ConvertTo-Json -Compress
+                        $res.ContentType = 'application/json; charset=utf-8'
+                    } else {
+                        if ($full -and (Test-Path -LiteralPath $full)) {
+                            $ct = switch ([IO.Path]::GetExtension($full).ToLower()) { '.png' { 'image/png' }; '.jpg' { 'image/jpeg' }; '.jpeg' { 'image/jpeg' }; '.webp' { 'image/webp' }; '.gif' { 'image/gif' }; default { 'image/jpeg' } }
+                            try { $b = [IO.File]::ReadAllBytes($full); $res.ContentType = $ct; $res.Headers.Add('Cache-Control', 'max-age=3600'); $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length) } catch { $res.StatusCode = 404 }
+                        } else {
+                            $res.StatusCode = 404
+                            $pending = $script:ArtworkReply.status -in @('queued','working','deferred')
+                            $res.Headers.Add('Cache-Control', $(if ($pending) { 'no-store' } else { 'max-age=300' }))
+                            $res.Headers.Add('Retry-After', [string]$script:ArtworkReply.retryAfter)
+                        }
+                        $handled = $true
+                    }
                 }
                 elseif ($path -eq '/pfp') {
                     # creator avatar (_avatar.jpg fetched by fetch_sandbox_avatars.py). ?creator=<dir>&realm=sandbox|core.
@@ -3907,7 +4024,7 @@ function Start-Server {
                             if (Test-Path -LiteralPath $cand) { $full = $cand }
                         } else {
                             foreach ($cand in @((Join-Path (Get-AppWikiRoot) (Join-Path $cn '_avatar.jpg')),
-                                                (Join-Path (Split-Path $PSScriptRoot -Parent) (Join-Path $cn '_avatar.jpg')))) {
+                                                (Join-Path $Root (Join-Path $cn '_avatar.jpg')))) {
                                 if (Test-Path -LiteralPath $cand) { $full = $cand; break }
                             }
                         }
@@ -3940,8 +4057,44 @@ function Start-Server {
                     $body = Invoke-AiChat $raw; $res.ContentType = 'application/json; charset=utf-8'
                 }
                 elseif ($path -eq '/ai-chat/result') { $body = Get-ChatResult $ctx.Request.QueryString['id']; $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -in @('/search/settings','/search/test')) {
+                    $res.ContentType = 'application/json; charset=utf-8'
+                    try {
+                        . (Join-Path $PSScriptRoot 'search_bridge.ps1')
+                        if ($path -eq '/search/test' -and $ctx.Request.HttpMethod -eq 'POST') {
+                            $body = Invoke-SearchService 'test'
+                        } elseif ($path -eq '/search/settings' -and $ctx.Request.HttpMethod -eq 'GET') {
+                            $body = Invoke-SearchService 'config'
+                        } elseif ($path -eq '/search/settings' -and $ctx.Request.HttpMethod -eq 'POST') {
+                            $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
+                            $raw = $reader.ReadToEnd(); $reader.Close()
+                            if ($raw.Length -gt 4096) { $res.StatusCode = 413; $body = '{"ok":false,"error":"Settings request too large."}' }
+                            else { $body = Invoke-SearchService 'configure' $raw }
+                        } else { $res.StatusCode = 405; $body = '{"ok":false,"error":"Method not allowed."}' }
+                    } catch { $res.StatusCode = 503; $body = '{"ok":false,"status":"unavailable","error":"Search runtime unavailable."}' }
+                }
+                elseif ($path -eq '/ai-outputs') { $body = Get-CachedHtml 'ai-outputs.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/settings') { $body = Get-CachedHtml 'settings.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/settings.json') { $body = Get-SettingsJson; $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/settings/models') {
+                    # Same admin-only gateway policy as /settings/save. No settings are changed.
+                    $res.ContentType = 'application/json; charset=utf-8'
+                    if ($ctx.Request.HttpMethod -ne 'POST') { $res.StatusCode = 405; $body = '{"ok":false,"error":"Method not allowed."}' }
+                    elseif ($ctx.Request.ContentLength64 -lt 0) { $res.StatusCode = 411; $body = '{"ok":false,"error":"Content-Length is required."}' }
+                    elseif ($ctx.Request.ContentLength64 -gt 4096) { $res.StatusCode = 413; $body = '{"ok":false,"error":"Discovery request too large."}' }
+                    else {
+                        $readDeadline = [Threading.CancellationTokenSource]::new(2000)
+                        try {
+                            $rawBytes = Read-ModelDiscoveryBytes $ctx.Request.InputStream 4096 $readDeadline.Token
+                            $o = [Text.Encoding]::UTF8.GetString($rawBytes) | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+                            if ($o -isnot [Collections.IDictionary] -or $o['endpoint'] -isnot [string]) { throw 'invalid request' }
+                            $discovery = Invoke-ModelDiscovery $o['endpoint']
+                            $res.StatusCode = $discovery.StatusCode
+                            $body = $discovery.Payload | ConvertTo-Json -Depth 5
+                        } catch { $res.StatusCode = 400; $body = '{"ok":false,"error":"Send a JSON object with an endpoint string (maximum 4 KiB)."}' }
+                        finally { $readDeadline.Dispose() }
+                    }
+                }
                 elseif ($path -eq '/settings/save' -and $ctx.Request.HttpMethod -eq 'POST') {
                     $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
                     $raw = $reader.ReadToEnd(); $reader.Close()
@@ -3959,9 +4112,51 @@ function Start-Server {
                 elseif ($path -eq '/metrics') { $body = Get-CachedHtml 'metrics.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/stats') { $body = Get-CachedHtml 'stats.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/health') { $body = Get-CachedHtml 'health.html'; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -eq '/health/nest.json') {
+                    # DLsite Nest interop (task 38): cross-reference its download-tracking DB against
+                    # Sasayaki's own resolved product index. NOT a LiteDB binary parse -- no maintained
+                    # LiteDB-v4 reader exists for PowerShell/Python, and guessing the page layout risks
+                    # silently misreading it. RJ/BJ work codes are literal ASCII substrings inside
+                    # LiteDB's BSON string values regardless of surrounding structure, so a raw regex
+                    # scan over the bytes finds every one reliably without understanding paging.
+                    # Windows-only integration: DLsite Nest is a Windows desktop app, so on the Linux
+                    # NAS container $env:APPDATA is null -- Join-Path would THROW there (not return
+                    # empty), 500ing this route on every /health load. Guard first, report nestFound
+                    # false, and let the page render its "not found" state.
+                    $nestDb = $null
+                    if ($env:APPDATA) { $nestDb = Join-Path $env:APPDATA 'DLsiteNest\dlsite-log.db' }
+                    $nestFound = [bool]($nestDb -and (Test-Path -LiteralPath $nestDb))
+                    $nestCodes = @()
+                    if ($nestFound) {
+                        try {
+                            # DLsite Nest keeps this file open while running -- ReadAllBytes' exclusive
+                            # open throws a sharing violation; FileShare.ReadWrite reads it anyway,
+                            # same technique as tailing a locked log file.
+                            $fs = [IO.File]::Open($nestDb, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+                            $bytes = New-Object byte[] $fs.Length
+                            $fs.Read($bytes, 0, $bytes.Length) | Out-Null
+                            $fs.Close()
+                            $text = [Text.Encoding]::Latin1.GetString($bytes)
+                            $nestCodes = @([regex]::Matches($text, '[RB]J\d{6,8}') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+                        }
+                        catch {}
+                    }
+                    $prodPath = Join-Path (Get-AppWikiRoot) 'DLsite\_products.json'
+                    $sayaCodes = @()
+                    if (Test-Path -LiteralPath $prodPath) {
+                        try {
+                            $prod = Get-Content -LiteralPath $prodPath -Raw | ConvertFrom-Json
+                            $sayaCodes = @($prod.products | Where-Object { $_.rj } | ForEach-Object { $_.rj })
+                        }
+                        catch {}
+                    }
+                    $missing = @($nestCodes | Where-Object { $sayaCodes -notcontains $_ })
+                    $body = (@{ nestFound = $nestFound; nestCount = $nestCodes.Count; sayaCount = $sayaCodes.Count; missing = $missing } | ConvertTo-Json -Depth 4 -Compress)
+                    $res.ContentType = 'application/json; charset=utf-8'
+                }
                 elseif ($path -eq '/health/conflicts.json') {
-                    # unresolved sidecar conflicts from a creator-folder-cleanup migration run
-                    # (migrate_subs_to_mirror.py skips an entry whose derived-mirror destination
+                    # the 14 unresolved sidecar conflicts from the 2026-08-08 creator-folder cleanup
+                    # (migrate_subs_to_mirror.py skipped them because their derived-mirror destination
                     # already existed) -- newest manifest under _data/migrations wins, so a later
                     # migration run naturally supersedes this without a code change.
                     $migDir = Join-Path (Get-AppDataRoot) 'migrations'
@@ -4003,11 +4198,47 @@ function Start-Server {
                 }
                 elseif ($path -eq '/metrics.json') { $body = $(if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { Get-SandboxMetricsJson } else { Get-MetricsJson }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/seeds.json') { $body = Get-WikiSeedsJson; $res.ContentType = 'application/json; charset=utf-8' }
+                elseif ($path -eq '/sandbox/playlists.json') {
+                    $catalogPath = Join-Path (Get-AppDataRoot) 'sandbox_remote/catalog.json'
+                    $items = @()
+                    if (Test-Path -LiteralPath $catalogPath) {
+                        try { $catalog = Get-Content -LiteralPath $catalogPath -Raw | ConvertFrom-Json; $items = @($catalog.playlists.PSObject.Properties | ForEach-Object { $_.Value }) } catch {}
+                    }
+                    $body = @{ playlists = $items } | ConvertTo-Json -Depth 8; $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/import/job') {
+                    $job = Get-ImportJob $ctx.Request.QueryString['id']
+                    if (-not $job.ok) { $res.StatusCode = 404 }
+                    if ($job.state -in @('completed','partial')) { $script:SbxLibCache = $null }
+                    $body = $job | ConvertTo-Json -Depth 8; $res.ContentType = 'application/json; charset=utf-8'
+                }
                 elseif ($path -eq '/import/youtube' -and $ctx.Request.HttpMethod -eq 'POST') {
                     $reader = [IO.StreamReader]::new($ctx.Request.InputStream, $ctx.Request.ContentEncoding)
                     $raw = $reader.ReadToEnd(); $reader.Close()
                     $o = $null; try { $o = $raw | ConvertFrom-Json } catch {}
                     $body = Invoke-MetaArchive $o; $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/playlist-relay/sync' -and $ctx.Request.HttpMethod -eq 'POST') {
+                    $body = Invoke-PlaylistRelaySync; $res.ContentType = 'application/json; charset=utf-8'
+                }
+                elseif ($path -eq '/playlist-relay/status') {
+                    # last-run summary for the UI: log mtime (= last sync attempt) + its final "relay: N new..."
+                    # line if present, so a status line can say something useful without a bespoke job record.
+                    $log = Join-Path $PSScriptRoot '_jobs\playlist_relay.log'
+                    $out = [ordered]@{ configured = $false; lastRun = $null; summary = $null; running = $false }
+                    try {
+                        $settings = Get-Content -LiteralPath (Get-SettingsPath) -Raw -ErrorAction Stop | ConvertFrom-Json
+                        $out.configured = [bool]("$($settings.watchPlaylistUrl)".Trim())
+                    } catch {}
+                    if (Test-Path -LiteralPath $log) {
+                        $out.lastRun = (Get-Item -LiteralPath $log).LastWriteTime.ToString('s')
+                        $tail = Get-Content -LiteralPath $log -Tail 5 -ErrorAction SilentlyContinue
+                        $sumLine = @($tail) | Where-Object { $_ -match '^relay: ' } | Select-Object -Last 1
+                        if ($sumLine) { $out.summary = $sumLine }
+                    }
+                    $out.running = [bool](Get-Process -Name python -ErrorAction SilentlyContinue |
+                        Where-Object { try { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction Stop).CommandLine -like '*playlist_relay.py*' } catch { $false } })
+                    $body = ($out | ConvertTo-Json -Compress); $res.ContentType = 'application/json; charset=utf-8'
                 }
                 elseif ($path -eq '/' -or $path -eq '/index.html') { $body = $ServeShell; $res.ContentType = 'text/html; charset=utf-8' }
                 else { $res.StatusCode = 404; $body = 'not found' }
@@ -4022,7 +4253,12 @@ function Start-Server {
                 try { "$([DateTime]::Now.ToString('HH:mm:ss')) $($ctx.Request.Url.AbsolutePath) :: $($_.Exception.Message)" |
                     Add-Content -LiteralPath (Join-Path $PSScriptRoot '_jobs\server_err.log') -Encoding utf8 } catch {}
                 if (-not $handled -and -not $async) {        # don't leave the client with an empty 200 — send the error
-                    try { $res.StatusCode = 500; $eb = [Text.Encoding]::UTF8.GetBytes('{"error":"handler"}'); $res.ContentLength64 = $eb.Length; $res.OutputStream.Write($eb, 0, $eb.Length) } catch {}
+                    try {
+                        $catalogUnavailable = $ctx.Request.Url.AbsolutePath -eq '/library.json' -and $_.Exception.Message -eq 'Library inventory unavailable'
+                        $res.StatusCode = if ($catalogUnavailable) { 503 } else { 500 }
+                        $errorBody = if ($catalogUnavailable) { '{"error":"library_unavailable"}' } else { '{"error":"handler"}' }
+                        $eb = [Text.Encoding]::UTF8.GetBytes($errorBody); $res.ContentLength64 = $eb.Length; $res.OutputStream.Write($eb, 0, $eb.Length)
+                    } catch {}
                 }
             }
             finally { if (-not $async) { try { $res.OutputStream.Close() } catch {} } }   # async /audio is closed by its runspace
@@ -4041,7 +4277,7 @@ if ($Serve) {
 if ($Open -and -not $Console) { } # browser opened after first render below
 $first = $true
 do {
-    # auto-follow whichever run log is freshest (library/sata/rest), unless -Log was given
+    # auto-follow whichever run log is freshest (library/creator/rest), unless -Log was given
     if (-not $PSBoundParameters.ContainsKey('Log')) {
         $fresh = Get-ChildItem "$PSScriptRoot\*_run.log" -File -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1

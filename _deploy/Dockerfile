@@ -4,16 +4,18 @@
 # same image works for local-test and the NAS. This image supplies only the runtime:
 #   - PowerShell 7 (the app is a pwsh/.NET HttpListener server)
 #   - ffmpeg/ffprobe (cover-art thumbnails + audio content-type probing)
-# 2026-07-04: bare python3 ADDED (stdlib only, no pip packages) -- subs_for.py (the /subs bilingual
-# subtitle drawer) imports ONLY os/re/sys/json/argparse + paths.py (which itself imports only os), so
-# this unblocks the whole library's subtitles for a few MB, zero ML weight. /worksearch + /segsearch
-# (semantic vibe/moment search) need numpy + embedding models -- genuinely heavy -- and STAY omitted;
-# they still degrade gracefully (try/catch -> empty) as designed.
-FROM mcr.microsoft.com/powershell:latest
+# Microsoft PowerShell 7.4 / Ubuntu 22.04 manifest verified 2026-09-21.
+# CPU app only; ASR/translation/embedding dependencies stay in worker images.
+FROM mcr.microsoft.com/powershell@sha256:62300a213a9293916333df2b014cd3a8f22fb0b0b65f2bb446aaf436bcf8c868
+COPY requirements-app.txt /tmp/requirements-app.txt
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates python3 \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates python3 python3-venv \
+ && python3 -m venv /opt/sasayaki-runtime \
+ && /opt/sasayaki-runtime/bin/pip install --no-cache-dir -r /tmp/requirements-app.txt \
  && rm -rf /var/lib/apt/lists/* \
  && ln -sf /usr/bin/python3 /usr/bin/python
+ENV PATH="/opt/sasayaki-runtime/bin:${PATH}"
+RUN python --version && python -m yt_dlp --version && ffmpeg -version && ffprobe -version
 # The PS route handlers call literal `python` (Show-SubtitlerLog.ps1's /subs, /worksearch, /segsearch) --
 # Debian ships only python3 by default, so the symlink above is required, not cosmetic.
 ENV SASAYAKI_LAN=1
@@ -22,8 +24,7 @@ ENV SASAYAKI_LAN=1
 # never reaches the separate python subprocesses subs_for.py spawns, so they need their own signal.
 ENV SASAYAKI_ROOT=/media
 EXPOSE 8080
-# The app derives its archive root as the PARENT of its own folder, so it MUST live at
-# <library>/Sasayaki inside the container. The compose mounts the library at /media, which puts the
-# app at /media/Sasayaki and the archive root at /media — mirroring the Windows layout exactly.
+# Legacy default; both supported compose files override this to /app outside the media mount.
+# paths.py and server roots also support SASAYAKI_DATA / SASAYAKI_WIKI overrides.
 WORKDIR /media/Sasayaki
 ENTRYPOINT ["pwsh","-NoProfile","-File","/media/Sasayaki/Show-SubtitlerLog.ps1","-Serve","-Port","8080","-Root","/media"]

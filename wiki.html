@@ -226,7 +226,8 @@ const $=id=>document.getElementById(id);
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));}
 function fmtDur(s){if(!s)return'';const m=Math.round(s/60);return m>=60?(m/60).toFixed(1)+'h':m+'m';}
 function show(v,_noPush){['home','creator','note'].forEach(x=>$(x).classList.toggle('hide',x!==v));window.scrollTo(0,0);
-  if(!_noPush&&v==='home'){history.pushState({page:'home'},'',location.pathname);}}
+  if(v==='home')LASTVIEW=null;
+  if(!_noPush&&v==='home'){history.pushState({page:'home'},'',location.pathname+location.search);}}
 function hue(s){let h=0;for(let i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))%360;return h;}
 function avatar(name,sz){const h=hue(name);
   return '<div class="pav" style="width:'+sz+'px;height:'+sz+'px;font-size:'+Math.round(sz*0.42)+'px;--h:'+h+';--h2:'+((h+45)%360)+'">'+
@@ -344,6 +345,7 @@ async function openCreator(c,_noPush){
   });
   wl+='</div></div>';
   html+=wl;
+  if(!LASTVIEW||LASTVIEW.kind!=='creator'||LASTVIEW.c!==c)return;
   $('cbody').innerHTML=html||'<div class="empty">no pages</div>';
   el.querySelectorAll('[data-note]').forEach(n=>{n.onclick=()=>openNote(decodeURIComponent(n.getAttribute('data-note')),c);n.onmouseenter=()=>noteMd(decodeURIComponent(n.getAttribute('data-note')));});
   el.querySelectorAll('.csig-c[data-cr]').forEach(n=>n.onclick=()=>navCreator(n.getAttribute('data-cr')));
@@ -474,6 +476,7 @@ async function openNote(id,c,_noPush){
   $('bk2').onclick=e=>{e.preventDefault();show('home');};
   $('bk3').onclick=e=>{e.preventDefault();openCreator(c);};
   const txt=await noteMd(id);
+  if(!LASTVIEW||LASTVIEW.kind!=='note'||LASTVIEW.id!==id)return;
   const base=id.split('/').pop().replace(/\.md$/,'');
   const w=(c.works||[]).find(x=>x.file===id.split('/').pop());
   const ll=w&&libLink(w.libId);
@@ -508,26 +511,25 @@ function creatorSigPanel(creator){var rd=CRAD[creator];if(!rd)return '';
   var sh=sim.length?'<div class="csig-sim"><span class="csig-l">similar creators</span>'+sim.map(function(s){return '<span class="csig-c" data-cr="'+esc(s.name)+'">'+esc(s.name)+'</span>';}).join('')+'</div>':'';
   return '<div class="panel"><div class="byai-badge"><span class="d"></span>ASMR signature &middot; '+rd.n+' works analysed</div>'+
     '<div class="csig-row">'+radarSVG(ax,212)+'<div class="csig-meta"><div class="csig-peak">peak: <b>'+RLB[rd.signature]+'</b></div><div class="csig-rt">'+rb+'</div>'+sh+'</div></div></div>';}
-fetch('/creator_radar.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){CRAD=(d&&d.creators)||{};if(LASTVIEW&&LASTVIEW.kind==='creator'&&LASTVIEW.c)openCreator(LASTVIEW.c);}).catch(function(){});
-fetch('/creator_similar.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){CSIM=(d&&d.creators)||{};if(LASTVIEW&&LASTVIEW.kind==='creator'&&LASTVIEW.c)openCreator(LASTVIEW.c);}).catch(function(){});
+fetch('/creator_radar.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){CRAD=(d&&d.creators)||{};if(LASTVIEW&&LASTVIEW.kind==='creator'&&LASTVIEW.c)openCreator(LASTVIEW.c,true);}).catch(function(){});
+fetch('/creator_similar.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){CSIM=(d&&d.creators)||{};if(LASTVIEW&&LASTVIEW.kind==='creator'&&LASTVIEW.c)openCreator(LASTVIEW.c,true);}).catch(function(){});
 fetch((window.realmUrl?window.realmUrl('/wiki.json'):'/wiki.json'),{cache:'no-store'}).then(r=>r.json()).then(d=>{WIKI=d;renderHome();
   setTimeout(function(){WIKI.forEach(function(c){if(c.profile)noteMd(c.creator+'/_profile.md');if(c.overview)noteMd(c.creator+'/_overview.md');});},500);  // prefetch -> creator pages open instantly
   // deep-link: #<creator> or #<creator>/<base> — also handles refresh on a sub-view URL
-  if(location.hash.length>1){const t=decodeURIComponent(location.hash.slice(1));const ci=t.indexOf('/');
-    if(ci>0){const cr=t.slice(0,ci),bs=t.slice(ci+1);const c=WIKI.find(x=>x.creator===cr);if(c){const w=c.works.find(x=>x.base===bs);if(w){openNote(cr+'/'+w.file,c,true);return;}openCreator(c,true);return;}}
-    const c=WIKI.find(x=>x.creator===t);if(c){openCreator(c,true);return;}}
+  if(routeWikiHash())return;
   // seed the home history entry so popstate can always return here
   history.replaceState({page:'home'},'',location.pathname+location.search+(location.hash||''));
 }).catch(()=>{$('homeEmpty').classList.remove('hide');});
-/* ---- back/forward navigation (Razer side button, browser back) ---- */
-window.addEventListener('popstate',function(e){
-  const s=e.state;
-  if(!s||s.page==='home'){show('home',true);return;}
-  if(s.page==='creator'){
-    if(!WIKI.length)return;                                      // data not yet loaded — hash handler will pick it up
-    const c=WIKI.find(x=>x.creator===s.creator);if(c)openCreator(c,true);return;}
-  if(s.page==='note'){
-    if(!WIKI.length)return;
-    const c=WIKI.find(x=>x.creator===s.creator);if(c)openNote(s.id,c,true);return;}
-});
+/* The URL is authoritative in both standalone history and the persistent iframe. */
+function routeWikiHash(){
+  let parts;try{parts=location.hash.slice(1).split('/').map(decodeURIComponent);}catch(e){show('home',true);return false;}
+  if(!parts[0]){show('home',true);return false;}
+  const c=WIKI.find(x=>x.creator===parts[0]);
+  if(!c){show('home',true);return false;}
+  const work=(c.works||[]).find(x=>x.base===parts.slice(1).join('/'));
+  if(work)openNote(c.creator+'/'+work.file,c,true);else openCreator(c,true);
+  return true;
+}
+window.addEventListener('hashchange',routeWikiHash);
+window.addEventListener('popstate',routeWikiHash);
 </script></body></html>

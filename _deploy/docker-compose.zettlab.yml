@@ -1,0 +1,75 @@
+# Sasayaki app container + login gateway -- ZETTLAB NAS deploy. App code arrives through the
+# dedicated send-only PC -> receive-only NAS Syncthing folder. _data, _wiki,
+# _secrets and _jobs are excluded on BOTH devices and remain NAS-local.
+#
+#   docker compose -p deploy -f docker-compose.zettlab.yml up -d
+#   docker compose -p deploy -f docker-compose.zettlab.yml logs -f
+#   Never add --remove-orphans: it would delete every other container of project "deploy" (any
+#   compose file run from a deploy/_deploy directory without -p gets that project name).
+#
+# Login (docs/2026-10-02-login-design.md): the app container is NOT published any more. The gateway
+# (auth_gateway.py, same image) owns port 8080, answers /login and /auth/*, and forwards signed-in
+# requests to the app over the private sasayaki-internal network. Accounts live in the named volume
+# sasayaki-auth, mounted in the gateway only -- the app (whose /app mount holds _secrets) can never
+# read them.
+#   First account: docker exec -it sasayaki-gateway python /app/sasa_users.py add <name> --admin
+#   Rollback (no login, the pre-login file): docker-compose.zettlab.noauth.yml.
+#
+# Then: http://<zettlab-lan-ip>:8080/login. No router/public exposure is needed.
+# See docs/nas-deployment.md before changing sync settings or rebuilding.
+
+services:
+  sasayaki:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${SASAYAKI_IMAGE:-sasayaki-app:latest}
+    container_name: sasayaki-app
+    # reachable only from the gateway, over sasayaki-internal; nothing is published on the host
+    expose:
+      - "8080"
+    volumes:
+      - "/home/nasuser/Backups/Sasayaki-Collection:/media:ro"
+      # Keep legacy job/log/secret writes working; this is not a read-only app.
+      # The enclosing media mount remains read-only. Existing NAS state is reused.
+      - "/home/nasuser/Backups/Sasayaki-Collection/Sasayaki:/app:rw"
+    environment:
+      SASAYAKI_ROOT: /media
+      SASAYAKI_DATA: /app/_data
+      SASAYAKI_WIKI: /app/_wiki
+    working_dir: /app
+    entrypoint: ["pwsh","-NoProfile","-File","/app/Show-SubtitlerLog.ps1","-Serve","-Port","8080","-Root","/media"]
+    restart: unless-stopped
+    networks:
+      - sasayaki-internal
+
+  gateway:
+    image: ${SASAYAKI_IMAGE:-sasayaki-app:latest}
+    container_name: sasayaki-gateway
+    working_dir: /app
+    entrypoint: ["python","/app/auth_gateway.py"]
+    environment:
+      SASAYAKI_GATEWAY_LISTEN: 0.0.0.0:8080
+      SASAYAKI_UPSTREAM: sasayaki:8080
+      SASAYAKI_AUTH_DIR: /auth
+    ports:
+      - "${SASAYAKI_BIND:-0.0.0.0}:8080:8080"
+    volumes:
+      # the code only, READ-ONLY; no media mount -- the gateway never reads the library
+      - "/home/nasuser/Backups/Sasayaki-Collection/Sasayaki:/app:ro"
+      - "sasayaki-auth:/auth"
+    depends_on:
+      - sasayaki
+    restart: unless-stopped
+    networks:
+      - sasayaki-internal
+
+volumes:
+  # users / sessions / tokens / auth.log. Fixed name so the accounts survive a project rename.
+  sasayaki-auth:
+    name: sasayaki-auth
+
+networks:
+  # dedicated to these two services; no other compose file joins it
+  sasayaki-internal:
+    name: sasayaki-internal

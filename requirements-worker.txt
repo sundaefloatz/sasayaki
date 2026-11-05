@@ -1,0 +1,20 @@
+# Sasayaki ASR worker runtime — the ONLY file COPY'd into _deploy/Dockerfile.asr.
+# asr_worker.py + fw_transcribe.py import stdlib + faster_whisper only; the rest
+# here are faster-whisper's own load-bearing deps, pinned so the image is
+# deterministic instead of whatever pip resolves on build day.
+# Pinned 2026-07-03 to match the 3090 host env (native vs container cue-diff
+# verification depends on these matching).
+# python_version markers: the container base (ubuntu22.04) ships python 3.10, where
+# numpy>=2.3 / onnxruntime>=1.24 publish no wheels. The decode math lives in CTranslate2
+# (identical pin); numpy is feature-prep only and onnxruntime is Silero-VAD only, which
+# asr_worker.py runs with use_vad=False -- container-vs-native cue-diff is the gate that
+# proves equivalence, not the pin match.
+faster-whisper==1.2.1
+ctranslate2==4.8.0
+onnxruntime==1.26.0; python_version >= "3.11"
+onnxruntime==1.23.2; python_version < "3.11"
+huggingface_hub==1.19.0
+tokenizers==0.22.2
+av==17.1.0
+numpy==2.4.6; python_version >= "3.11"
+numpy==2.2.6; python_version < "3.11"

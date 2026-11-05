@@ -1,0 +1,32 @@
+[
+  {
+    "_comment": "lit.link — JP creator link hub, supports /en/ locale prefix. Links render in raw HTML.",
+    "regex": "https?://(?:www\\.)?lit\\.link(?:/en)?/([A-Za-z0-9_.\\-]+)$",
+    "norm": "https://lit.link/{0}",
+    "host": "lit.link",
+    "fetch_links": true
+  },
+  {
+    "_comment": "Linktree — Western link hub. Heavy JS; link extraction unreliable but URL is useful as root.",
+    "regex": "https?://linktr\\.ee/([A-Za-z0-9_.\\-]+)$",
+    "norm": "https://linktr.ee/{0}",
+    "host": "linktr.ee",
+    "fetch_links": false
+  },
+  {
+    "_comment": "Fanme (TORIHADA INC.) — JP creator SNS / link hub. Profile pages are login-gated; URL is captured as a root source but link extraction will be empty.",
+    "regex": "https?://(?:www\\.)?fanme\\.link/@([A-Za-z0-9_.\\-]+)$",
+    "norm": "https://fanme.link/@{0}",
+    "host": "fanme.link",
+    "fetch_links": false
+  },
+  {
+    "_comment": "Carrd — static one-page sites used heavily by VTubers. Subdomain IS the handle. Links render in raw HTML.",
+    "regex": "https?://([a-z0-9][a-z0-9\\-]+)\\.carrd\\.co(?:/[^?#]*)?$",
+    "norm": "https://{0}.carrd.co/",
+    "host": "carrd.co",
+    "fetch_links": true,
+    "subdomain_as_handle": true,
+    "subdomain_blocklist": ["help", "support", "docs", "about", "build", "try", "pricing"]
+  }
+]

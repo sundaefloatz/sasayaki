@@ -15,8 +15,8 @@ note prose never leaves this script, and it reports COUNTS only (never prints th
 import os, re, json, time
 import paths
 
-ROOT = os.environ.get("SASAYAKI_ROOT", "/media")
-WIKI = os.path.join(ROOT, "_wiki")
+ROOT = paths.ROOT
+WIKI = paths.WIKI
 AIDX = os.path.join(WIKI, "audio_index.json")
 PROD = os.path.join(WIKI, "DLsite", "_products.json")
 CLEAN = os.path.join(WIKI, "tags_clean.json")   # scrub_tags.py output: raw->canonical map
@@ -75,8 +75,36 @@ def norm(t):
     return t.strip(" .,;:#*\"'()[]【】「」")
 
 
+# R18 opt-in registry (2026-08-12): defense-in-depth backstop for note_tags(). Even if the
+# wiki-generation prompt (local_wiki.py) drifts and an explicit tag slips out for a creator who
+# isn't opted into R18, it must never survive into tags.json. sfx_map.json's r18_vocab is a
+# JA->EN subtitle-cue glossary (not an English tag vocabulary -- its keys are Japanese phrases),
+# so it isn't directly reusable here; this is a standalone explicit-term list instead, kept
+# deliberately narrow so it never false-positives on ordinary ASMR vocabulary (no bare "touch",
+# "lick", "wet", "harder" etc. -- those are common in all-ages tags like "ear licking").
+_R18_REGISTRY = os.path.join(paths.DATA, "r18_creators.json")
+_R18_TAG_TERMS = {
+    "creampie", "deepthroat", "blowjob", "fellatio", "cunnilingus", "handjob",
+    "masturbation", "masturbate", "orgasm", "climax", "ejaculation", "ejaculate",
+    "penetration", "intercourse", "cum", "cumming", "semen", "nipple play",
+    "clit", "clitoris", "pussy", "vagina", "cock", "dick", "penis", "fingering",
+    "hymen", "nsfw", "r18", "r-18", "18+", "hentai", "onanie", "dirty talk",
+}
+_R18_TAG_RE = re.compile(r'\b(?:' + '|'.join(re.escape(t) for t in
+                          sorted(_R18_TAG_TERMS, key=len, reverse=True)) + r')\b')
+
+
+def _r18_creators():
+    try:
+        d = json.load(open(_R18_REGISTRY, encoding="utf-8"))
+        return {str(c).strip().lower() for c in d.get("r18_creators", [])}
+    except Exception:
+        return set()
+
+
 def note_tags(creator, base):
-    """Lift the `## Tags` line out of a work's research note (local; not surfaced to the caller)."""
+    """Lift the `## Tags` line out of a work's research note (local; not surfaced to the caller).
+    Drops any explicit R18-vocabulary tag unless the creator is on the R18 opt-in registry."""
     p = os.path.join(WIKI, creator, base + ".md")
     if not os.path.exists(p):
         return []
@@ -87,7 +115,10 @@ def note_tags(creator, base):
     m = re.search(r'##\s*Tags\s*\n+([^\n]+)', txt)
     if not m:
         return []
-    return [norm(x) for x in re.split(r'[,、/]', m.group(1)) if norm(x)]
+    tags = [norm(x) for x in re.split(r'[,、/]', m.group(1)) if norm(x)]
+    if creator and creator.strip().lower() not in _r18_creators():
+        tags = [t for t in tags if not _R18_TAG_RE.search(t)]
+    return tags
 
 
 def main():

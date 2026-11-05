@@ -1,0 +1,277 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sasayaki 囁き // console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;
+  --bg:#111111;--surf:#1c1c1c;--surf2:#242424;--line:rgba(255,255,255,.07);
+  --txt:#f0f0f0;--muted:#999;--dim:#555;
+  --pk:#e4405f;--pk2:#ff6b8a;--pk3:rgba(228,64,95,.14);
+  --gold:#f5c518;--blue:#5b8cff;--teal:#2dd4bf;--red:#ff5b5b;--green:#3ecf6a;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --body:"Inter",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.55 var(--body);overflow-x:hidden}
+.topbar{position:sticky;top:0;z-index:50;background:rgba(17,17,17,.94);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--line);padding:14px 20px;display:flex;align-items:center;gap:16px}
+.topbar h1{font-size:16px;font-weight:700;letter-spacing:.02em}
+.topbar h1 span{color:var(--pk)}
+.gpu-pill{margin-left:auto;font:12px/1 var(--mono);padding:6px 12px;border-radius:20px;border:1px solid var(--line);
+  display:flex;align-items:center;gap:6px}
+.gpu-dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.gpu-pill.busy .gpu-dot{background:var(--red)}
+main{max-width:1400px;margin:0 auto;padding:20px}
+.panel{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,input,button{background:var(--surf2);color:var(--txt);border:1px solid var(--line);border-radius:8px;
+  padding:8px 12px;font:13px var(--body)}
+button{cursor:pointer;font-weight:600;transition:opacity .15s}
+button:hover{opacity:.85}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.primary{background:var(--pk);border-color:var(--pk);color:#fff}
+button.ghost{background:transparent}
+.filters button{padding:6px 12px;font-size:12px;font-weight:500}
+.filters button.active{background:var(--pk3);border-color:var(--pk);color:var(--pk2)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);
+  position:sticky;top:52px;background:var(--surf);cursor:pointer;white-space:nowrap}
+th:hover{color:var(--txt)}
+td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:hover td{background:var(--surf2)}
+.mono{font-family:var(--mono)}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.b-ok{background:rgba(62,207,106,.15);color:var(--green)}
+.b-mismatch{background:rgba(255,91,91,.15);color:var(--red)}
+.b-suspect{background:rgba(245,197,24,.15);color:var(--gold)}
+.b-uncertain{background:var(--surf2);color:var(--muted)}
+.b-quarantine{background:rgba(255,91,91,.15);color:var(--red)}
+.b-done{background:rgba(91,140,255,.15);color:var(--blue)}
+.row-actions{display:flex;gap:6px}
+.row-actions button{padding:4px 8px;font-size:11px}
+.job{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:12.5px}
+.job .hd{display:flex;gap:10px;align-items:center;margin-bottom:4px}
+.job .hd b{font-family:var(--mono)}
+.job pre{background:var(--bg);border-radius:6px;padding:8px;max-height:180px;overflow:auto;
+  font-family:var(--mono);font-size:11px;color:var(--muted);white-space:pre-wrap;margin-top:6px}
+.muted{color:var(--muted)}
+.count{color:var(--muted);font-size:12px;margin-left:auto}
+</style>
+</head><body>
+<div class="topbar">
+  <h1>囁き <span>Console</span></h1>
+  <div class="gpu-pill" id="gpuPill"><span class="gpu-dot"></span><span id="gpuText">checking gpu...</span></div>
+</div>
+<main>
+
+  <div class="panel">
+    <h2>Launch</h2>
+    <div class="row">
+      <select id="actionSel">
+        <option value="run-unattended">Run unattended lane (full orchestrator)</option>
+        <option value="redo-creator">Redo creator -- chosen language</option>
+        <option value="transcribe-missing">Transcribe missing (gaps-only) -- creator</option>
+        <option value="translate-creator">Translate creator (JA/ZH -> EN)</option>
+        <option value="refresh-audit">Refresh language audit</option>
+      </select>
+      <select id="creatorSel"><option value="">(select creator)</option></select>
+      <select id="langSel">
+        <option value="en">language: en</option>
+        <option value="ja">language: ja</option>
+      </select>
+      <input id="limitInput" type="number" min="0" placeholder="limit (0=all)" style="width:120px">
+      <button class="primary" id="launchBtn">Launch</button>
+      <span class="muted" id="launchMsg"></span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Cookies <button id="cookieRefresh" style="font-size:11px;margin-left:8px">refresh</button></h2>
+    <div id="cookieStrip" class="muted">checking cookies...</div>
+  </div>
+
+  <div class="panel">
+    <h2>Jobs</h2>
+    <div id="jobsList" class="muted">no jobs yet</div>
+  </div>
+
+  <div class="panel">
+    <h2>Library</h2>
+    <div class="row filters" id="filterRow" style="margin-bottom:12px">
+      <button data-f="all" class="active">all</button>
+      <button data-f="mismatch">mismatch</button>
+      <button data-f="untranscribed">untranscribed</button>
+      <button data-f="untranslated">untranslated</button>
+      <button data-f="low-grade">low-grade</button>
+      <button data-f="quarantined">quarantined</button>
+      <input id="searchInput" placeholder="filter by creator/title..." style="flex:1;min-width:200px">
+      <span class="count" id="rowCount"></span>
+    </div>
+    <div style="overflow:auto;max-height:70vh">
+    <table>
+      <thead><tr>
+        <th data-k="creator">Creator</th><th data-k="title">Title</th>
+        <th data-k="status">Verdict</th><th data-k="audio_lang">Audio</th><th data-k="sub_lang">Sub</th>
+        <th data-k="transcribed">Tx</th><th data-k="translated">Tl</th>
+        <th data-k="tier">Tier</th><th data-k="clean">Clean</th>
+        <th data-k="redo_done">Redo</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    </div>
+  </div>
+
+</main>
+<script>
+let ROWS = [], FILTER = 'all', SEARCH = '', SORT = {k:'creator', dir:1};
+
+async function j(url, opts){ const r = await fetch(url, opts); return r.json(); }
+
+function badge(status){
+  const cls = {ok:'b-ok', mismatch:'b-mismatch', 'suspect-hallucination':'b-suspect', uncertain:'b-uncertain'}[status] || 'b-uncertain';
+  return `<span class="badge ${cls}">${status||'-'}</span>`;
+}
+
+function passesFilter(r){
+  if (FILTER==='mismatch' && r.status!=='mismatch') return false;
+  if (FILTER==='untranscribed' && r.transcribed) return false;
+  if (FILTER==='untranslated' && r.translated) return false;
+  if (FILTER==='low-grade' && !['weak','poor'].includes(r.tier)) return false;
+  if (FILTER==='quarantined' && !r.quarantined) return false;
+  if (SEARCH){
+    const s = (r.creator+' '+r.title).toLowerCase();
+    if (!s.includes(SEARCH)) return false;
+  }
+  return true;
+}
+
+function render(){
+  const rows = ROWS.filter(passesFilter).sort((a,b)=>{
+    const x=a[SORT.k], y=b[SORT.k];
+    if (x===y) return 0;
+    return (x>y?1:-1)*SORT.dir;
+  });
+  document.getElementById('rowCount').textContent = `${rows.length} / ${ROWS.length} works`;
+  document.getElementById('tbody').innerHTML = rows.slice(0,500).map(r=>`
+    <tr>
+      <td>${esc(r.creator)}</td>
+      <td title="${esc(r.title)}">${esc(r.title.slice(0,48))}</td>
+      <td>${badge(r.status)}</td>
+      <td class="mono">${r.audio_lang||'-'}</td>
+      <td class="mono">${r.sub_lang||'-'}</td>
+      <td>${r.transcribed?'✓':'-'}</td>
+      <td>${r.translated?'✓':'-'}</td>
+      <td>${r.tier||'-'}</td>
+      <td class="mono">${r.clean!=null?r.clean.toFixed(2):'-'}</td>
+      <td>${r.quarantined?'<span class="badge b-quarantine">quarantine</span>':(r.redo_done?`<span class="badge b-done">redone (${r.redo_language||''})</span>`:'-')}</td>
+      <td class="row-actions">
+        <button data-act="redo-work" data-work="${esc(r.work)}" data-creator="${esc(r.creator)}">redo</button>
+        <button data-act="translate-work" data-work="${esc(r.work)}" data-creator="${esc(r.creator)}">translate</button>
+      </td>
+    </tr>`).join('');
+}
+function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function loadWorks(){
+  const d = await j('/api/works');
+  ROWS = d.rows;
+  const creators = [...new Set(ROWS.map(r=>r.creator))].sort();
+  document.getElementById('creatorSel').innerHTML = '<option value="">(select creator)</option>' +
+    creators.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  render();
+}
+
+async function loadGpu(){
+  const d = await j('/api/gpu');
+  const pill = document.getElementById('gpuPill');
+  pill.classList.toggle('busy', !!d.busy);
+  document.getElementById('gpuText').textContent = d.used_mib==null ? 'gpu: n/a' : `gpu: ${d.used_mib} MiB ${d.busy?'(busy)':'(free)'}`;
+}
+
+async function loadCookies(){
+  const d = await j('/api/cookies');
+  const el = document.getElementById('cookieStrip');
+  if (!d.sources || !d.sources.length){ el.textContent = d.error || 'no registry'; return; }
+  const color = s => ({ok:'var(--green)', expiring:'var(--yellow, #d4a017)',
+                       'session-only':'var(--muted)'}[s] || 'var(--red)');
+  el.innerHTML = d.sources.map(s=>{
+    const exp = s.min_expiry ? new Date(s.min_expiry*1000).toISOString().slice(0,10) : '--';
+    const tip = esc((s.warn || s.unlocks || '') + (s.file_age_days!=null?` · file ${s.file_age_days}d old`:''));
+    return `<span title="${tip}" style="display:inline-block;margin:2px 10px 2px 0;font-family:var(--mono);font-size:12px">
+      <span style="color:${color(s.status)}">●</span> ${esc(s.name)}
+      <span class="muted">${esc(s.status)}${s.min_expiry?(' → '+exp):''}</span></span>`;
+  }).join('');
+}
+
+async function loadJobs(){
+  const d = await j('/api/jobs');
+  const el = document.getElementById('jobsList');
+  if (!d.jobs.length){ el.textContent = 'no jobs yet'; return; }
+  el.innerHTML = '';
+  for (const job of d.jobs){
+    const div = document.createElement('div');
+    div.className = 'job';
+    const statusColor = {running:'var(--blue)', done:'var(--green)', failed:'var(--red)'}[job.status] || 'var(--muted)';
+    div.innerHTML = `<div class="hd"><b>${job.id}</b> <span style="color:${statusColor}">${job.status}</span>
+      <span class="muted">${esc(job.action)}${job.params.creator?(' · '+esc(job.params.creator)):''}</span>
+      <span class="muted" style="margin-left:auto">${job.started||''}${job.ended?(' → '+job.ended):''}</span></div>
+      <pre id="log_${job.id}"></pre>`;
+    el.appendChild(div);
+    if (job.status==='running' || job === d.jobs[0]){
+      j(`/api/job_log?id=${job.id}`).then(ld=>{
+        const pre = document.getElementById('log_'+job.id);
+        if (pre) pre.textContent = ld.log || '(no output yet)';
+      });
+    }
+  }
+}
+
+document.getElementById('filterRow').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-f]');
+  if (!btn) return;
+  document.querySelectorAll('#filterRow button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  FILTER = btn.dataset.f;
+  render();
+});
+document.getElementById('searchInput').addEventListener('input', e=>{ SEARCH = e.target.value.toLowerCase(); render(); });
+document.querySelector('thead').addEventListener('click', e=>{
+  const th = e.target.closest('th[data-k]');
+  if (!th) return;
+  const k = th.dataset.k;
+  SORT.dir = (SORT.k===k) ? -SORT.dir : 1;
+  SORT.k = k;
+  render();
+});
+
+async function doLaunch(body){
+  document.getElementById('launchMsg').textContent = 'launching...';
+  const d = await j('/api/launch', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  document.getElementById('launchMsg').textContent = d.error ? ('ERROR: '+d.error) : `launched ${d.job.id}`;
+  loadJobs();
+}
+
+document.getElementById('launchBtn').addEventListener('click', ()=>{
+  const action = document.getElementById('actionSel').value;
+  const creator = document.getElementById('creatorSel').value;
+  const language = document.getElementById('langSel').value;
+  const limit = parseInt(document.getElementById('limitInput').value || '0', 10);
+  doLaunch({action, creator, language, limit});
+});
+
+document.getElementById('tbody').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const action = btn.dataset.act;
+  const creator = btn.dataset.creator, work = btn.dataset.work;
+  const language = document.getElementById('langSel').value;
+  doLaunch({action, creator, work, language});
+});
+
+loadWorks(); loadGpu(); loadJobs(); loadCookies();
+document.getElementById('cookieRefresh').addEventListener('click', loadCookies);
+setInterval(loadGpu, 15000);
+setInterval(loadJobs, 8000);
+</script>
+</body></html>

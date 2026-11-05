@@ -8,7 +8,7 @@ audio file, so a killed/resumed run just picks up where it left off.
 
   python compute_waveform_peaks.py                      # all works, resumable
   python compute_waveform_peaks.py --limit 20            # smoke-test a handful
-  python compute_waveform_peaks.py --creator "<creator>"
+  python compute_waveform_peaks.py --creator "Creator23 クリエイター23"
   python compute_waveform_peaks.py --force                # recompute everything
 """
 import os, sys, json, subprocess, argparse, time

@@ -20,9 +20,12 @@ Classification, in confidence order (all read-only signals):
   python source_scan.py                      # scan + write _data/source_platform.json
   python source_scan.py --selftest
 """
-import os, re, json, glob, argparse, tempfile, shutil, time
+import os, re, sys, json, glob, argparse, tempfile, shutil, time
 
-ROOT = os.environ.get("SASAYAKI_ROOT", "/media")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths
+
+ROOT = paths.ROOT
 SKIP = {"Sasayaki", "_wiki", "_data", "_secrets", "_remote", "covers", "models", "_font_backup",
         "_backups", "_jobs", "_test"}
 AUD = (".m4a", ".mp3", ".wav", ".flac", ".opus", ".ogg", ".mp4", ".mkv", ".m4v", ".webm")
@@ -60,7 +63,7 @@ def write_source_sidecar(dest_path, platform, source_url="", extra=None):
 
 def _sources_platforms(creator_dir):
     """Distinct non-social platforms named in <creator>/_sources.txt."""
-    p = os.path.join(creator_dir, "_sources.txt")
+    p = paths.creator_file(creator_dir, "_sources.txt")
     if not os.path.exists(p):
         return set()
     txt = open(p, encoding="utf-8", errors="ignore").read().lower()
@@ -72,7 +75,7 @@ def _sources_platforms(creator_dir):
 
 
 def _openrec_ids(creator_dir):
-    p = os.path.join(creator_dir, "_openrec_manifest.json")
+    p = paths.creator_file(creator_dir, "_openrec_manifest.json")
     if not os.path.exists(p):
         return set()
     try:
@@ -83,7 +86,7 @@ def _openrec_ids(creator_dir):
 
 def _dlsite_rjs(root):
     """RJ codes the library already knows about, from _wiki/DLsite/_products.json."""
-    p = os.path.join(root, "_wiki", "DLsite", "_products.json")
+    p = os.path.join(paths.WIKI, "DLsite", "_products.json")
     rjs = set()
     if os.path.exists(p):
         try:
@@ -129,7 +132,7 @@ def classify(fname, dp, creator_dir, dlsite_rjs, yt_names, openrec_ids, sources_
 
     if fname in yt_names:
         return "youtube", "high", "staged under _data/yt_ingest/"
-    if os.path.exists(os.path.join(dp, ".archive.txt")):
+    if os.path.exists(paths.creator_file(dp, ".archive.txt")):
         return "youtube", "high", ".archive.txt sibling (yt-dlp download-archive)"
 
     if _CIEN_MARKER.search(fname):
@@ -153,9 +156,8 @@ def classify(fname, dp, creator_dir, dlsite_rjs, yt_names, openrec_ids, sources_
 
 def scan(root=None, log=print):
     root = root or ROOT
-    out = os.path.join(root, "_data", "source_platform.json")   # derived from `root`, NOT module OUT --
-    # otherwise selftest(tempdir) and any explicit --root both write into the DEFAULT library's _data/.
-    yt_ingest_root = os.path.join(root, "_data", "yt_ingest")
+    out = os.path.join(paths.DATA, "source_platform.json")
+    yt_ingest_root = os.path.join(paths.DATA, "yt_ingest")
     dlsite_rjs = _dlsite_rjs(root)
     yt_names = _yt_ingest_basenames(yt_ingest_root)
 

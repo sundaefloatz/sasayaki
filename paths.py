@@ -12,36 +12,56 @@ should import this instead of hardcoding ROOT or globbing **/*.ja.srt.
   iter_works(root=ROOT)   -> yield every audio file (audio-first discovery; skips junk dirs)
   work_count(root=ROOT)   -> count of iter_works (for the >5%-drop migration guard)
 
-Config via env:
-  SASAYAKI_ROOT  -> library root   (default: /media -- the container's library mount point)
-  SASAYAKI_DATA  -> app-data root  (default: <ROOT>/_data until the 2026-08-12 app-folder
-                     consolidation completes, then <ROOT>/Sasayaki/_data -- see _LAYOUT_MARKER)
+Config via env (defaults preserve today's behavior):
+  SASAYAKI_ROOT  -> library root   (default: D:\Resources\Media\Music\Asmr)
+  SASAYAKI_DATA  -> app-data root  (default: <APP>\_data after the layout marker is present;
+                     otherwise the legacy <ROOT>\_data location)
   SASAYAKI_WIKI  -> app-wiki root  (same default/marker behavior as SASAYAKI_DATA)
+  SASAYAKI_WIKI_SKILL -> optional local research tools directory
 
 Read-only sanity report:  python paths.py
 """
 import os
 
-ROOT = os.environ.get("SASAYAKI_ROOT", "/media")
+ROOT = os.environ.get("SASAYAKI_ROOT", r"D:\Resources\Media\Music\Asmr")
 
-# 2026-08-12 app-folder consolidation: _data/_wiki are moving from <ROOT> to <ROOT>/Sasayaki/.
-# NOT a plain "does the new dir exist" check -- Sasayaki/_data can exist pre-migration holding
-# only unrelated per-script strays, no `derived/` subfolder yet, so an existence check would
-# silently break find_sub()/DERIVED for the whole library the instant any new process re-imports
-# this module. Gate on an explicit marker instead, written by the migration script
-# (migrate_creator_data_to_mirror.py) as its LAST step once the real directories have actually
-# landed -- inert (falls back to the legacy root path) until that marker exists.
-_LAYOUT_MARKER = os.path.join(ROOT, "Sasayaki", "_data", ".layout_migrated")
-_NEW_ROOT = os.path.join(ROOT, "Sasayaki") if os.path.exists(_LAYOUT_MARKER) else ROOT
+# 2026-09-10: the app moved OUT of the library (was <ROOT>\Sasayaki, now Documents\dev\sasayaki).
+# App-owned data (_data/_wiki) lives beside this file, wherever this file is. The library (ROOT)
+# is the *input*; it no longer contains any app folder. The 2026-08-12 .layout_migrated marker is
+# kept as the gate so a checkout that predates the consolidation still falls back to the legacy
+# <ROOT>\_data layout instead of silently pointing at an empty dir (same reasoning as before: an
+# existence check on _data alone would be fooled by stray per-script files).
+APP = os.path.dirname(os.path.abspath(__file__))
+_LAYOUT_MARKER = os.path.join(APP, "_data", ".layout_migrated")
+_NEW_ROOT = APP if os.path.exists(_LAYOUT_MARKER) else ROOT
 
 DATA = os.environ.get("SASAYAKI_DATA", os.path.join(_NEW_ROOT, "_data"))
 WIKI = os.environ.get("SASAYAKI_WIKI", os.path.join(_NEW_ROOT, "_wiki"))
 DERIVED = os.path.join(DATA, "derived")
 
+# The research tools were archived in August 2026. Keep their location configurable for
+# other machines/containers; resolving this path must not import tools or read their secrets.
+WIKI_SKILL = os.path.abspath(os.path.expanduser(os.environ.get(
+    "SASAYAKI_WIKI_SKILL", "~/.claude/skills/_archive/local-wiki")))
+
+
+def require_wiki_skill(filename=None):
+    """Locate optional research code, with an actionable error if it isn't installed."""
+    target = os.path.join(WIKI_SKILL, filename) if filename else WIKI_SKILL
+    if not (os.path.isfile(target) if filename else os.path.isdir(target)):
+        raise RuntimeError("Local research tools are unavailable. Set SASAYAKI_WIKI_SKILL "
+                           "to the directory containing wiki_refs.py and local_wiki.py.")
+    return WIKI_SKILL
+
 AUD = (".m4a", ".mp3", ".wav", ".flac", ".opus", ".ogg", ".mp4", ".mkv", ".webm")
 # non-creator dirs at the library root (mirrors quality_scan.py SKIP); plus any _-prefixed / dot dir
+# "the owner 2" = the owner's personal music-rip folder (468 non-ASMR files) -- iter_works has no way
+# to tell it from a creator dir, and unexcluded it polluted ~30% of catalog.json and would queue
+# hundreds of songs into any root-wide transcribe/translate batch. NOTE: SKIP applies only to
+# CHILDREN of the walk root, so per-creator calls like iter_works(<root>\the owner 2) bypass it --
+# callers that enumerate creators themselves (os.listdir) must also exclude it.
 SKIP = {"_data", "_wiki", "Sasayaki", "_secrets", "_remote", "covers", "models",
-        "DLsite", "_font_backup", "fonts", "_backups", "_jobs", "_test"}
+        "DLsite", "_font_backup", "fonts", "_backups", "_jobs", "_test", "the owner 2"}
 
 # ASR source-quality preference (lower = better source to transcribe from). Uncompressed first --
 # the same recording shipped as both .wav and .mp3 (DLsite standard packaging) should be SCANNED
@@ -86,12 +106,52 @@ def make_host_writable(path):
 
 
 def creator_of(audio):
-    """Top-level folder under ROOT == the creator."""
-    return os.path.relpath(audio, ROOT).split(os.sep, 1)[0]
+    """Top-level folder under ROOT == the creator. Also accepts a path inside the derived mirror
+    (<DERIVED>/<creator>/... -- same first component, incl. DLsite), so a caller holding only a
+    mirror-resident sidecar (e.g. _data/derived/<creator>/<stem>/ja.srt) gets the right creator.
+    2026-09-25: this matters since the app moved to C: while the library stayed on D: --
+    os.path.relpath() raises across drives, which crashed translate_subs on every mirror sub."""
+    a = os.path.abspath(audio)
+    for base in (DERIVED, ROOT):
+        b = os.path.abspath(base)
+        if os.path.normcase(a).startswith(os.path.normcase(b) + os.sep):
+            return os.path.relpath(a, b).split(os.sep, 1)[0]
+    return os.path.relpath(a, ROOT).split(os.sep, 1)[0]
 
 
 def stem_of(audio):
     return os.path.splitext(os.path.basename(audio))[0]
+
+
+# Per-CREATOR app-generated sidecars (2026-09-10 library cleanup). These used to be written straight
+# into the creator's media folder (_sources.txt, _links_found.json, _glossary.txt, yt-dlp .archive.txt,
+# .SILENT.txt markers ...) which is exactly the clutter the owner wants gone. They now live at
+# <DATA>\creators\<creator>\<name>. Readers call creator_file() -- mirror first, legacy sibling as
+# fallback so nothing breaks for a creator that hasn't been migrated yet. Writers pass make=True.
+CREATORS_DIR = os.path.join(DATA, "creators")
+
+
+def creator_dir_of(creator_or_path):
+    """Accepts a creator name OR any path under ROOT; returns the creator's media folder."""
+    if os.sep in creator_or_path or "/" in creator_or_path:
+        return os.path.join(ROOT, creator_of(creator_or_path))
+    return os.path.join(ROOT, creator_or_path)
+
+
+def creator_file(creator_or_path, name, make=False):
+    """Path of a per-creator app sidecar. Mirror (<DATA>\\creators\\<creator>\\<name>) if it exists
+    there, else the legacy sibling (<ROOT>\\<creator>\\<name>) if THAT exists, else the mirror path
+    (the place a writer should create it). make=True creates the mirror dir."""
+    creator = os.path.basename(creator_dir_of(creator_or_path))
+    mirror = os.path.join(CREATORS_DIR, _win_safe(creator), name)
+    if os.path.exists(mirror):
+        return mirror
+    legacy = os.path.join(ROOT, creator, name)
+    if os.path.exists(legacy):
+        return legacy
+    if make:
+        os.makedirs(os.path.dirname(mirror), exist_ok=True)
+    return mirror
 
 
 def work_key(audio):
@@ -345,7 +405,17 @@ def _cli():
     cmd = argv[0]
     make = "--make" in argv
     rest = [a for a in argv[1:] if a != "--make"]
-    if cmd == "art":
+    if cmd == "config":
+        import json
+        print(json.dumps({"root": ROOT, "app": APP, "data": DATA, "wiki": WIKI,
+                          "wiki_skill": WIKI_SKILL}, ensure_ascii=False))
+    elif cmd == "wiki-skill":
+        try:
+            print(require_wiki_skill())
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            raise SystemExit(2)
+    elif cmd == "art":
         if len(rest) != 2:
             print("usage: python paths.py art <audio> <ext> [--make]", file=sys.stderr)
             raise SystemExit(2)
@@ -365,7 +435,7 @@ def _cli():
     elif cmd == "rollup":
         _rollup()
     else:
-        print(f"unknown subcommand: {cmd!r} (expected 'art', 'art-batch', 'rollup', "
+        print(f"unknown subcommand: {cmd!r} (expected 'art', 'art-batch', 'rollup', 'config', 'wiki-skill', "
               "or no args for the report)", file=sys.stderr)
         raise SystemExit(2)
 

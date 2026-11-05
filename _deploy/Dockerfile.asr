@@ -1,0 +1,31 @@
+# Sasayaki ASR worker (asr_worker.py :8009) as a CUDA container — replaces the hand-bootstrapped
+# native-python worker on borrowed household PCs with a pinned, reproducible runtime.
+#
+# Same pattern as the playback Dockerfile: the APP is BIND-MOUNTED at runtime (asr_worker.py +
+# fw_transcribe.py at /app), and the 23GB anime-whisper-ct2 MODEL is bind-mounted at /models —
+# neither is baked in. The image supplies ONLY the pinned runtime, which is the entire point:
+# requirements-worker.txt is the single COPY, so `docker build` is deterministic instead of
+# whatever pip resolves on build day.
+#
+# HTTP contract is unchanged (/health, /transcribe, X-Lang/X-Task/X-Name headers) — dispatchers
+# (dispatch_transcribe.py / cluster_run.py) need zero changes; they just see a URL.
+#
+# Base: CUDA 12.4 + cuDNN 9 runtime — matches the 3090 host env (torch cu124) and satisfies
+# ctranslate2 4.8.0 (needs CUDA 12 / cuDNN 9). Pinned tag, never :latest.
+#
+# Build (from the Sasayaki repo root, context must include requirements-worker.txt):
+#   docker build -f _deploy/Dockerfile.asr -t sasayaki-asr .
+# Run via _deploy/docker-compose.asr.yml (GPU reservation + volume layout documented there).
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-pip ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY requirements-worker.txt /tmp/requirements-worker.txt
+RUN python3 -m pip install --no-cache-dir -r /tmp/requirements-worker.txt
+ENV ASR_MODEL=/models/anime-whisper-ct2
+EXPOSE 8009
+# /health via python3 stdlib -- no curl needed in the image
+HEALTHCHECK --interval=60s --timeout=10s --start-period=180s --retries=3 \
+  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8009/health', timeout=8)" || exit 1
+WORKDIR /app
+ENTRYPOINT ["python3", "/app/asr_worker.py", "--host", "0.0.0.0", "--port", "8009", "--compute", "int8_float16"]

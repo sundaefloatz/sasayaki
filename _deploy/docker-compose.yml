@@ -1,0 +1,80 @@
+# Sasayaki app container + login gateway. LOCAL-TEST config (this Windows box, library on D:).
+#
+# For Zettlab use docker-compose.zettlab.yml instead. Both mount app code at /app;
+# Zettlab reuses its existing NAS-local state through explicit data/wiki roots.
+#
+#   docker compose -p deploy -f _deploy/docker-compose.yml up -d     # start / update
+#   docker compose -p deploy -f _deploy/docker-compose.yml logs -f   # watch startup
+#   docker compose -p deploy -f _deploy/docker-compose.yml down      # stop
+#   Never add --remove-orphans: "deploy" is also the project every compose file in _deploy/ gets
+#   when it is run without -p (the ASR worker's docker-compose.asr.yml), so it would delete those.
+#
+# Login (docs/2026-10-02-login-design.md): the app container is NOT published any more. The gateway
+# (auth_gateway.py, same image) owns port 8080, answers /login and /auth/*, and forwards signed-in
+# requests to the app over the private sasayaki-internal network. Accounts live in the named volume
+# sasayaki-auth, mounted in the gateway only -- the app's /audio route can never read them.
+#   First account: docker exec -it sasayaki-gateway python /app/sasa_users.py add <name> --admin
+#   Bind the PC to loopback only: set SASAYAKI_BIND=127.0.0.1 before `up`.
+#   Rollback (no login, loopback only): docker-compose.noauth.yml.
+#
+# Then: http://<host>:8080/login, then /library   (the player UI)
+
+services:
+  sasayaki:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sasayaki-app:latest
+    container_name: sasayaki-app
+    # reachable only from the gateway, over sasayaki-internal; nothing is published on the host
+    expose:
+      - "8080"
+    volumes:
+      # library, READ-ONLY (audio + _data + _wiki). The app can never modify an original.
+      - "D:/Resources/Media/Music/Asmr:/media:ro"
+      # app dir, read-write, mounted OUTSIDE the library at /app.
+      # 2026-09-19: this used to be shadow-mounted at /media/Sasayaki, which only worked while a
+      # physical `Sasayaki` folder existed inside the library to act as the mount point. The app moved
+      # out of the library on 2026-09-10 and that folder was later removed; the running container kept
+      # its mount, so nothing broke until the first restart, which then failed forever with
+      # "make mountpoint /media/Sasayaki: read-only file system" -- Docker cannot create a mount point
+      # on a read-only mount. Nothing needs the old location: Show-SubtitlerLog.ps1 resolves the app
+      # dir from $PSScriptRoot and paths.py from __file__ (both gated on _data/.layout_migrated).
+      - "C:/Users/owner/Documents/dev/sasayaki:/app:rw"
+    # The image retains a legacy default; both supported compose files use /app.
+    working_dir: /app
+    entrypoint: ["pwsh","-NoProfile","-File","/app/Show-SubtitlerLog.ps1","-Serve","-Port","8080","-Root","/media"]
+    restart: unless-stopped
+    networks:
+      - sasayaki-internal
+
+  gateway:
+    image: sasayaki-app:latest
+    container_name: sasayaki-gateway
+    working_dir: /app
+    entrypoint: ["python","/app/auth_gateway.py"]
+    environment:
+      SASAYAKI_GATEWAY_LISTEN: 0.0.0.0:8080
+      SASAYAKI_UPSTREAM: sasayaki:8080
+      SASAYAKI_AUTH_DIR: /auth
+    ports:
+      - "${SASAYAKI_BIND:-0.0.0.0}:8080:8080"
+    volumes:
+      # the code only, READ-ONLY; no media mount -- the gateway never reads the library
+      - "C:/Users/owner/Documents/dev/sasayaki:/app:ro"
+      - "sasayaki-auth:/auth"
+    depends_on:
+      - sasayaki
+    restart: unless-stopped
+    networks:
+      - sasayaki-internal
+
+volumes:
+  # users / sessions / tokens / auth.log. Fixed name so the accounts survive a project rename.
+  sasayaki-auth:
+    name: sasayaki-auth
+
+networks:
+  # dedicated to these two services; no other compose file joins it
+  sasayaki-internal:
+    name: sasayaki-internal

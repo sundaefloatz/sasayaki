@@ -1,0 +1,3 @@
+# CPU-only web/import runtime. Matches the existing acquisition pin in requirements.txt.
+# Upgrade deliberately after a failing extraction is reproduced; run fixture + real source checks.
+yt-dlp==2026.6.9

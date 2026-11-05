@@ -111,7 +111,8 @@ a{color:var(--pk2);text-decoration:none}a:hover{text-decoration:underline}
     </div>
     <div class="ctrls">
       <label class="webtog on" id="libTog" title="Ground answers in YOUR library (creators, works, tags) — ON by default so it stops making things up"><input type="checkbox" id="lib" checked> 📚 library</label>
-      <label class="webtog on" id="webTog" title="Let the AI search the web for this message — ON by default: ungrounded local answers hallucinate"><input type="checkbox" id="web" checked> 🌐 web</label>
+      <label class="webtog" id="webTog" title="Send only the search query below to your configured provider"><input type="checkbox" id="web"> 🌐 web</label><label for="webQuery">Search query</label><input id="webQuery" type="text" maxlength="240" placeholder="Public search terms only" aria-label="Search query sent to provider">
+      <label class="webtog" id="agentTog" title="Agent mode — give the AI a bash tool so it can run commands, download files, check job status, and control the pipeline (same as Claude Code)"><input type="checkbox" id="agent"> 🤖 agent</label>
       <span class="hint">Private local model · full uncensored session · thread saved in this browser</span>
     </div>
   </div>
@@ -208,7 +209,7 @@ a{color:var(--pk2);text-decoration:none}a:hover{text-decoration:underline}
     var think = bubble("assistant", "", { thinking:true });
 
     var payload = { messages: thread.map(function(m){ return { role:m.role, content:m.content }; }),
-                    web: q("#web").checked, lib: q("#lib").checked };
+                    web: q("#web").checked, webQuery:q("#webQuery").value, lib: q("#lib").checked, agent: q("#agent").checked };
 
     function done(d){
       busy = false; q("#send").disabled = false;
@@ -255,6 +256,7 @@ a{color:var(--pk2);text-decoration:none}a:hover{text-decoration:underline}
   };
   q("#webTog").addEventListener("change", function(){ this.classList.toggle("on", q("#web").checked); });
   q("#libTog").addEventListener("change", function(){ this.classList.toggle("on", q("#lib").checked); });
+  q("#agentTog").addEventListener("change", function(){ this.classList.toggle("on", q("#agent").checked); });
 
   load(); render(); autosize(); inp.focus();
 })();

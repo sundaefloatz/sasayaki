@@ -61,6 +61,47 @@ def thumb_hash(work_id):
     return hashlib.sha1(work_id.encode("utf-8")).hexdigest()[:16].upper()
 
 
+def live_thumb_hashes(index_keys):
+    """Every cache name a work in the index may have a thumbnail under. The old server keyed the
+    cache by the id exactly as stored (backslashes on a Windows-built index); the artwork worker keys
+    it by the forward-slash id. Counting only the stored spelling made --fix delete every thumbnail
+    the worker had just made (2026-10-03: three made at 20:05 were removed by the 03:15 run)."""
+    hashes = set()
+    for key in index_keys:
+        hashes.update((thumb_hash(key), thumb_hash(key.replace("\\", "/")), thumb_hash(key.replace("/", "\\"))))
+    return hashes
+
+
+def app_work_ids(root, data):
+    """Ids the app can ask a thumbnail for that the acoustic index may never hold:
+      * everything the catalog lists (catalog_snapshot): it also lists .ts / .avi files and media inside
+        "_"-prefixed subfolders, which the analyzer skips, and works the analyzer could not read;
+      * the Sandbox realm's works, whose ids are a logical "_data/<site>_ingest/<channel>/<file>".
+    Counting only index keys made --fix delete those works' thumbnails every night while the worker's
+    status file still said "ready", so the card showed the fallback for a day, then lost it again
+    (found by review, 2026-10-11). Raises OSError when a folder cannot be read: the caller must then
+    delete nothing, because it can no longer tell an orphan from a live thumbnail."""
+    import catalog_snapshot
+    # Only the media list is wanted: the derived tree is not walked, so an unreadable derived folder
+    # (over-long path) cannot stop the thumbnail sweep.
+    ids = list(catalog_snapshot.build_snapshot(root, data, scan_derived=False)["media"])
+    if os.path.isdir(data):
+        with os.scandir(data) as sites:
+            for site in sites:
+                if not (site.name.endswith("_ingest") and site.is_dir(follow_symlinks=False)):
+                    continue
+                with os.scandir(site.path) as channels:
+                    for channel in channels:
+                        if not channel.is_dir(follow_symlinks=False):
+                            continue
+                        with os.scandir(channel.path) as files:
+                            for f in files:
+                                if f.is_file(follow_symlinks=False) and \
+                                        os.path.splitext(f.name)[1].lower() in catalog_snapshot.MEDIA_EXTENSIONS:
+                                    ids.append(f"_data/{site.name}/{channel.name}/{f.name}")
+    return ids
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=analyze_audio.ROOT_DEFAULT)
@@ -72,7 +113,7 @@ def main():
     sep = os.sep
     foreign = "/" if sep == "\\" else "\\"
 
-    aip = os.path.join(root, "_wiki", "audio_index.json")
+    aip = os.path.join(paths.WIKI, "audio_index.json")
     findings = {}
     fixed = {}
 
@@ -126,7 +167,7 @@ def main():
     # derived layouts vary (flat works vs self-named per-work subfolders), but the leaf dir is
     # always named after the work's file stem, and creator is always the first path component.
     # Windows silently strips trailing dots/spaces from real dir names -> strip on both sides.
-    derived = os.path.join(root, "_data", "derived")
+    derived = os.path.join(paths.DATA, "derived")
     pairs = {(norm.split(sep)[0], os.path.splitext(os.path.basename(norm))[0].rstrip(". "))
              for norm in known}
     orphan_derived = []
@@ -144,10 +185,17 @@ def main():
     findings["orphan_derived_dirs"] = orphan_derived
 
     # --- 7: orphaned thumb-cache entries (safe to delete: it's a cache) ---------------------
-    thumbs = os.path.join(root, "_wiki", "thumbs")
-    live_hashes = {thumb_hash(k) for k in idx}
+    thumbs = os.path.join(paths.WIKI, "thumbs")
+    live_hashes = live_thumb_hashes(idx)
+    sweep_thumbs = True
+    try:
+        live_hashes |= live_thumb_hashes(app_work_ids(root, paths.DATA))
+    except Exception as ex:  # noqa: BLE001
+        # not being able to list what the app shows means not knowing which thumbnails are live
+        sweep_thumbs = False
+        print(f"thumb cache: not swept this run (could not list the app's works: {type(ex).__name__})")
     orphan_thumbs = []
-    if os.path.isdir(thumbs):
+    if sweep_thumbs and os.path.isdir(thumbs):
         for f in os.listdir(thumbs):
             stem, ext = os.path.splitext(f)
             if ext.lower() == ".jpg" and len(stem) == 16 and stem not in live_hashes:
@@ -187,6 +235,13 @@ def main():
             for f in orphan_thumbs:
                 try:
                     os.remove(os.path.join(thumbs, f))
+                except OSError:
+                    continue
+                # the worker's status file for that name would go on saying "ready" for up to a day and
+                # stop the server from asking for the thumbnail again; without it, a thumbnail removed
+                # by mistake comes back on the next request
+                try:
+                    os.remove(os.path.join(paths.DATA, "artwork", "status", os.path.splitext(f)[0] + ".json"))
                 except OSError:
                     pass
             fixed["orphan_thumbs_deleted"] = len(orphan_thumbs)
@@ -246,8 +301,11 @@ def main():
         "counts": {k: (v if isinstance(v, int) else len(v)) for k, v in findings.items()},
         "actionable": actionable, "advisory": advisory,
         "fixed": fixed,
+        # false = the thumbnail sweep did not run (the app's works could not be listed), so
+        # "orphan_thumbs: 0" in counts then means "not looked at", not "none found"
+        "thumbsSwept": sweep_thumbs,
     }
-    rp = os.path.join(root, "_data", "doctor_report.json")
+    rp = os.path.join(paths.DATA, "doctor_report.json")
     os.makedirs(os.path.dirname(rp), exist_ok=True)
     atomic_write_json(rp, summary)
 

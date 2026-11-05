@@ -1,0 +1,112 @@
+{
+  "_comment": "Skill registry for the in-app AI console. The local LLM picks ONE skill from this list to fulfil a free-text request, then the runner executes its command. {root}=library root, {creator}=creator folder name, {path}=a file/folder, {extra}=free args. 'confirm' skills need an explicit OK (destructive/heavy).",
+  "root": "D:\\Resources\\Media\\Music\\Asmr",
+  "skills": [
+    {
+      "name": "transcribe",
+      "capture_candidates": true,
+      "desc": "Transcribe a creator's audio to Japanese subtitles with anime-whisper (ASMR-tuned, full coverage). Use for new audio or to re-transcribe.",
+      "args": ["creator"],
+      "cmd": ["pwsh", "-NoProfile", "-File", "New-SubtitledVideo.ps1", "-Path", "{root}\\{creator}", "-Engine", "animewhisper", "-NoVad", "-SubsOnly", "-AudioOnly", "-Force"],
+      "confirm": true
+    },
+    {
+      "name": "translate",
+      "desc": "Translate a creator's Japanese subtitles to English with the local LLM (Qwen), preserving timing and ASMR onomatopoeia.",
+      "args": ["creator"],
+      "cmd": ["python", "translate_subs.py", "--root", "{root}", "--creators", "{creator}"],
+      "confirm": false
+    },
+    {
+      "name": "refine_onomatopoeia",
+      "desc": "Stage-2 refinement: rewrite ASMR onomatopoeia/sounds in a creator's subs (peropero -> *lick lick*).",
+      "args": ["creator"],
+      "cmd": ["python", "refine_subs.py", "--root", "{root}", "--creators", "{creator}"],
+      "confirm": false
+    },
+    {
+      "name": "grade_asr",
+      "desc": "Grade transcription accuracy/coverage for a creator against ground-truth .txt scripts (CER + coverage). Shows on the dashboard.",
+      "args": ["creator"],
+      "cmd": ["python", "grade_transcripts.py", "--root", "{root}", "--creators", "{creator}", "--hyp-subdir", "_aw_benchmark", "--label", "anime-whisper"],
+      "confirm": false
+    },
+    {
+      "name": "grade_translations",
+      "desc": "Have the local AI judge how good a creator's JA->EN translations are (accuracy/fluency/completeness). Shows on the dashboard.",
+      "args": ["creator"],
+      "cmd": ["python", "grade_translations.py", "--root", "{root}", "--creators", "{creator}"],
+      "confirm": false
+    },
+    {
+      "name": "review",
+      "desc": "Have the local AI critique its OWN subtitles for a creator like a QA reviewer: a verdict (ship/revise/redo) plus strengths, specific issues, and concrete fixes.",
+      "args": ["creator"],
+      "cmd": ["python", "review_work.py", "--root", "{root}", "--creators", "{creator}", "--hyp-subdir", "_aw_benchmark"],
+      "confirm": false
+    },
+    {
+      "name": "benchmark_engine",
+      "desc": "Run the anime-whisper generalization benchmark (coverage + hallucination check) on one or more creators. Pass creators separated by | in {extra}.",
+      "args": ["extra"],
+      "cmd": ["python", "bench_anime_whisper.py", "--root", "{root}", "--n", "3", "--creators", "{extra}"],
+      "confirm": true
+    },
+    {
+      "name": "download_twitcasting",
+      "desc": "Download a Twitcasting creator's streams from its CSV (uses saved cookies). Heavy. Mostly for Creator10.",
+      "args": ["creator"],
+      "cmd": ["pwsh", "-NoProfile", "-File", "Get-TwitcastingStreams.ps1", "-Dir", "{root}\\{creator}", "-Cookies", "tw_cookies.txt", "-All"],
+      "confirm": true
+    },
+    {
+      "name": "download_youtube",
+      "desc": "Download audio + thumbnails from a YouTube channel/playlist/video URL into a creator folder. Pass URL and folder in {extra} as 'URL :: folder'.",
+      "args": ["extra"],
+      "cmd": ["python", "yt_grab.py", "--root", "{root}", "--spec", "{extra}"],
+      "confirm": true
+    },
+    {
+      "name": "embed_covers",
+      "desc": "Embed cover-art images into a creator's audio files as attached pictures.",
+      "args": ["creator"],
+      "cmd": ["pwsh", "-NoProfile", "-File", "Embed-AudioCovers.ps1", "-Dir", "{root}\\{creator}"],
+      "confirm": false
+    },
+    {
+      "name": "library_stats",
+      "desc": "Refresh the whole-library catalog/stats (works, hours, storage, coverage). Updates the dashboard archive panel.",
+      "args": [],
+      "cmd": ["python", "library_stats.py", "--root", "{root}"],
+      "confirm": false
+    },
+    {
+      "name": "check_sources",
+      "desc": "Check which source pages are still live vs preserved-only (archival/preservation tracking).",
+      "args": [],
+      "cmd": ["python", "check_sources.py", "--root", "{root}"],
+      "confirm": false
+    },
+    {
+      "name": "build_wiki",
+      "desc": "Have the local AI research + build the private grounded wiki for a creator (or all). Runs locally; output is private.",
+      "args": ["creator"],
+      "cmd": ["python", "{wiki}\\local_wiki.py", "--root", "{root}", "--creators", "{creator}", "--refs"],
+      "confirm": true
+    },
+    {
+      "name": "research_agent",
+      "desc": "Run the autonomous local-AI research agent (discovers + curates sources, writes profiles) for a creator or all.",
+      "args": ["creator"],
+      "cmd": ["python", "{wiki}\\research_agent.py", "--root", "{root}", "--creators", "{creator}", "--rounds", "2"],
+      "confirm": true
+    },
+    {
+      "name": "discover_sources",
+      "desc": "Research a creator's (or the whole roster's) associated links by web search - X/Twitter, Niconico, YouTube, Fanbox, Ci-en, Fantia, Twitcasting - and merge them into _sources.txt. Leave creator blank for the whole roster. Fast, no LLM.",
+      "args": ["extra"],
+      "cmd": ["python", "discover_sources.py", "--root", "{root}", "--creators", "{extra}"],
+      "confirm": false
+    }
+  ]
+}

@@ -2,10 +2,10 @@
 """
 process_ledger.py -- Per-work PROCESSING-VERSION LEDGER for the Sasayaki ASMR pipeline.
 
-Builds <library>/_data/process_ledger.json: for every work known to
-_wiki/audio_index.json, records WHEN it was last processed at each pipeline stage
+Builds D:\\Resources\\Media\\Music\\Asmr\\_data\\process_ledger.json: for every work known to
+_wiki\\audio_index.json, records WHEN it was last processed at each pipeline stage
 (transcribe / resegment / translate / revise) and WHICH stage it still needs, by
-inspecting mtimes of files under _data/derived.
+inspecting mtimes of files under _data\\derived.
 
 This is read-only against all existing project data. The only file it writes is its
 own output JSON.
@@ -26,12 +26,15 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths
+
 PIPELINE_VER = "1"
 
-ASMR_ROOT = Path(os.environ.get("SASAYAKI_ROOT", "/media"))
-AUDIO_INDEX_PATH = ASMR_ROOT / "_wiki" / "audio_index.json"
-DERIVED_ROOT = ASMR_ROOT / "_data" / "derived"
-OUTPUT_PATH = ASMR_ROOT / "_data" / "process_ledger.json"
+ASMR_ROOT = Path(paths.ROOT)
+AUDIO_INDEX_PATH = Path(paths.WIKI) / "audio_index.json"
+DERIVED_ROOT = Path(paths.DATA) / "derived"
+OUTPUT_PATH = Path(paths.DATA) / "process_ledger.json"
 
 # Recognized derived-subtitle filenames (exact match) plus the "official.*" glob family.
 RECOGNIZED_EXACT = {"ja.srt", "rseg.ja.srt", "rseg.en.srt", "claude.en.srt", "en.srt"}

@@ -1,0 +1,37 @@
+{
+  "_comment": "R18 content detection signals. The local AI appends new entries here as it researches DLsite/Fantia works — no code changes needed. source_domains: any of these in _sources.txt triggers R18. dlsite_genres: explicit DLsite genre tags. tags: top-level acoustic/AI tags that indicate adult content.",
+
+  "source_domains": [
+    "fantia.jp"
+  ],
+
+  "dlsite_genres": [
+    "フェラチオ",
+    "パイズリ",
+    "オナサポ",
+    "オナニー",
+    "中出し",
+    "ごっくん/食ザー",
+    "オホ声",
+    "乳首責め",
+    "手コキ",
+    "足コキ",
+    "アナル",
+    "調教",
+    "強制/無理矢理",
+    "口交",
+    "吞精",
+    "内射/中出",
+    "乳交",
+    "乳头刺激",
+    "啊哦淫叫"
+  ],
+
+  "tags": [
+    "dirty talk",
+    "edging",
+    "climax",
+    "オナサポ",
+    "オホ声"
+  ]
+}

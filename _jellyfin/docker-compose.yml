@@ -1,0 +1,35 @@
+# Jellyfin — 100% local media player for the Sasayaki ASMR library.
+# Sleep-run playback: browse/play from phone or browser over the LAN, auto-detected
+# JA/EN sidecar subtitles, embedded cover art, direct-play of the H.264/AAC mp4s.
+#
+# Runs on THIS machine (where the library physically lives on D:) so nothing has to move.
+# Eventual home is the Zettlab NAS (see ../ZETTLAB-PLAYER-AND-ARCHIVE-NOTES.md) — same compose,
+# just relocate config/cache and the media mount.
+#
+# Privacy: no account, no phone-home (Jellyfin is FOSS). The library is mounted READ-ONLY —
+# Jellyfin can never modify, move, or delete an original (honours the pipeline's standing rule).
+#
+#   docker compose -f _jellyfin/docker-compose.yml up -d      # start
+#   docker compose -f _jellyfin/docker-compose.yml logs -f    # watch
+#   docker compose -f _jellyfin/docker-compose.yml down       # stop
+#
+# First-run setup wizard: http://localhost:8096  (then point two libraries at:
+#   ASMR Video (type: Home Videos)  -> /media  (the .mp4 stream works, gets JA/EN/learn subs)
+#   ASMR Audio (type: Music)        -> /media  (the .mp3/.m4a/.flac works, embedded covers)
+# You can point both at /media and let the content type sort them, or scope each to sub-folders.)
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: sasayaki-jellyfin
+    # Explicit port map (NOT network_mode:host — on Docker Desktop/WSL2 "host" is the Linux VM,
+    # not Windows, so the LAN can't reach it). Docker Desktop forwards 8096 to the Windows host,
+    # so http://<this-machine-LAN-ip>:8096 is reachable from the phone.
+    ports:
+      - "8096:8096"       # web UI + client API
+      - "8920:8920"       # optional HTTPS
+    volumes:
+      - "D:/Docker/jellyfin/config:/config"
+      - "D:/Docker/jellyfin/cache:/cache"
+      - "D:/Resources/Media/Music/Asmr:/media:ro"   # the library, READ-ONLY
+    restart: unless-stopped

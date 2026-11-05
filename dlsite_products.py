@@ -12,9 +12,12 @@ A product = the descriptive folder under a circle (NOT the WAV/mp3/音声/イラ
 """
 import os, re, json, sys, time, glob, urllib.request, urllib.parse
 
-ROOT = os.environ.get("SASAYAKI_ROOT", "/media")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths
+
+ROOT = paths.ROOT
 DL = os.path.join(ROOT, "DLsite", "Audio")
-OUT = os.path.join(ROOT, "_wiki", "DLsite", "_products.json")
+OUT = os.path.join(paths.WIKI, "DLsite", "_products.json")
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 AUD = (".mp3", ".m4a", ".wav", ".flac", ".opus", ".ogg")
 IMG = (".png", ".jpg", ".jpeg", ".webp")
@@ -60,16 +63,24 @@ def readme_text(pdir):
 
 
 def companion_assets(pdir):
-    """Every non-audio companion image worth showing in the app's gallery: character/cover art (ALL
-    of it, not just the one image `jacket()` picks as representative). Paths are ROOT-relative with
-    forward slashes (same convention as `jacket`, served via /dlimg). Capped -- a handful of products
-    ship 100+ CG stills, and the gallery doesn't need every one in this JSON."""
-    images = []
+    """Every non-audio companion file worth showing in the app's gallery: character/cover art (ALL
+    of it, not just the one image `jacket()` picks as representative) and scenario/script text
+    (deliberately excluding whatever readme_text() already captured, so the gallery doesn't just
+    duplicate the about-box). Image paths are ROOT-relative with forward slashes (same convention as
+    `jacket`, served via /dlimg); script TEXT is read and embedded directly here -- these files are
+    routinely Shift-JIS/CP932 (see _read()'s encoding fallback chain), and decoding once in Python
+    avoids making the PowerShell server guess an encoding when it serves the JSON. Capped -- a
+    handful of products ship 100+ CG stills, and the gallery doesn't need every one in this JSON."""
+    images, scripts = [], []
     for dp, _, files in os.walk(pdir):
         for f in sorted(files):
-            if os.path.splitext(f)[1].lower() in IMG:
-                images.append(os.path.relpath(os.path.join(dp, f), ROOT).replace("\\", "/"))
-    return images[:40]
+            ext = os.path.splitext(f)[1].lower()
+            rel = os.path.relpath(os.path.join(dp, f), ROOT).replace("\\", "/")
+            if ext in IMG:
+                images.append(rel)
+            elif ext in ('.txt', '.md') and not RDME.search(f):
+                scripts.append({"name": f, "text": _read(os.path.join(dp, f)).strip()[:4000]})
+    return images[:40], scripts[:12]
 
 
 def find_products():
@@ -157,7 +168,7 @@ def search_dlsite_rj(title):
             return best_rj
         # latin-heavy local titles (DLsite official-EN releases) never bigram-match the JA titles the
         # search page shows -- verify top candidates via the product API's en_US locale instead, which
-        # returns the OFFICIAL English work_name (verified 2026-07-12 against a known official-EN release).
+        # returns the OFFICIAL English work_name (verified 2026-07-12: RJ329940 -> "The Soother ...").
         if re.match(r'^[\x00-\x7f]+$', clean_kw(title) or 'x') and cands:
             for rj in cands[:6]:
                 try:
@@ -244,7 +255,7 @@ def main():
     for circle, title, pdir in find_products():
         jak = jacket(pdir)
         rdme = readme_text(pdir)
-        imgs = companion_assets(pdir)
+        imgs, scripts = companion_assets(pdir)
         ntracks = sum(1 for f in glob.glob(os.path.join(pdir, "**", "*"), recursive=True) if f.lower().endswith(AUD))
         rj = prior_rj.get((circle, title)) or (resolve_rj(title, rdme) if net else None) or (search_dlsite_rj(title) if net else None)
         url = (f"https://www.dlsite.com/maniax/work/=/product_id/{rj}.html" if rj else search_url(title))
@@ -253,7 +264,7 @@ def main():
             "jacket": os.path.relpath(jak, ROOT).replace("\\", "/") if jak else None,
             "tracks": ntracks, "rj": rj, "url": url,
             "about": re.sub(r'\n{3,}', '\n\n', rdme).strip()[:1400],
-            "images": imgs,
+            "images": imgs, "scripts": scripts,
         })
         if net:
             print(f"  {(rj or 'search'):11} {circle[:16]:16} {title[:44]}  ({ntracks}tr, jacket={'Y' if jak else 'n'})", flush=True)

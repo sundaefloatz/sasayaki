@@ -3,14 +3,15 @@
 <title>Sasayaki 囁き</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+<script src="/shell-navigation.js"></script>
+<script src="/realm.js"></script>
 <style>
 /* ================================================================================
    app.html -- the persistent player shell. Holds the one <video id="au"> that must
    survive page navigation; actual page content (library/home/wiki/...) lives in the
    #stage iframe below it. Nav lives inside each iframe-loaded page (via realm.js) --
-   this shell has none of its own, on purpose (see _brainstorm plan). Player CSS below
-   is lifted near-verbatim from library.html's #player/#fullplayer so the two stay
-   visually identical; EQ/sleep-timer/tracklist/CC/external-player are deferred (v2).
+   this shell has none of its own, on purpose (see _brainstorm plan). Player chrome is styled by player.css; player-tools.js shares feature UI with
+   the classic library. The shell remains the sole media and listening owner.
    ================================================================================ */
 :root{color-scheme:dark;
   --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.11);
@@ -171,7 +172,34 @@ body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialias
 .fps:hover{color:var(--txt);border-color:var(--muted)}.fps.on{color:var(--pk2);border-color:var(--pk)}
 .fps svg{width:18px;height:18px}
 .fpvol{display:flex;align-items:center;gap:12px;width:min(70%,280px);margin-top:20px}
+.fpvol .fps{flex:none}
 .fpvol .fprange{flex:1}
+.fpnorm{display:flex;align-items:center;gap:6px;margin-top:8px;font:600 11px var(--mono);color:var(--muted);cursor:pointer;user-select:none}
+.fpnorm input{accent-color:var(--pk);margin:0}
+
+/* ---- sleep timer (ported from library.html:709-726 -- same class names, same shapes, so the
+   two surfaces stay visually identical and a future dedupe is a straight lift) ---- */
+.fpsleepwrap{position:relative;display:flex;align-items:center;gap:7px}
+.fpsleeplbl{font:700 10px var(--mono);color:var(--pk2);min-width:0}
+.sleepext{display:flex;gap:4px}
+.sleepext button{background:transparent;border:1px solid var(--line2);border-radius:10px;color:var(--muted);
+  font:700 9px var(--mono);padding:2px 6px;cursor:pointer}
+.sleepext button:hover{color:var(--pk2);border-color:var(--pk3)}
+.fpsleepmenu{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);
+  background:color-mix(in srgb,#0c0c10 96%,transparent);border:1px solid var(--line2);border-radius:12px;
+  padding:5px;min-width:150px;display:none;box-shadow:0 12px 40px rgba(0,0,0,.7);z-index:5}
+.fpsleepwrap.open .fpsleepmenu{display:block}
+.fpsleepmenu b{display:block;font:12px var(--body);color:var(--txt);padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:500}
+.fpsleepmenu b:hover{background:var(--pk3);color:var(--pk2)}
+.fpsleepmenu b.on{color:var(--pk2);background:var(--pk3)}
+.fpsleepmenu hr{border:none;border-top:1px solid var(--line);margin:4px 2px}
+
+/* ---- toast (ported from library.html:311-314). z-index is 70 there; here it must clear
+   #transcript (75) and #trackdrawer (72), which library.html does not have. ---- */
+.ptoast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:color-mix(in srgb,var(--bg) 98%,transparent);
+  border:1px solid var(--line2);color:var(--txt);font:11px var(--body);padding:8px 15px;border-radius:9px;
+  opacity:0;transition:.22s;pointer-events:none;z-index:90;max-width:80vw;text-align:center}
+.ptoast.show{opacity:1}
 
 /* ============ SUBTITLE / TRANSCRIPT DRAWER (ported from library.html) ====================
    Synced bilingual cues for the playing work, click-to-seek, active cue tracked on timeupdate.
@@ -231,6 +259,9 @@ body.tr-open .player.up{right:calc(380px + 18px)}
 .tdhead .tdsave:hover{color:var(--pk2);border-color:var(--pk)}
 .tdhead .tdsave.ok{color:var(--pk2);border-color:var(--pk)}
 .tdbody{flex:1;overflow-y:auto;padding:6px 0 12px}
+.tdpager{flex:none;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px;border-top:1px solid var(--line);font:11px var(--mono)}
+.tdpager[hidden]{display:none}.tdpager button,.tdpager input{background:var(--bg);color:var(--txt);border:1px solid var(--line2);border-radius:5px;padding:7px}
+.tdpager input{width:54px;text-align:center}.tdpager button{cursor:pointer}.tdpager button:disabled{opacity:.4;cursor:default}
 .tdrow{display:flex;align-items:center;gap:12px;padding:10px 17px;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
 .tdrow:hover{background:rgba(255,255,255,.05)}
 .tdrow.on{border-left-color:var(--pk);background:rgba(228,64,95,.1)}
@@ -242,7 +273,25 @@ body.tr-open .player.up{right:calc(380px + 18px)}
   padding:12px 17px 5px;border-top:1px solid var(--line);margin-top:6px}
 .tdempty{color:var(--dim);font-size:12px;padding:18px 17px;text-align:center}
 @media(min-width:900px){.fpcov{width:300px}}
+
+/* ---- slice 4: hello-watchdog banner + shell-owned escape hatch (SHELL-SPEC §1.6) ----
+   Both are SHELL chrome on purpose: a failed iframe navigation is exactly when nothing inside
+   the iframe can render a way out, and reloading the shell kills the audio it exists to keep. */
+#stagefail{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:85;display:none;
+  align-items:center;gap:10px;background:color-mix(in srgb,var(--bg) 96%,transparent);
+  border:1px solid var(--line2);border-radius:10px;padding:9px 14px;font:12px var(--body);
+  color:var(--txt);box-shadow:0 12px 32px rgba(0,0,0,.55)}
+#stagefail.show{display:flex}
+#stagefail button{border:1px solid var(--line2);background:transparent;color:var(--txt);
+  font:600 11px var(--mono);padding:5px 10px;border-radius:7px;cursor:pointer}
+#stagefail button:hover{border-color:var(--pk);color:var(--pk2)}
+#hatch{position:fixed;left:10px;bottom:10px;z-index:64;border:1px solid var(--line);border-radius:7px;
+  background:transparent;color:var(--dim);font:600 9px var(--mono);letter-spacing:.06em;
+  padding:4px 8px;cursor:pointer;opacity:.55;transition:.15s}
+#hatch:hover{opacity:1;color:var(--muted);border-color:var(--line2)}
 </style>
+<link rel="stylesheet" href="/player.css">
+<link rel="stylesheet" href="/player-tools.css">
 </head><body>
 
 <iframe id="stage" title="Sasayaki"></iframe>
@@ -267,7 +316,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}
       <span class="ptime" id="cur">0:00</span>
       <div class="seekwrap"><input type="range" class="prange" id="seek" min="0" max="1000" value="0" step="1"></div>
       <span class="ptime r" id="tot">0:00</span>
-      <div class="pvol" id="pvol">
+      <div class="pvol" id="pvol" data-nosleepwake>
         <button class="pbtn vol" id="volbtn" title="mute / unmute"></button>
         <div class="volpop"><input type="range" class="prange vol" id="volrange" min="0" max="100" value="100" step="1"></div>
       </div>
@@ -282,7 +331,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}
     <button class="fpx" id="fpclose" title="minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
     <button class="fpx" id="fpcc2" title="subtitles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11h2M7 14h4M13 11h4M15 14h2"/></svg></button>
   </div>
-  <div class="fpmain">
+  <div class="fpdecks" id="fpdecks"><div class="fpmain" id="deckA">
     <div class="fpcov" id="fpcov"><video id="au" preload="none" playsinline></video><img id="fpcovimg" alt=""><div class="fpvidhint" id="fpvidhint"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div></div>
     <div class="fpti" id="fpti2">—</div>
     <div class="fpcr" id="fpcr2"></div>
@@ -300,15 +349,32 @@ body.tr-open .player.up{right:calc(380px + 18px)}
       <button class="fpb" id="fpnext" title="next track"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6l9 6-9 6z"/></svg></button>
       <button class="fpb" id="fprepeat" title="repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><b id="fprepeat1" class="fprepeat1">1</b></button>
     </div>
-    <div class="fpvol" id="fpvolrow">
+    <!-- data-nosleepwake: adjusting the mix is not "still awake". Range inputs fire a click on
+         mouse-up, so without this a level nudge during the sleep fade cancels the timer and silently
+         restarts the full duration. closest() walks ancestors, so the row root is enough. -->
+    <div class="fpvol" id="fpvolrow" data-nosleepwake>
       <button class="fps" id="fpvolbtn" title="mute / unmute"></button>
       <input type="range" class="fprange vol" id="fpvolrange" min="0" max="100" value="100" step="1">
     </div>
-    <div class="fprow2">
+    <label class="fpnorm" data-nosleepwake title="EBU R128: loud works are turned down to -23 LUFS; quiet works are left as they are (never boosted)"><input type="checkbox" id="fpnorm"> Normalize loudness</label>
+    <div class="fprow2" id="fprow2">
+      <!-- sleep timer (ported from library.html:801-812) -->
+      <div class="fpsleepwrap">
+        <button class="fps" id="fpsleep" title="sleep timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9c-4.5 1-9-3.5-9-9z"/></svg></button>
+        <span class="fpsleeplbl" id="fpsleeplbl"></span>
+        <span class="sleepext" id="sleepExtWrap" style="display:none">
+          <button data-ext="15" title="add 15 minutes">+15</button><button data-ext="30" title="add 30 minutes">+30</button>
+        </span>
+        <div class="fpsleepmenu" id="fpsleepmenu">
+          <b data-min="15">15 min</b><b data-min="30">30 min</b><b data-min="45">45 min</b>
+          <b data-min="60">60 min</b><b data-min="eot">End of track</b><hr><b data-min="0">Cancel</b>
+        </div>
+      </div>
       <button class="fps vidonly" id="fpfs" title="fullscreen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
       <button class="fps vidonly" id="fppip" title="picture-in-picture (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="7" rx="1" fill="currentColor" stroke="none"/></svg></button>
       <button class="fps" id="fptracks" title="tracks &amp; playlists (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7M18 8v10M18 8l3-1v10"/></svg></button>
     </div>
+  </div>
   </div>
 </div>
 
@@ -322,8 +388,26 @@ body.tr-open .player.up{right:calc(380px + 18px)}
 <div id="trackdrawer">
   <div class="tdhead"><span class="tdt" id="tdtitle">Tracks</span><span class="tdn" id="tdcount"></span><button class="tdsave" id="tdsave" title="save this list as a playlist">+ playlist</button><button class="tdx" id="tdclose">×</button></div>
   <div class="tdbody" id="tdbody"></div>
+  <div class="tdpager" id="tdpager" hidden><button id="tdprev" aria-label="Previous queue page">‹</button><label>Page <input id="tdpage" type="number" min="1" aria-label="Queue page"></label><span id="tdpages"></span><button id="tdnext" aria-label="Next queue page">›</button><button id="tdcurrent">Playing</button></div>
 </div>
 
+<!-- toast: minimal stub surface (SHELL-SPEC §4 row 50). The sleep port calls toast() from
+     extendSleep and sleepActivityReset, and the au 'error' listener uses it; app.html had no
+     error surface at all before this. The real surface is slice 9. -->
+<div class="ptoast" id="toast"></div>
+
+<!-- slice 4 (SHELL-SPEC §1.6): the failed-navigation banner and the always-there way out.
+     The hatch leaves for the standalone page WITHOUT reloading the shell first; it warns when
+     audio is playing because leaving kills it -- that is the one thing it cannot preserve. -->
+<div id="stagefail"><span>page didn't load</span><button id="stageretry">Retry</button><button id="stagesolo">Open standalone</button></div>
+<button id="hatch" title="Bookmarks, radio, equalizer and more">More player tools</button>
+
+<script src="/artwork-retry.js"></script>
+<script src="/listening-lease.js"></script>
+<script src="/player-engine.js"></script>
+<script src="/player-radio.js"></script>
+<script src="/transcript-window.js"></script>
+<script src="/player-tools.js"></script>
 <script>
 /* ================================================================================
    Independent shell player. NOT hoisted from library.html -- QUEUE there is derived
@@ -344,36 +428,104 @@ const ICON_VOL_MUTE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v
 
 function fmtT(s){s=Math.max(0,s|0);const m=(s/60)|0,ss=s%60;return m+':'+(ss<10?'0':'')+ss;}
 function hhmmss(s){s=s|0;const h=(s/3600)|0,m=((s%3600)/60)|0,ss=s%60;return (h?h+':':'')+((h&&m<10)?'0':'')+m+':'+(ss<10?'0':'')+ss;}
-function titleOf(w){const lang=localStorage.getItem('sasa_lang')||'en';return lang==='ja'?(w.ja||w.title):(w.title||w.ja);}
+/* Strips a leading "YYYY-MM-DD " prefix, matching library.html:1260 (SHELL-SPEC §4 row 49). Every
+   stream-VOD ingest is date-titled -- the majority of the library -- so without this the grid and the
+   mini player, full player, drawer, transcript header AND the OS lock screen disagreed. */
+function titleOf(w){const lang=localStorage.getItem('sasa_lang')||'en';
+  const t=lang==='ja'?(w.ja||w.title):(w.title||w.ja);
+  const m=(t||'').match(/^(\d{4}-\d{2}-\d{2})\s+([\s\S]*)$/);return m?m[2].trim():t;}
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));}
+/* Toast STUB (SHELL-SPEC §4 row 50 / slice 2 part C). library.html:3853 has the real one; the shell
+   had none, which is why its own comment conceded that audio-load, library-fetch and subs failures
+   were all silent. console.log is the half that always works even if the node is missing. */
+function toast(m){console.log('[sasa]',m);const t=$('toast');if(!t)return;
+  t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3000);}
 
-/* ---- library data: the shell's own copy, independent of whatever page is in the iframe ---- */
-let ALL=[],QUEUE=[],curId=null;
-function loadLibrary(realm){
-  const u='/library.json'+(realm==='sandbox'?'?realm=sandbox':'');
-  // MERGE into ALL, never overwrite: a sandbox-retry fetch must not wipe out the core works (or the
-  // shell could never find/play a core work again after one sandbox play). Also tolerate an
-  // unreachable server without throwing.
-  return fetch(u,{cache:'no-store'}).then(r=>r.json()).then(d=>{
-    const rows=Array.isArray(d)?d:(d.works||[]);
-    const seen=new Set(ALL.map(w=>w.id));
-    rows.forEach(w=>{if(w&&w.id&&!seen.has(w.id))ALL.push(w);});
-    return ALL;
-  }).catch(()=>ALL);
+/* ---- compact playback index; full catalog requests are shared with the visible page ---- */
+let ALL=[],WORK_BY_ID=new Map(),QUEUE=[],curId=null,_playRevision=0;
+let radioAdvancing=false,radioNeighbors={};
+let radioReady=null;
+function loadRadioNeighbors(){return radioReady||(radioReady=fetch('/similar_works.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{radioNeighbors=d&&d.works||{};}).catch(()=>{radioReady=null;}));}
+const shellRadio=SasaRadio.create({works:()=>ALL,neighbors:()=>radioNeighbors,progress:()=>SPROG,excludeIds:()=>playerMix.snapshot().B.id?[playerMix.snapshot().B.id]:[],changed:()=>{window.SasaTools?.changed();sendNow();}});
+let radioRequest=0;
+async function startShellRadio(id){const request=++radioRequest;await loadRadioNeighbors();const w=await findWork(id);if(w)await loadLibrary(w.realm);if(request!==radioRequest)return false;if(!shellRadio.start(w)){toast('No nearby playable tracks for this work yet');return false;}if(curId!==w.id){radioAdvancing=true;QUEUE=[w];playWork(w);}return true;}
+function advanceShellRadio(){if(!shellRadio.snapshot())return false;const next=shellRadio.next();if(!next){toast('Radio ran out of nearby playable tracks');return true;}radioAdvancing=true;if(!QUEUE.some(w=>w.id===next.id))QUEUE.push(next);QUEUE=QUEUE.slice(-40);playWork(next);return true;}
+
+/* PLAYBACK_MODEL_BEGIN: pure helpers also exercised with synthetic catalogs. */
+function isPlayable(w){return !!w&&typeof w.id==='string'&&!w.id.startsWith('remote:')&&!w.remoteOnly&&w.canPlay!==false;}
+const PLAYBACK_FIELDS=['id','title','ja','creator','base','dur','kind','thumb','remoteOnly','canPlay','canDownload'];
+function reconcilePlaybackCatalog(previous,queue,{realm,currentId,layerId,radioRealm},rows){
+  const active=new Set([currentId,layerId]),queued=new Set(queue.map(w=>w.id));
+  // A refreshed realm is authoritative for future queue entries. Only tracks already
+  // playing on A/B survive removal; another realm retains its queue and active radio.
+  const next=new Map([...previous].filter(([id,w])=>active.has(id)||(w.realm!==realm&&(queued.has(id)||w.realm===radioRealm))));
+  for(const row of rows){
+    if(!row||typeof row.id!=='string')continue;
+    const work={realm};for(const key of PLAYBACK_FIELDS)if(row[key]!==undefined)work[key]=row[key];
+    next.set(work.id,work);
+  }
+  const resolved=queue.map(w=>next.get(w.id)||(((previous.get(w.id)||w).realm===realm&&!active.has(w.id))?null:w)).filter(isPlayable);
+  return {all:[...next.values()],byId:next,queue:resolved};
 }
-loadLibrary();
+function resolvePlaybackQueue(ids,byId){return ids.filter(id=>typeof id==='string').map(id=>byId.get(id)||{id}).filter(isPlayable);}
+function drawerWindow(total,page,size=40){
+  const pages=Math.max(1,Math.ceil(total/size));page=Math.max(1,Math.min(pages,Math.floor(Number(page))||1));
+  const start=(page-1)*size;return {page,pages,start,end:Math.min(total,start+size)};
+}
+/* PLAYBACK_MODEL_END */
+function indexCatalog(realm,rows){
+  let layerId=null;try{layerId=playerMix.snapshot().B.id;}catch(e){}
+  const radioRealm=shellRadio.snapshot()?(WORK_BY_ID.get(curId)||{}).realm:null;
+  const oldLength=QUEUE.length,state=reconcilePlaybackCatalog(WORK_BY_ID,QUEUE,{realm,currentId:curId,layerId,radioRealm},rows);
+  ALL=state.all;WORK_BY_ID=state.byId;QUEUE=state.queue;
+  if(QUEUE.length!==oldLength&&SHUFFLE)buildShufOrder();
+  if(tdOpen)buildTrackList();
+  sendNow();
+}
+window.addEventListener('sasa:catalog',event=>indexCatalog(event.detail.realm,event.detail.rows));
+function loadLibrary(realm){
+  realm=realm==='sandbox'?'sandbox':'core';
+  return window.sasaEnsureCatalog(realm).then(()=>ALL).catch(()=>ALL);
+}
+// No eager core fetch: the visible page loads its realm, and playback can resolve
+// an id lazily even on pages that do not show a catalog.
 
 function curIndex(){return QUEUE.findIndex(w=>w.id===curId);}
 function markActive(){}   // no grid here to highlight -- shell has no card list
-function ppIcon(){$('pp').innerHTML=au.paused?ICON_PLAY:ICON_PAUSE;$('fppp').innerHTML=au.paused?ICON_PLAY:ICON_PAUSE;}
-function cover(cv,w){   // mini-player cover: monogram immediately, real thumb drawn over it once loaded
+function ppIcon(){['pp','fppp'].forEach(id=>{const b=$(id);b.innerHTML=au.paused?ICON_PLAY:ICON_PAUSE;
+  b.title=(au.paused?'Play':'Pause')+' Main A';b.setAttribute('aria-label',b.title);});}
+function artworkSources(w){
+  if(!w)return [];
+  const urls=[];if(w.thumb)urls.push(w.thumb);
+  if(w.creator)urls.push('/pfp?creator='+encodeURIComponent(w.creator)+'&realm='+(w.realm||(w.sandbox?'sandbox':'core')));
+  return urls;
+}
+function cover(cv,w){
   const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,cr=(w&&w.creator)||'';
+  if(cv._artRetryCancel)cv._artRetryCancel();
+  const token={};cv._artToken=token;
   let h=0;for(let i=0;i<cr.length;i++)h=(h*31+cr.charCodeAt(i))%360;
   ctx.fillStyle='hsl('+h+',40%,18%)';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='hsl('+h+',55%,72%)';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='700 '+Math.round(W*.4)+'px ui-sans-serif,system-ui,sans-serif';
   ctx.fillText((cr.trim()[0]||'♪'),W/2,H/2+W*.02);
-  if(w&&w.thumb){const im=new Image();im.onload=()=>{if(curId===w.id)ctx.drawImage(im,0,0,W,H);};im.src=w.thumb;}
+  const urls=artworkSources(w);let next=0;
+  const attempt=()=>{if(next>=urls.length||cv._artToken!==token)return;
+    const im=new Image();im.onload=()=>{if(cv._artToken===token)ctx.drawImage(im,0,0,W,H);};
+    im.onerror=()=>{if(next===1&&w&&window.SasaArtworkRetry)cv._artRetryCancel=SasaArtworkRetry.watch({id:w.id,realm:w.realm||(w.sandbox?'sandbox':'core'),ready:url=>{
+      if(cv._artToken!==token||!cv.isConnected)return;const fresh=new Image();fresh.onload=()=>{if(cv._artToken===token&&cv.isConnected)ctx.drawImage(fresh,0,0,W,H);};fresh.src=url;
+    }});attempt();};im.src=urls[next++];};attempt();
+}
+function coverImage(img,w){
+  if(img._artRetryCancel)img._artRetryCancel();
+  const token={};img._artToken=token;const urls=artworkSources(w);let next=0;
+  img.style.display='none';img.alt=w?(titleOf(w)+' artwork'):'';
+  function attempt(){if(img._artToken!==token)return;
+    if(next>=urls.length){img.removeAttribute('src');img.style.display='none';return;}
+    img.src=urls[next++];}
+  img.onerror=()=>{if(next===1&&w&&window.SasaArtworkRetry)img._artRetryCancel=SasaArtworkRetry.watch({id:w.id,realm:w.realm||(w.sandbox?'sandbox':'core'),ready:url=>{
+    if(img._artToken!==token||!img.isConnected)return;const fresh=new Image();fresh.onload=()=>{if(img._artToken===token&&img.isConnected){img.src=url;img.style.display='';}};fresh.src=url;
+  }});attempt();};img.onload=()=>{if(img._artToken===token)img.style.display='';};attempt();
 }
 function mediaArtwork(w){return(w&&w.thumb)?[{src:w.thumb,sizes:'512x512'}]:[];}
 function syncMediaSession(w){
@@ -387,32 +539,64 @@ function refreshFull(w){
   const img=$('fpcovimg'),bg=$('fpbg');
   fp.dataset.kind = (w.kind==='video') ? 'video' : 'audio';   // drives theater mode in CSS
   if(w.kind==='video'){img.removeAttribute('src');img.style.display='none';bg.style.backgroundImage=w.thumb?`url("${w.thumb}")`:'';}
-  else if(w.thumb){img.src=w.thumb;img.style.display='';bg.style.backgroundImage=`url("${w.thumb}")`;}
-  else{img.removeAttribute('src');img.style.display='none';bg.style.backgroundImage='';}
+  else{coverImage(img,w);bg.style.backgroundImage='';}
 }
-function playWorkById(id,realmRetry){
-  const w=ALL.find(x=>x.id===id);
-  if(!w){
-    if(!realmRetry){loadLibrary('sandbox').then(()=>playWorkById(id,true));}   // sandbox-realm work the core fetch missed
-    return;
-  }
+async function findWork(id){
+  let w=WORK_BY_ID.get(id);if(w)return w;
+  const preferred=document.documentElement.dataset.realm==='sandbox'?'sandbox':'core';
+  await loadLibrary(preferred);
+  w=WORK_BY_ID.get(id);if(w)return w;
+  await loadLibrary(preferred==='core'?'sandbox':'core');
+  return WORK_BY_ID.get(id);
+}
+async function playWorkById(id){
+  const revision=++_playRevision,w=await findWork(id);if(revision!==_playRevision)return;
+  if(!isPlayable(w)){toast(w&&w.remoteOnly?'This bookmark opens at its source; no local audio is available.':'This track is unavailable.');return;}
+  QUEUE=QUEUE.map(x=>WORK_BY_ID.get(x.id)||x).filter(isPlayable);
   playWork(w);
 }
-function playWork(w){if(!w)return;curId=w.id;
-  au.src='/audio?id='+encodeURIComponent(w.id);au.play().catch(()=>{});
+// rewind ladder for smart-resume: the longer you were away, the more context you've likely lost.
+function _resumeRewind(awaySec){return awaySec<300?3:awaySec<3600?15:60;}
+function playWork(w){if(!isPlayable(w)){toast('This item has no local audio. Open its source from the library.');return;}
+  radioRequest++;
+  if(shellRadio.snapshot()&&!radioAdvancing)shellRadio.stop();radioAdvancing=false;
+  if(playerMix.snapshot().B.id===w.id){_layerLookup++;playerMix.removeLayer();}
+  _playRevision++;
+  flushProgress(false);
+  flushLedger();   // C9: the residue of the PREVIOUS track, flushed before the reset below zeroes it
+  curId=w.id;
+  const revision=_playRevision;
+  _heardAccum=0;_heardLastT=0;_ledgerAccum=0;_progLastWrite=0;   // fresh listening session for this work
+  au.src='/audio?id='+encodeURIComponent(w.id);
+  loadLoudness(w);   // per-work R128 ceiling -> playerMix.setNorm('A', g); resets to 1 first
+  /* smart resume (SHELL-SPEC §3.5, hoisted from library.html:2183-2191): seek once metadata
+     lands; the cue-snap consumer in loadSubs refines to the sentence start if subs exist. */
+  window._resumeSnapTarget=null;
+  const _saved=SPROG[w.id];
+  if(_saved&&!_saved.finished&&_saved.sec>5){
+    const _away=Date.now()/1000-(_saved.updated||0);
+    const _at=Math.max(0,_saved.sec-_resumeRewind(_away));
+    if(_at>0){
+      window._resumeSnapTarget=_at;
+      au.addEventListener('loadedmetadata',function once(){if(revision===_playRevision){try{au.currentTime=_at;}catch(e){}}},{once:true});
+    }
+  }
+  playerMix.resume();playerMix.play('A');
+  /* first touch only -- never override a manual replay/postponed choice (SHELL-SPEC §3.3: one of
+     the two AUTOMATIC review states; the manual actions stay on the library page). */
+  if(!SREV[w.id]||!SREV[w.id].state)saveReviewAuto(w.id,{state:'listening'});
   pl.classList.add('up');$('pti').textContent=titleOf(w);$('pcr').textContent=w.creator;
   $('tot').textContent=w.dur?fmtT(w.dur):'0:00';$('cur').textContent='0:00';$('seek').value=0;
   cover($('pcov'),w);markActive();refreshFull(w);syncMediaSession(w);loadSubs(w);
+  if(typeof renderShellMix==='function')renderShellMix();
   if(plActive&&!(SPL[plActive]||[]).includes(w.id))plActive=null;   // stepped outside the playlist -> unpin
-  if(tdOpen){const nk=plActive?('__pl__'+plActive):(productKey(w.id)||'__queue__');   // rebuild only if the group changed; else just move the highlight
-    if(nk!==tdKey)buildTrackList();
-    else document.querySelectorAll('#tdbody .tdrow[data-id]').forEach(r=>r.classList.toggle('on',r.getAttribute('data-id')===curId));}
+  if(tdOpen)buildTrackList();   // queue replacement can keep the same context name; refresh its bounded page too
 }
 /* ---- track drawer + playlist picker (ported from library.html) -----------------------------
    Split ids on EITHER separator: they carry the indexing machine's os.sep, so a backslash-only
    split silently returned null on a Linux-built index and every DLsite product fell back to the
    plain queue. Same fix applied in library.html. */
-const tdrawer=$('trackdrawer');let tdOpen=false,tdKey=null;
+const tdrawer=$('trackdrawer');let tdOpen=false,tdKey=null,tdPage=1,tdList=[];
 function productKey(id){const s=String(id).split(/[\\/]/);return s.length>=4&&s[0]==='DLsite'?s.slice(0,-1).join('/'):null;}
 /* leading track number, but the digits must END there: a date-titled file like "2024年10月11日"
    otherwise matched as track 202 (first 3 digits of the year) and every row showed a nonsense index. */
@@ -433,30 +617,33 @@ function splLoad(){return fetch('/playlists.json',{cache:'no-store'}).then(r=>r.
   .then(d=>{SPL=(d&&typeof d==='object')?d:{};return SPL;}).catch(()=>SPL);}
 function playPlaylistByName(name){
   const ids=SPL[name]||[];
-  const works=ids.map(id=>ALL.find(x=>x.id===id)).filter(Boolean);
+  const works=ids.map(id=>WORK_BY_ID.get(id)).filter(isPlayable);
   if(!works.length)return;
   plActive=name;                        // pins the drawer to the playlist -- see buildTrackList
   QUEUE=works;if(SHUFFLE)buildShufOrder();playWork(works[0]);
 }
-function buildTrackList(){
-  const w=QUEUE.find(x=>x.id===curId)||ALL.find(x=>x.id===curId);
+function buildTrackList(focusCurrent=false){
+  const w=WORK_BY_ID.get(curId)||QUEUE.find(x=>x.id===curId);
   /* a loaded playlist wins over the album view: without this, picking a 4-track playlist whose first
      item happens to be a DLsite track rebuilt the drawer to that track's 94-track album instead. */
   const sibs=(plActive||!w)?null:trackSiblings(w), list=sibs||QUEUE;
   const isProduct=!!sibs;
-  tdKey=plActive?('__pl__'+plActive):((w?productKey(w.id):null)||'__queue__');
+  const key=plActive?('__pl__'+plActive):((w?productKey(w.id):null)||'__queue__');
+  if(key!==tdKey||focusCurrent)tdPage=Math.floor(Math.max(0,list.findIndex(x=>x.id===curId))/40)+1;
+  tdKey=key;tdList=list;
   $('tdtitle').textContent=plActive?plActive
     :isProduct?(String(w.id).split(/[\\/]/)[3]||'Tracks'):'Now playing queue';
   $('tdcount').textContent=list.length+(list.length===1?' track':' tracks');
-  let h=list.map((x,i)=>{
+  const names=Object.keys(SPL),win=drawerWindow(list.length+names.length,tdPage);tdPage=win.page;
+  let h=list.slice(win.start,win.end).map((x,offset)=>{const i=win.start+offset;
     const no=isProduct?(trackNo(x)!=null?String(trackNo(x)).padStart(2,'0'):(i+1)):(i+1);
     return `<div class="tdrow${x.id===curId?' on':''}" data-id="${esc(x.id)}"><span class="tdi">${no}</span>`+
       `<span class="tdti">${esc(titleOf(x))}</span>${x.dur?`<span class="tdd">${fmtT(x.dur)}</span>`:''}</div>`;
   }).join('');
   if(!list.length)h='<div class="tdempty">nothing queued yet</div>';
-  const names=Object.keys(SPL);
-  if(names.length){
-    h+='<div class="tdsec">Playlists</div>'+names.map(n=>{
+  const visibleNames=names.slice(Math.max(0,win.start-list.length),Math.max(0,win.end-list.length));
+  if(visibleNames.length){
+    h+='<div class="tdsec">Playlists</div>'+visibleNames.map(n=>{
       const cnt=(SPL[n]||[]).length;
       return `<div class="tdrow${n===plActive?' on':''}" data-pl="${esc(n)}"><span class="tdi">&#9654;</span>`+
         `<span class="tdti">${esc(n)}</span><span class="tdd">${cnt}</span></div>`;
@@ -464,25 +651,45 @@ function buildTrackList(){
   }
   $('tdbody').innerHTML=h;
   $('tdbody').querySelectorAll('.tdrow[data-id]').forEach(r=>r.addEventListener('click',()=>{
-    const x=list.find(y=>y.id===r.getAttribute('data-id'));if(x)playWork(x);   // drawer stays open
+    const x=WORK_BY_ID.get(r.getAttribute('data-id'));if(x)playWork(x);   // drawer stays open
   }));
   $('tdbody').querySelectorAll('.tdrow[data-pl]').forEach(r=>r.addEventListener('click',()=>{
     playPlaylistByName(r.getAttribute('data-pl'));buildTrackList();
   }));
+  $('tdpager').hidden=win.pages===1;$('tdpager').dataset.page=String(win.page);
+  $('tdpage').value=win.page;$('tdpage').max=win.pages;$('tdpages').textContent='of '+win.pages;
+  $('tdprev').disabled=win.page===1;$('tdnext').disabled=win.page===win.pages;
 }
+$('tdprev').onclick=()=>{tdPage--;buildTrackList();$('tdbody').scrollTop=0;};
+$('tdnext').onclick=()=>{tdPage++;buildTrackList();$('tdbody').scrollTop=0;};
+$('tdpage').onchange=()=>{tdPage=$('tdpage').value;buildTrackList();$('tdbody').scrollTop=0;};
+$('tdcurrent').onclick=()=>{buildTrackList(true);$('tdbody').querySelector('.tdrow.on')?.scrollIntoView({block:'nearest'});};
 /* render immediately from what's cached, then re-render once the playlist fetch lands (guarded, so a
    fast close doesn't get a drawer repainted underneath it) */
-function openDrawer(){if(!curId)return;tdOpen=true;buildTrackList();tdrawer.classList.add('up');
+function openDrawer(){if(!curId)return;tdOpen=true;buildTrackList(true);tdrawer.classList.add('up');
   splLoad().then(()=>{if(tdOpen)buildTrackList();});}
-function closeDrawer(){tdOpen=false;tdrawer.classList.remove('up');}
-/* the shell has no toast, so the button itself reports back. Saves exactly the track rows on screen
-   (never the playlist rows below them), in the order shown. */
-function splSave(p){SPL=p||{};return fetch('/playlists/save',{method:'POST',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify({playlists:SPL})}).then(r=>r.json());}
+function closeDrawer(){tdOpen=false;tdList=[];tdrawer.classList.remove('up');}
+/* Save the complete drawer context, not just its visible page or the playlist picker. */
+/* READ-MODIFY-WRITE -- SHELL-SPEC §3.12 / §4 row 17. The other half of library.html's plSave fix,
+   and the one place slice 1 touches a second file. /playlists/save is a whole-map replace with no
+   version field and no ETag, and this map is a snapshot taken by openDrawer()'s splLoad() -- so
+   between opening the drawer and hitting "+ playlist", anything the iframe added is destroyed.
+   GET, merge, POST. Narrows the race to one round trip; does NOT close it. */
+function splSave(p){
+  const base=SPL||{},next=p||{};
+  SPL=next;
+  return fetch('/playlists.json',{cache:'no-store'}).then(r=>r.json()).then(srv=>{
+    srv=(srv&&typeof srv==='object')?srv:{};
+    const merged=Object.assign({},srv,next);                             // names only the iframe knows survive
+    Object.keys(base).forEach(n=>{if(!(n in next))delete merged[n];});   // a delete made HERE is still a delete
+    return merged;
+  }).catch(()=>Object.assign({},next))
+  .then(merged=>{SPL=merged;return fetch('/playlists/save',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({playlists:SPL})}).then(r=>r.json());});}
 $('tdsave').addEventListener('click',()=>{
   const btn=$('tdsave'),flash=(t,ok)=>{btn.textContent=t;btn.classList.toggle('ok',!!ok);
     setTimeout(()=>{btn.textContent='+ playlist';btn.classList.remove('ok');},1900);};
-  const ids=[...document.querySelectorAll('#tdbody .tdrow[data-id]')].map(r=>r.getAttribute('data-id'));
+  const ids=tdList.map(w=>w.id);
   if(!ids.length){flash('nothing to save');return;}
   const n=(prompt('Save these '+ids.length+' tracks as:',plActive?plActive+' copy':($('tdtitle').textContent||'New playlist'))||'').trim();
   if(!n)return;
@@ -496,30 +703,38 @@ $('tdclose').addEventListener('click',()=>{closeDrawer();$('fptracks').classList
 /* ---- subtitle / transcript drawer (ported from library.html) ------------------------------
    Cues come from /subs?id=, which shells out to subs_for.py -- so this needs no GPU and no
    network: it just reads whatever .srt tiers already exist in _data/derived for that work. */
-var CUES=[],curCue=-1,ccOpen=false;
-function loadSubs(w){CUES=[];curCue=-1;$('trttl').textContent=titleOf(w);$('trlang').textContent='';
-  $('trbody').innerHTML='<div class="trnone">loading subtitles…</div>';
-  fetch('/subs?id='+encodeURIComponent(w.id)).then(r=>r.json()).then(d=>{
-    CUES=d.cues||[];$('trlang').textContent=d.lang?d.lang:'';
-    if(!CUES.length){$('trbody').innerHTML='<div class="trnone">no subtitles for this work yet</div>';return;}
-    $('trbody').innerHTML=CUES.map((c,i)=>'<div class="trcue" data-i="'+i+'" data-t="'+c.t0+'">'+
-      '<span class="tct">'+hhmmss(c.t0)+'</span><span class="tcb">'+
-      (c.ja?'<div class="tcj">'+esc(c.ja)+'</div>':'')+(c.en?'<div class="tce">'+esc(c.en)+'</div>':'')+
-      (c.ko?'<div class="tck">'+esc(c.ko)+'</div>':'')+
-      '</span></div>').join('');
-    $('trbody').querySelectorAll('.trcue').forEach(el=>el.addEventListener('click',()=>{
-      var t=parseFloat(el.dataset.t)||0;try{au.currentTime=t;}catch(e){}au.play().catch(()=>{});}));
-  }).catch(()=>{$('trbody').innerHTML='<div class="trnone">could not load subtitles</div>';});}
-function syncCue(){if(!CUES.length)return;var t=au.currentTime,lo=0,hi=CUES.length-1,idx=-1;
-  while(lo<=hi){var mid=(lo+hi)>>1;if(CUES[mid].t0<=t){idx=mid;lo=mid+1;}else hi=mid-1;}
-  if(idx===curCue)return;var rows=$('trbody').children;
-  if(curCue>=0&&rows[curCue])rows[curCue].classList.remove('on');
-  curCue=idx;
-  if(idx>=0&&rows[idx]){rows[idx].classList.add('on');if(ccOpen)rows[idx].scrollIntoView({block:'center',behavior:'smooth'});}}
-function toggleCC(){ccOpen=!ccOpen;$('transcript').classList.toggle('up',ccOpen);
-  $('ccbtn').classList.toggle('on',ccOpen);$('fpcc2').classList.toggle('on',ccOpen);
-  document.body.classList.toggle('tr-open',ccOpen);   /* slides the mini player clear of the drawer */
-  if(ccOpen&&curCue>=0){var r=$('trbody').children[curCue];if(r)r.scrollIntoView({block:'center'});}}
+var CUES=[],curCue=-1,ccOpen=false,subsRevision=0,subsAbort=null;
+var transcriptView=SasaTranscriptWindow.mount({body:$('trbody'),cues:()=>CUES,format:hhmmss,
+  seek:t=>{try{au.currentTime=t;}catch(e){}au.play().catch(()=>{});},
+  
+});
+function cueIndexAt(t){return SasaTranscriptWindow.cueIndexAt(CUES,t);}
+function renderTranscriptBody(){transcriptView.refresh();}
+function loadSubs(w){
+  const revision=++subsRevision;if(subsAbort)subsAbort.abort();subsAbort=new AbortController();
+  CUES=[];curCue=-1;transcriptView.reset();window.SasaTools?.resetTranscript();
+  
+  $('trttl').textContent=titleOf(w);$('trlang').textContent='';
+  fetch('/subs?id='+encodeURIComponent(w.id),{signal:subsAbort.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{
+    if(revision!==subsRevision||w.id!==curId)return;
+    CUES=Array.isArray(d.cues)?d.cues:[];$('trlang').textContent=d.lang||'';
+    // Resume at a sentence boundary only while playback is still near the pending target.
+    if(window._resumeSnapTarget!=null&&CUES.length){const i=cueIndexAt(window._resumeSnapTarget);
+      if(i>=0&&Math.abs(au.currentTime-window._resumeSnapTarget)<5)try{au.currentTime=CUES[i].t0;}catch(e){}
+      window._resumeSnapTarget=null;
+    }
+    transcriptView.message('No subtitles for this work yet');syncCue();window.SasaTools?.applySearch(false);
+  }).catch(error=>{if(revision===subsRevision&&w.id===curId&&error.name!=='AbortError')transcriptView.message('Could not load subtitles');});
+}
+function syncCue(){const idx=cueIndexAt(au.currentTime);if(idx===curCue)return;curCue=idx;transcriptView.setCurrent(idx);}
+function toggleCC(){ccOpen=!ccOpen;$('transcript').classList.toggle('up',ccOpen);$('ccbtn').classList.toggle('on',ccOpen);
+  $('fpcc2').classList.toggle('on',ccOpen);
+  document.body.classList.toggle('tr-open',ccOpen);transcriptView.setOpen(ccOpen);
+}
+window.addEventListener('pagehide',event=>{if(event.persisted){transcriptView.setOpen(false);return;}
+  subsRevision++;subsAbort?.abort();transcriptView.dispose();window.SasaTools?.disposeTranscript();
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)transcriptView.setOpen(ccOpen);});
 $('ccbtn').addEventListener('click',toggleCC);
 $('trx').addEventListener('click',toggleCC);
 $('fpcc2').addEventListener('click',toggleCC);
@@ -611,6 +826,7 @@ function cycleRepeat(){setRepeat(REPEAT==='off'?'all':REPEAT==='all'?'one':'off'
 shufIcon();repeatIcon();
 function seekBy(d){if(au.duration)au.currentTime=Math.max(0,Math.min(au.duration,au.currentTime+d));}
 function step(d){
+  if(d===1&&advanceShellRadio())return;
   if(!QUEUE.length)return;
   if(SHUFFLE){
     if(shufOrder.length!==QUEUE.length)buildShufOrder();
@@ -620,8 +836,8 @@ function step(d){
   const i=curIndex();if(i<0){playWork(QUEUE[0]);return;}
   playWork(QUEUE[(i+d+QUEUE.length)%QUEUE.length]);
 }
-$('pp').addEventListener('click',()=>{if(au.paused){if(!au.src&&QUEUE.length)playWork(QUEUE[0]);else au.play().catch(()=>{});}else au.pause();});
-$('fppp').addEventListener('click',()=>{if(au.paused){if(!au.src&&QUEUE.length)playWork(QUEUE[0]);else au.play().catch(()=>{});}else au.pause();});
+$('pp').addEventListener('click',()=>{if(!au.getAttribute('src')&&QUEUE.length)playWork(QUEUE[0]);else playerMix.toggle('A');});
+$('fppp').addEventListener('click',()=>{if(!au.getAttribute('src')&&QUEUE.length)playWork(QUEUE[0]);else playerMix.toggle('A');});
 $('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));
 $('fpprev').addEventListener('click',()=>step(-1));$('fpnext').addEventListener('click',()=>step(1));
 $('rw').addEventListener('click',()=>seekBy(-SEEK_STEP));$('ff').addEventListener('click',()=>seekBy(SEEK_STEP));
@@ -635,14 +851,30 @@ au.addEventListener('play',()=>{ppIcon();au.classList.add('playing');$('fpcov').
 au.addEventListener('pause',()=>{ppIcon();au.classList.remove('playing');$('fpcov').classList.remove('playing');
   if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';});
 au.addEventListener('ended',()=>{
-  if(REPEAT==='one'){au.currentTime=0;au.play().catch(()=>{});return;}
-  if(REPEAT==='off'){const atEnd=SHUFFLE?(shufPos>=shufOrder.length-1):(curIndex()>=QUEUE.length-1);if(atEnd)return;}
+  /* Bookkeeping first, unconditionally: the track completed, so the residue and the finished
+     progress belong to THIS track before any branch can advance curId (slice 3, C9). Not a
+     branch -- EOT below remains the first BRANCH per §6.4. */
+  flushProgress(true);flushLedger();
+  /* EOT MUST BE THE FIRST BRANCH (SHELL-SPEC §6.4). It is the ONLY site that enforces the sleep
+     timer's "end of track" mode -- neither setSleep nor sleepFinish does. Behind REPEAT the button
+     lights up and does nothing; once slice 3 arms the ledger it would book the whole remaining
+     queue overnight. Mirrors library.html:2797. */
+  if(sleepEot){sleepFinish();return;}   // EOT applies to both decks
+  /* §3.1 fix 2 -- the fix that HOLDS when realm.js's queue heuristic picks the wrong container:
+     a 1-item queue with repeat-all is a bedside deep link looping one track all night, which the
+     armed ledger would book as ~8h of phantom beats in an append-only file. repeat-ONE stays --
+     that loop is an explicit user choice. */
+  const rep=(QUEUE.length===1&&REPEAT==='all')?'off':REPEAT;
+  if(rep==='one'){au.currentTime=0;playerMix.play('A');return;}
+  if(shellRadio.snapshot()){advanceShellRadio();return;}
+  if(rep==='off'){const atEnd=SHUFFLE?(shufPos>=shufOrder.length-1):(curIndex()>=QUEUE.length-1);if(atEnd||QUEUE.length===1)return;}
   step(1);
 });
 au.addEventListener('loadedmetadata',()=>{if(isFinite(au.duration)){$('tot').textContent=fmtT(au.duration);$('fptot').textContent=fmtT(au.duration);}});
 let seeking=false;
 const seek=$('seek'),fpseekEl=$('fpseek');
 au.addEventListener('timeupdate',()=>{
+  sleepDeadlineCheck();   // BEFORE the early return -- the deadline does not care about `seeking`
   if(seeking||!au.duration)return;
   $('cur').textContent=fmtT(au.currentTime);seek.value=Math.round(au.currentTime/au.duration*1000);
   $('fpcur').textContent=fmtT(au.currentTime);fpseekEl.value=Math.round(au.currentTime/au.duration*1000);
@@ -653,82 +885,564 @@ fpseekEl.addEventListener('input',()=>{seeking=true;if(au.duration)$('fpcur').te
 fpseekEl.addEventListener('change',()=>{if(au.duration)au.currentTime=au.duration*fpseekEl.value/1000;seeking=false;});
 ppIcon();
 
-/* ---- volume (persisted, shared with library.html) ---- */
+/* ================================================================================================
+   THE ONE LAW
+     Whatever is bound to a media element lives in the document that set that element's `src`.
+   This document sets `au.src` (playWork, above) and therefore owns au's timeupdate/pause/ended/
+   progress -- and, from slice 3, the listen ledger those beats feed. `_data/logs/listen/*.jsonl`
+   is append-only with no UI delete and no server dedupe: corruption there is permanent, so the
+   law is enforced at runtime below rather than left as a rule a reviewer has to recall.
+   (SHELL-SPEC §0. Slice 3 landed the accumulator below, 2026-08-27.)
+   ================================================================================================ */
+
+/* ===== LEDGER + PROGRESS + RESUME -- hoisted from library.html (SHELL-SPEC §3.5, slice 3) =====
+   library.html keeps its read-only /progress.json + /reviews.json seeds (badges, shelves, the
+   radio's unheard filter -- §3.4) and every MANUAL review action; embedded, it is guarded out
+   of every writer. This block is the one writer. Read SHELL-SPEC §0/§3 before touching it. */
+
+/* C5 -- device attribution. Random id persisted per origin on first run. Detection, not
+   prevention: concurrent DEVICES still double-count by design, but with dev ids two writers
+   emitting beats for the same work inside a window is a directly detectable signal. */
+const DEV=(()=>{try{let d=localStorage.getItem('sasa_dev');
+  if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('sasa_dev',d);}
+  return d;}catch(e){return 'nodev';}})();
+
+/* Claim before accumulating; verify again before every write. Pausing flushes while owned,
+   then releases so another tab can record. The shared module also protects standalone /library.
+   Different devices/origins still have separate leases; this is not server-side deduplication. */
+const ledgerLease=SasaListeningLease.create({
+  onChange:owned=>{_heardLastT=0;if(!owned)_ledgerAccum=0;},
+  onUnavailable:()=>toast('Listening stats are paused: this browser cannot coordinate playback tabs.')
+});
+au.addEventListener('play',()=>ledgerLease.start());
+
+/* Shell-side progress/review state. A SECOND copy of the fetches by design (§3.4): the page
+   keeps its own seeds, this document keeps the writable truth. */
+let SPROG={},SREV={};
+// Initial reads can finish after playback has already saved a newer position or
+// review. Overlay only fields actually changed locally, never seed-time defaults
+// such as hidden:false, liked:false or stars:0 over unrelated saved preferences.
+let progressSeedPatches=new Map(),reviewSeedPatches=new Map();
+function rememberSeedPatch(pending,id,patch){
+  if(pending)pending.set(id,{...pending.get(id),...patch});
+}
+function rememberProgressSeedPatch(id,record){
+  const {hidden,finished,...changed}=record;
+  if(finished)changed.finished=true; // A tick before hydration cannot undo saved completion.
+  rememberSeedPatch(progressSeedPatches,id,changed);
+}
+function mergeSeedRows(data,pending){
+  const rows=data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+  for(const [id,patch] of pending)rows[id]={...rows[id],...patch};
+  return rows;
+}
+fetch('/progress.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();})
+  .then(d=>{SPROG=mergeSeedRows(d,progressSeedPatches);}).catch(()=>{}).finally(()=>{progressSeedPatches=null;});
+fetch('/reviews.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();})
+  .then(d=>{SREV=mergeSeedRows(d,reviewSeedPatches);}).catch(()=>{}).finally(()=>{reviewSeedPatches=null;});
+
+/* The two AUTOMATIC review states only ('listening' on first play, 'listened' at 80% heard).
+   Manual hearts/stars/replay/postpone stay in library.html and are never guarded (§3.3). */
+function saveReviewAuto(id,patch){
+  SREV[id]={...(SREV[id]||{state:'',liked:false,stars:0}),...patch};
+  rememberSeedPatch(reviewSeedPatches,id,patch);
+  fetch('/reviews/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...patch})}).catch(()=>{});
+}
+function saveProgress(id,sec,dur,finished){
+  if(!ledgerLease.owns())return;
+  /* C6 -- progress is a CLOBBER risk, not an inflation risk: /progress/save is a last-write-wins
+     upsert, so a stale writer REWINDS a saved position. Refuse to write over a newer record. */
+  const have=SPROG[id];
+  finished=!!finished||!!(have&&have.finished);
+  const rec={sec,dur,pct:dur?sec/dur:0,finished,hidden:(have&&have.hidden)||false,updated:Date.now()/1000};
+  if(have&&have.updated&&have.updated>rec.updated)return;
+  SPROG[id]=rec;
+  rememberProgressSeedPatch(id,rec);
+  fetch('/progress/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,sec,dur,finished:!!finished})}).catch(()=>{});
+}
+function flushProgress(finished){
+  if(!curId||!au.duration||!ledgerLease.owns())return;
+  finished=!!finished||!!(SPROG[curId]&&SPROG[curId].finished);
+  const sec=au.currentTime,dur=au.duration;
+  SPROG[curId]={sec,dur,pct:dur?sec/dur:0,finished:!!finished,hidden:(SPROG[curId]&&SPROG[curId].hidden)||false,updated:Date.now()/1000};
+  rememberProgressSeedPatch(curId,SPROG[curId]);
+  const body=JSON.stringify({id:curId,sec,dur,finished:!!finished});
+  if(navigator.sendBeacon)navigator.sendBeacon('/progress/save',new Blob([body],{type:'application/json'}));
+  else fetch('/progress/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});
+}
+/* C9 -- no residue dropped (0-19.99s per track was a systematic 15-30% undercount on short
+   DLsite tracks), and none dropped twice (_ledgerAccum zeroed before the send). Called from
+   pause, ended, the head of playWork (before the reset), and the §3.8 lifecycle set. */
+function flushLedger(){
+  if(_ledgerAccum<=0||!curId)return;
+  const b=_ledgerAccum;_ledgerAccum=0;
+  const body=JSON.stringify({id:curId,sec:au.currentTime,delta:b,src:'shell:'+DEV});
+  ledgerLease.run(()=>{
+    if(navigator.sendBeacon)navigator.sendBeacon('/listen',new Blob([body],{type:'application/json'}));
+    else fetch('/listen',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});
+  });
+}
+let _heardAccum=0,_heardLastT=0,_ledgerAccum=0,_progLastWrite=0;
+au.addEventListener('timeupdate',()=>{
+  if(!curId||au.paused||!au.duration||au.seeking){_heardLastT=0;return;}
+  /* Count audible A only. A native path remains audible even if B's separate graph is suspended;
+     a captured, suspended A path and muted/zero-level A release the writer lease. */
+  if(!playerMix.audibleMain()){flushLedger();ledgerLease.stop();_heardLastT=0;return;}
+  ledgerLease.start();
+  if(!ledgerLease.owns()){_heardLastT=0;_ledgerAccum=0;return;}
+  const t=au.currentTime;
+  // only count forward, non-jumpy motion as "heard" -- a seek or loop-wrap must not inflate
+  // cumulative listening, which the 80% auto-mark and the ledger both key off.
+  if(_heardLastT&&t>_heardLastT&&t-_heardLastT<2){
+    /* WALL-CLOCK, ruled 2026-08-26: the ledger books time actually SPENT -- 40 real minutes at
+       1.5x books 40, not 60. A no-op at 1.0x today; written before slice 7 ships speed because
+       mixed conventions in an append-only file with no rate field can never be reconciled. */
+    const d=(t-_heardLastT)/(au.playbackRate||1);
+    _heardAccum+=d;_ledgerAccum+=d;
+  }
+  _heardLastT=t;
+  const now=Date.now();
+  if(now-_progLastWrite>=20000){_progLastWrite=now;saveProgress(curId,t,au.duration,t/au.duration>=0.9);writeSession();}
+  if(_heardAccum/au.duration>=0.8){
+    const cur=SREV[curId];
+    if(!cur||!cur.state||cur.state==='listening')saveReviewAuto(curId,{state:'listened'});
+  }
+  if(_ledgerAccum>=20)flushLedger();
+});
+/* §3.10, write side only: enough state to restore a paused ARMED session later. The restore UI
+   is a later slice; writing it now costs one localStorage key and loses nothing. */
+function writeSession(){
+  try{localStorage.setItem('sasa_shell_session',JSON.stringify({v:1,id:curId,sec:au.currentTime||0,
+    queueIds:QUEUE.map(x=>x.id),plActive,shuffle:SHUFFLE,repeat:REPEAT,ts:Date.now()}));}catch(e){}
+}
+/* §3.8 -- beforeunload is the WRONG event on the phone: iOS Safari and Android Chrome discard
+   backgrounded tabs without firing it, and a discarded playing tab never fires pause either.
+   pagehide + visibilitychange(hidden) are the real triggers; beforeunload is desktop
+   belt-and-braces. Same trigger set for the session write so the two stay consistent. */
+function _flushAll(){flushProgress(au.duration?au.currentTime/au.duration>=0.9:false);flushLedger();writeSession();}
+au.addEventListener('pause',()=>{_flushAll();ledgerLease.stop();});
+au.addEventListener('seeking',()=>{flushLedger();_heardLastT=0;});
+au.addEventListener('seeked',()=>{_heardLastT=0;});
+window.addEventListener('pagehide',()=>{_flushAll();ledgerLease.stop();});
+window.addEventListener('pageshow',()=>{if(!au.paused)ledgerLease.start();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')_flushAll();});
+window.addEventListener('beforeunload',()=>{_flushAll();ledgerLease.stop();});
+
+/* Layer events belong to player-engine.js and update B's view only. The accounting handlers
+   above bind exclusively to au; B has no fetch/beacon dependency. A B timeline is intentional. */
+let savedMix={};try{savedMix=JSON.parse(localStorage.getItem('sasa_kasane')||'{}')||{};}catch(e){}
+const playerMix=SasaDeckEngine.create({main:au,saved:savedMix,
+  save:state=>{try{localStorage.setItem('sasa_kasane',JSON.stringify(state));}catch(e){}},
+  onNotice:toast,onChange:()=>{if(typeof renderShellMix==='function')renderShellMix();}
+});
+function kasPause(){playerMix.pause('B');}
+
+/* The engine is initialized before initVol below; its AudioContext remains lazy. */
+
+/* ---- volume (persisted, shared with library.html) ------------------------------------------------
+   Rewritten onto library.html's BUS shape ahead of slice 8 (SHELL-SPEC §5.4 rule 2). volMaster /
+   volMuted / sleepCoef are three independent terms and applyVol() is the ONE writer of au.volume in
+   this document; nothing else may assign it. Skipping this rewrite reproduces KASANE-SPEC B3/B8
+   exactly -- BUS becomes the volume authority the instant an AudioContext exists, so starting a
+   layer silently kills master volume, mute AND the sleep fade, and the bed plays at full level all
+   night. Because the fade is a MULTIPLIER rather than a snapshot of au.volume, a mid-fade slider
+   drag composes with the fade instead of clobbering it. */
 const volrange=$('volrange'),fpvolrange=$('fpvolrange');
-function volIcon(){const ic=(au.muted||au.volume===0)?ICON_VOL_MUTE:ICON_VOL;['volbtn','fpvolbtn'].forEach(id=>{const b=$(id);if(b)b.innerHTML=ic;});}
-function volSet(v,persist){v=Math.max(0,Math.min(1,v));au.muted=false;au.volume=v;
-  volrange.value=Math.round(v*100);if(fpvolrange)fpvolrange.value=Math.round(v*100);
-  if(persist!==false)localStorage.setItem('sasa_vol',v);volIcon();}
+const VOLBTNS=['volbtn','fpvolbtn'];
+let volMaster=1,volMuted=false,sleepCoef=1;
+function volIcon(){const ic=(volMuted||volMaster===0)?ICON_VOL_MUTE:ICON_VOL;VOLBTNS.forEach(id=>{const b=$(id);if(b)b.innerHTML=ic;});}
+function applyVol(){
+  playerMix.setMaster(volMaster,volMuted,sleepCoef);
+  volIcon();
+}
+function volSet(v,persist){v=Math.max(0,Math.min(1,v));volMuted=false;volMaster=v;
+  if(volrange)volrange.value=Math.round(v*100);if(fpvolrange)fpvolrange.value=Math.round(v*100);
+  if(persist!==false)localStorage.setItem('sasa_vol',v);applyVol();}
 (function initVol(){let v=parseFloat(localStorage.getItem('sasa_vol'));if(!isFinite(v)||v<0||v>1)v=1;volSet(v,false);})();
-volrange.addEventListener('input',()=>volSet(volrange.value/100));
-fpvolrange.addEventListener('input',()=>volSet(fpvolrange.value/100));
-$('volbtn').addEventListener('click',()=>{au.muted=!au.muted;volIcon();});
-$('fpvolbtn').addEventListener('click',()=>{au.muted=!au.muted;volIcon();});
+if(volrange)volrange.addEventListener('input',()=>volSet(volrange.value/100));
+if(fpvolrange)fpvolrange.addEventListener('input',()=>volSet(fpvolrange.value/100));
+VOLBTNS.forEach(id=>{const b=$(id);if(b)b.addEventListener('click',()=>{volMuted=!volMuted;applyVol();});});
+
+/* ---- loudness normalization (EBU R128, per work) --------------------------------------------------
+   compute_loudness.py writes loudness.json; /loudness serves it. The ceiling g = 10^((-23 - i)/20)
+   clamped to [0.1, 1] turns a loud work down and leaves a quiet one alone (never a boost). It is a
+   separate term in the engine's apply() (playerMix.setNorm), NOT part of the volume math above, so
+   applyVol() stays the one writer of au.volume. The on/off toggle persists (sasa_normalize, same
+   localStorage as sasa_vol); the per-work value never does. */
+let NORMALIZE=false;try{NORMALIZE=localStorage.getItem('sasa_normalize')==='1';}catch(e){}
+let _loudRevision=0,_loudGain=1;
+function normGain(i){if(i==null||!isFinite(+i))return 1;return Math.max(.1,Math.min(1,Math.pow(10,(-23-(+i))/20)));}
+// Guarded: /player-engine.js is cached for 10 min, so a fresh app.html can meet an engine without setNorm.
+function applyNorm(){if(typeof playerMix.setNorm==='function')playerMix.setNorm('A',NORMALIZE?_loudGain:1);}
+function setNormalize(v){NORMALIZE=!!v;try{localStorage.setItem('sasa_normalize',NORMALIZE?'1':'0');}catch(e){}
+  const c=$('fpnorm');if(c)c.checked=NORMALIZE;
+  const cur=WORK_BY_ID.get(curId);if(NORMALIZE&&cur&&_loudGain===1)loadLoudness(cur);else applyNorm();}
+function loadLoudness(w){
+  const revision=++_loudRevision;_loudGain=1;applyNorm();
+  if(!NORMALIZE)return;   // fetched only while the toggle is on; turning it on re-fetches for the current work
+  fetch('/loudness?id='+encodeURIComponent(w.id)).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{
+    if(revision!==_loudRevision||w.id!==curId)return;
+    _loudGain=normGain(d&&d.i);applyNorm();
+  }).catch(()=>{if(revision===_loudRevision){_loudGain=1;applyNorm();}});
+}
+(function initNorm(){const c=$('fpnorm');if(c){c.checked=NORMALIZE;c.addEventListener('change',()=>setNormalize(c.checked));}})();
+
+/* ---- sleep timer (ported from library.html:3103-3164; wall-clock, EOT = stop after this track) ----
+   Fades out over the final 60s instead of cutting the audio off mid-sentence, adds +15/+30 chips
+   while a countdown runs, and treats deliberate interaction DURING the fade as "still awake" -- it
+   cancels the fade, restores volume and restarts the SAME original duration fresh. EOT is a hard
+   stop: a track ending on its own is not an abrupt cutoff, so there is nothing to fade.
+
+   The fade is a MULTIPLIER (sleepCoef), never a volume snapshot -- see applyVol above.
+
+   MOBILE (SHELL-SPEC §6.4): setInterval is exactly what phones throttle or suspend when the screen
+   goes off, so the interval is NOT the only thing that stops playback. sleepAt is absolute and the
+   deadline is ALSO evaluated from au's timeupdate and from visibilitychange. When the deadline is
+   already past on wake we stop immediately and skip the fade rather than fading from a stale
+   coefficient. ------------------------------------------------------------------------------------ */
+let sleepAt=null,sleepEot=false,sleepTick=null,sleepOrigMin=null,sleepFading=false;
+const SLEEP_FADE_MS=60000;
+function setSleep(min,keepOrig){
+  clearInterval(sleepTick);sleepAt=null;sleepEot=false;
+  if(sleepFading)endSleepFade();
+  const btn=$('fpsleep'),lbl=$('fpsleeplbl');
+  if(min==='eot'){sleepEot=true;btn.classList.add('on');lbl.textContent='EOT';renderSleepExtend();return;}
+  if(!min){btn.classList.remove('on');lbl.textContent='';sleepOrigMin=null;renderSleepExtend();return;}
+  if(!keepOrig)sleepOrigMin=min;
+  sleepAt=Date.now()+min*60000;btn.classList.add('on');
+  sleepTick=setInterval(sleepTickFn,1000);sleepTickFn();
+  renderSleepExtend();
+}
+function sleepTickFn(){
+  const ms=sleepAt-Date.now();
+  if(ms<=0){clearInterval(sleepTick);sleepFinish();return;}
+  if(ms<=SLEEP_FADE_MS&&!sleepFading)sleepFading=true;
+  if(sleepFading){sleepCoef=Math.max(0,Math.min(1,ms/SLEEP_FADE_MS));applyVol();}
+  $('fpsleeplbl').textContent=ms>SLEEP_FADE_MS?Math.ceil(ms/60000)+'m':Math.ceil(ms/1000)+'s';
+}
+function sleepFinish(){
+  au.pause();
+  if(typeof kasPause==='function')kasPause();     // the layer sleeps too, or it plays all night
+  sleepFading=false;sleepCoef=1;applyVol();       // restore for whenever playback resumes
+  setSleep(0);
+}
+function endSleepFade(){sleepFading=false;sleepCoef=1;applyVol();}
+function extendSleep(min){
+  if(!sleepAt)return;
+  endSleepFade();sleepAt+=min*60000;sleepTickFn();
+  toast('+'+min+'m added');
+}
+function renderSleepExtend(){$('sleepExtWrap').style.display=(sleepAt&&!sleepEot)?'':'none';}
+/* The wall-clock backstop. Cheap enough to run at timeupdate's 4Hz: one Date.now() and a compare
+   when no timer is set. Deliberately does NOT re-enter when sleepAt is null, so it cannot double-fire
+   sleepFinish (setSleep(0) inside it nulls sleepAt). */
+function sleepDeadlineCheck(){
+  if(!sleepAt)return;
+  const ms=sleepAt-Date.now();
+  if(ms<=0){clearInterval(sleepTick);sleepFinish();return;}   // deadline already past -- hard stop, no fade
+  if(ms<=SLEEP_FADE_MS)sleepTickFn();                         // resync the coefficient from the clock
+}
+document.addEventListener('visibilitychange',sleepDeadlineCheck);
+function sleepActivityReset(e){
+  if(!sleepFading)return;
+  // Adjusting the mix is not "still awake". Range inputs fire a click on mouse-up, so without this a
+  // level nudge during the fade would cancel the timer and silently restart the full duration.
+  // One attribute on each surface root is enough -- closest() walks ancestors.
+  if(e&&e.target&&e.target.closest&&e.target.closest('[data-nosleepwake]'))return;
+  endSleepFade();
+  toast('Still there? Sleep timer reset to '+sleepOrigMin+'m');
+  setSleep(sleepOrigMin,true);
+}
+/* These see only shell chrome. A tap inside #stage is invisible here -- which is the whole reason
+   realm.js posts {type:'activity'} (SHELL-SPEC §2.1 / §6.4); see the message handler below. */
+document.addEventListener('click',sleepActivityReset);
+document.addEventListener('keydown',sleepActivityReset);
+document.addEventListener('touchstart',sleepActivityReset,{passive:true});
+$('fpsleep').addEventListener('click',e=>{e.stopPropagation();$('fpsleep').parentNode.classList.toggle('open');});
+$('fpsleepmenu').addEventListener('click',e=>{const b=e.target.closest('b');if(!b)return;
+  const m=b.getAttribute('data-min');setSleep(m==='eot'?'eot':(m==='0'?0:parseInt(m,10)));$('fpsleep').parentNode.classList.remove('open');});
+$('sleepExtWrap').addEventListener('click',e=>{const b=e.target.closest('[data-ext]');if(!b)return;extendSleep(parseInt(b.getAttribute('data-ext'),10));});
+document.addEventListener('click',e=>{if(!e.target.closest('.fpsleepwrap'))$('fpsleep').parentNode.classList.remove('open');});
+
+/* ---- au error surface. app.html had NO 'error' listener anywhere (SHELL-SPEC §4 row 50), so a
+   failed /audio stream was 100% silent. 'error' is not one of LAW2's four, and au is the legal
+   element in this document either way. ---- */
+au.addEventListener('error',()=>{
+  if(!au.getAttribute('src'))return;   // src cleared deliberately (slice 6 runspace release) is not a failure
+  const w=WORK_BY_ID.get(curId)||QUEUE.find(x=>x.id===curId);
+  console.error('[sasa] audio load failed',curId,au.error&&au.error.code);
+  toast('Could not load '+(w?titleOf(w):'this track'));
+});
 
 /* ---- Media Session API (hardware keys / lock-screen / OS mini-player) ---- */
 if('mediaSession' in navigator){
   const msSet=(action,fn)=>{try{navigator.mediaSession.setActionHandler(action,fn);}catch(e){}};
-  msSet('play',()=>{if(!au.src&&QUEUE.length)playWork(QUEUE[0]);else au.play().catch(()=>{});});
-  msSet('pause',()=>au.pause());
+  msSet('play',()=>{if(!au.getAttribute('src')&&QUEUE.length)playWork(QUEUE[0]);else playerMix.playSession();});
+  msSet('pause',()=>playerMix.pauseSession());
+  msSet('stop',()=>playerMix.stopSession());
   msSet('previoustrack',()=>step(-1));
   msSet('nexttrack',()=>step(1));
-  msSet('seekbackward',()=>seekBy(-SEEK_STEP));
-  msSet('seekforward',()=>seekBy(SEEK_STEP));
+  msSet('seekbackward',e=>seekBy(-(e&&e.seekOffset||SEEK_STEP)));
+  msSet('seekforward',e=>seekBy(e&&e.seekOffset||SEEK_STEP));
   msSet('seekto',e=>{if(au.duration&&e&&e.seekTime!=null)au.currentTime=Math.max(0,Math.min(au.duration,e.seekTime));});
-  au.addEventListener('timeupdate',()=>{
+  /* Position state only on real changes, never on 'timeupdate': the browser extrapolates the position itself.
+     On Android every call re-posts the media notification (~2/s), which grew SystemUI to 2.7 GB and got the
+     browser killed for memory (measured 2026-10-02). */
+  const msPos=()=>{
     if(!isFinite(au.duration)||au.duration<=0)return;
     try{navigator.mediaSession.setPositionState({duration:au.duration,playbackRate:au.playbackRate||1,position:Math.min(au.currentTime,au.duration)});}catch(e){}
-  });
+  };
+  ['loadedmetadata','durationchange','play','pause','seeked','ratechange'].forEach(ev=>au.addEventListener(ev,msPos));
 }
 
-/* ---- keyboard shortcuts (mirrors library.html's, minus CC/Escape-to-close-transcript which don't exist here) ---- */
+/* ---- keyboard shortcuts (mirrors library.html's, minus CC/Escape-to-close-transcript which don't exist here) ----
+   Refactored into handleKey (SHELL-SPEC §6.2, slice 4) so the local listener and the iframe's
+   forwarded {type:'key'} message run the SAME dispatch -- with focus in the grid, keys used to
+   die at the frame boundary. Returns true when the local caller should preventDefault. */
+function handleKey(k){
+  if(window.SasaTools?.active())return false;
+  if(k.ctrl&&k.code==='KeyK'){window.SasaTools?.open('search');return true;}
+  if(k.code==='KeyA'&&!k.ctrl&&!k.meta&&!k.alt){window.SasaTools?.addBookmark();return true;}
+  if(k.ctrl||k.meta||k.alt)return false;   // chords belong to the browser (realm.js filters too)
+  switch(k.code){
+    case 'Escape':                                   // innermost layer first: CC, drawer, then overlay
+      if(ccOpen){toggleCC();}
+      else if(tdOpen){closeDrawer();$('fptracks').classList.remove('on');}
+      else if(fpOpen){closeFull();}
+      return false;
+    case 'KeyC':toggleCC();return true;
+    case 'KeyT':$('fptracks').click();return true;
+    case 'KeyO':window.SasaTools?.toggleCueLoop();return true;
+    case 'Space':$('pp').click();return true;
+    case 'ArrowRight':step(1);return false;
+    case 'ArrowLeft':step(-1);return false;
+    case 'ArrowUp':volSet(volMaster+.05);return true;    // volMaster, not au.volume:
+    case 'ArrowDown':volSet(volMaster-.05);return true;  // au.volume carries sleepCoef
+    case 'KeyM':volMuted=!volMuted;applyVol();return false;
+    case 'KeyJ':seekBy(-SEEK_STEP);return false;
+    case 'KeyL':seekBy(SEEK_STEP);return false;
+    case 'KeyS':setShuffle(!SHUFFLE);return false;
+    case 'KeyR':cycleRepeat();return false;
+  }
+  return false;
+}
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
-  if(e.code==='Escape'){                                   // innermost layer first: CC, drawer, then overlay
-    if(ccOpen){toggleCC();}
-    else if(tdOpen){closeDrawer();$('fptracks').classList.remove('on');}
-    else if(fpOpen){closeFull();}
-    return;}
-  if(e.code==='KeyC'){e.preventDefault();toggleCC();return;}
-  if(e.code==='KeyT'){e.preventDefault();$('fptracks').click();return;}
-  if(e.code==='Space'){e.preventDefault();$('pp').click();}
-  else if(e.code==='ArrowRight')step(1);else if(e.code==='ArrowLeft')step(-1);
-  else if(e.code==='ArrowUp'){e.preventDefault();volSet(au.volume+.05);}
-  else if(e.code==='ArrowDown'){e.preventDefault();volSet(au.volume-.05);}
-  else if(e.code==='KeyM'){au.muted=!au.muted;volIcon();}
-  else if(e.code==='KeyJ')seekBy(-SEEK_STEP);else if(e.code==='KeyL')seekBy(SEEK_STEP);
-  else if(e.code==='KeyS')setShuffle(!SHUFFLE);
-  else if(e.code==='KeyR')cycleRepeat();
+  if(e.code!=='Escape'&&e.target.closest('button,a,select,textarea,[contenteditable="true"]'))return;
+  if(handleKey({code:e.code,shift:e.shiftKey,ctrl:e.ctrlKey,alt:e.altKey,meta:e.metaKey}))e.preventDefault();
 });
+
+/* ================================================================================================
+   SHELL ↔ PAGE PROTOCOL (SHELL-SPEC §2, slice 4). Envelope {sasa:true,v:1,type,...} both ways;
+   origin-checked both ways; v!==1 ignored (the bare 'play' library.html:2180 still sends predates
+   v and is grandfathered as v:1 -- that is the handshake's own degradation path).
+   Two delivery rules: IDEMPOTENT STATE, NEVER DELTAS -- iframe navigation destroys the page's
+   listeners and postMessage is not a transaction -- and REPLAY on 'load' and on 'hello': the
+   shell never assumes the page remembers anything. ============================================== */
+
+/* Advertise only wired, tested player capabilities. Shared tools are mounted below. */
+const SHELL_CAPS={ledger:1,resume:1,key:1,nav:1,pref:1,activity:1,sleep:1,
+                  queueAdd:1,speed:1,kasane:1,radio:1,bookmarks:1,eq:1,trsearch:1,gallery:1,reading:1,bedside:1};
+const CAPS=Object.keys(SHELL_CAPS).filter(k=>SHELL_CAPS[k]);
+let _layerLookup=0;
+
+function sendToStage(msg){
+  try{stage.contentWindow.postMessage(Object.assign({sasa:true,v:1},msg),location.origin);}catch(e){}
+}
+/* 'now' is edge-triggered (play/pause/seeked/track change) + a 1 Hz tick while a work is loaded.
+   NEVER bound to timeupdate -- that is 4 Hz of structured clone across a frame boundary, forever. */
+let _lastChromePx=-1;
+function nowState(includeQueue=true){
+  const state={radio:shellRadio.snapshot(),id:curId,sec:au.currentTime||0,dur:au.duration||0,paused:au.paused,
+          rate:au.playbackRate||1,vol:volMuted?0:volMaster,
+          kas:playerMix.snapshot().B,decks:playerMix.snapshot()};
+  if(includeQueue!==false)state.queueIds=QUEUE.map(x=>x.id);
+  return state;
+}
+function sendNow(includeQueue=true){
+  sendToStage(Object.assign({type:'now'},nowState(includeQueue)));
+  const px=pl.classList.contains('up')?Math.round(pl.getBoundingClientRect().height+30):0;
+  if(px!==_lastChromePx){_lastChromePx=px;sendToStage({type:'chrome',bottomPx:px});}
+}
+function sendShell(){sendToStage({type:'shell',contract:1,caps:CAPS});}
+function replayState(){sendShell();_lastChromePx=-1;sendNow();}
+// A backgrounded phone does not need cloned UI state every second. Media and
+// listening ownership stay in the shell; foregrounding immediately replays state.
+setInterval(()=>{if(curId&&document.visibilityState!=='hidden')sendNow(false);},1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')replayState();});
+/* A content page can ask the shell to open a work and then wait for a usable duration before
+   seeking to its cue. `play` is allowed to fire before metadata exists, while background timer
+   ticks may be throttled beyond the page's bounded wait. Publish the first usable media state at
+   the events that establish/change duration so cue playback is event-driven. */
+['play','pause','seeked','loadedmetadata','durationchange'].forEach(ev=>au.addEventListener(ev,sendNow));
+
+/* §2.5 -- an op absent from caps gets an honest refusal, and the page renders the hatch. */
+function handleIntent(d){
+  const op=d.op,ok=m=>sendToStage({type:'ack',op,ok:true,msg:m||''}),
+        no=m=>sendToStage({type:'ack',op,ok:false,msg:m||'unsupported'});
+  switch(op){
+    case 'toggle':$('pp').click();return ok();
+    case 'next':step(1);return ok();
+    case 'prev':step(-1);return ok();
+    case 'seekBy':seekBy(+d.by||0);return ok();
+    case 'seekTo':if(au.duration&&d.sec!=null)au.currentTime=Math.max(0,Math.min(au.duration,+d.sec));return ok();
+    case 'setVol':volSet(Math.max(0,Math.min(1,+d.v)));return ok();
+    case 'sleep':setSleep(d.min==='eot'?'eot':(parseInt(d.min,10)||0));return ok();
+    case 'openFull':openFull();return ok();
+    case 'openPlayerTools':window.SasaPlayer?.openTools(d.realm);return ok();
+    case 'playerTool':{
+      const allowed=['tools','bookmarks','eq','search','radio','reading','bedside','gallery'];
+      if(!allowed.includes(d.tool))return no();
+      if(d.tool==='gallery'&&typeof d.productKey==='string'){window.SasaTools?.galleryByKey(d.productKey).catch(()=>toast('Companion gallery could not be loaded'));return ok();}
+      window.SasaTools?.open(d.tool);return ok();
+    }
+    case 'startRadio':if(typeof d.id!=='string')return no();startShellRadio(d.id).then(on=>on?ok():no('No nearby playable tracks'));return;
+    case 'stopRadio':radioRequest++;shellRadio.stop();return ok();
+    case 'hideProgress':{
+      if(typeof d.id!=='string'||!d.id)return no('Choose a work');
+      fetch('/progress.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(rows=>{
+        const p=rows[d.id];if(!p)throw Error();
+        const current=d.id===curId&&au.duration;
+        return fetch('/progress/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:d.id,sec:current?au.currentTime:p.sec,dur:current?au.duration:p.dur,finished:!!p.finished,hidden:true})});
+      }).then(r=>{if(!r.ok)throw Error();return r.json();}).then(result=>{
+        if(!result.ok)throw Error();SPROG[d.id]={...SPROG[d.id],hidden:true};
+        rememberSeedPatch(progressSeedPatches,d.id,{hidden:true});
+        sendToStage({type:'ack',op,ok:true,id:d.id});
+      }).catch(()=>no('Could not remove this work from Continue listening.'));return;
+    }
+    case 'cc':toggleCC();return ok();
+    case 'setRate':if(!Number.isFinite(+d.rate)||+d.rate<.5||+d.rate>2)return no('Invalid speed');
+      au.playbackRate=+d.rate;try{localStorage.setItem('sasa_speed',String(d.rate));}catch(e){}return ok();
+    case 'setLayer':case 'kasane':{
+      if(typeof d.id!=='string'||!d.id)return no('Choose a track');
+      if(!curId)return no('Start Main A before adding a layer');
+      if(d.id===curId)return no('This track is already Main A');
+      const token=++_layerLookup;
+      findWork(d.id).then(w=>{if(token!==_layerLookup)return;
+        if(!curId||w&&w.id===curId)return no('Choose a different track for Layer B');
+        if(!playerMix.setLayer(w))return no('This item has no playable layer audio');
+        ok();sendNow();});return;
+    }
+    case 'removeLayer':_layerLookup++;playerMix.removeLayer();sendNow();return ok();
+    case 'openMixer':openFull();return ok();
+    case 'toggleDeck':if(!['A','B'].includes(d.deck))return no();playerMix.toggle(d.deck);return ok();
+    case 'pauseDeck':if(!['A','B'].includes(d.deck))return no();playerMix.pause(d.deck);return ok();
+    case 'seekDeck':if(!['A','B'].includes(d.deck)||!Number.isFinite(+d.sec))return no();playerMix.seek(d.deck,+d.sec);return ok();
+    case 'setDeckGain':if(!['A','B'].includes(d.deck)||!Number.isFinite(+d.value))return no();playerMix.setGain(d.deck,+d.value);return ok();
+    case 'setDeckPan':if(!['A','B'].includes(d.deck)||!Number.isFinite(+d.value))return no();return playerMix.setPan(d.deck,+d.value)?ok():no('Balance unavailable');
+    default:return no();   // setRate slice 7 · kasane slice 8 · playlistSave/hide slice 7
+  }
+}
 
 /* ---- postMessage from an embedded content page (see realm.js's interceptor + library.html's
    playWork embedded branch): {sasa:true, type:'play', id, queueIds}. Origin-checked. ---- */
 window.addEventListener('message',e=>{
-  if(e.origin!==location.origin||!e.data||e.data.sasa!==true)return;
+  if(e.origin!==location.origin||e.source!==stage.contentWindow||!e.data||e.data.sasa!==true)return;
+  if(e.data.v!=null&&e.data.v!==1)return;   // future protocol versions are ignored, not guessed at
   if(e.data.type==='play'){
+    if(typeof e.data.id!=='string'||!e.data.id)return;
+    /* §3.11 -- idempotence: ?play= deep links re-fire on EVERY iframe load (back-button,
+       bookmark, reload), and re-running this block reassigns au.src, which pauses playback and
+       zeroes the accumulator mid-listen. Same id already playing = nothing to do. */
+    if(e.data.id===curId&&!au.paused)return;
+    /* The tapped page sends the work's own row. Use it when this index lacks the work (catalogue
+       released in the background, other realm, not loaded yet): otherwise playWorkById fetches the
+       catalogue first and calls play() after the browser's tap window has closed, which ends in
+       "Audio is ready. Tap the main play button to start." The next catalogue event replaces it. */
+    const given=e.data.work;
+    if(given&&typeof given==='object'&&given.id===e.data.id&&!WORK_BY_ID.has(given.id)){
+      // shaped like every other catalogue row (PLAYBACK_FIELDS + realm), never stored raw
+      const realm=given.realm||(given.sandbox?'sandbox':'core');
+      const work={realm};for(const key of PLAYBACK_FIELDS)if(given[key]!==undefined)work[key]=given[key];
+      WORK_BY_ID.set(work.id,work);
+    }
     const ids=Array.isArray(e.data.queueIds)&&e.data.queueIds.length?e.data.queueIds:[e.data.id];
-    QUEUE=ids.map(id=>ALL.find(w=>w.id===id)).filter(Boolean);
+    QUEUE=resolvePlaybackQueue(ids,WORK_BY_ID);
     if(!QUEUE.length)QUEUE=[{id:e.data.id}];   // resolved lazily by playWorkById's sandbox-retry below
     if(SHUFFLE)buildShufOrder();
     playWorkById(e.data.id);
   }
+  /* {type:'deeplink'} -- library.html's ?play= param when embedded (§3.11). Honoured ONLY when
+     idle: a re-fired iframe load (back button, bookmark, reload) while something plays is
+     history replay, not intent. The resulting 1-item queue + repeat-all stops at end of track
+     rather than looping -- for a bedside deep link that is the correct night. */
+  else if(e.data.type==='deeplink'){
+    if(!curId){QUEUE=[{id:e.data.id}];playWorkById(e.data.id);}
+  }
+  /* {type:'activity'} -- the user is awake, but in the iframe. The document listeners above see
+     only shell chrome, so during a fade someone reading the grid looks asleep. realm.js already
+     applied the [data-nosleepwake] filter on its side, so this arrives pre-vetted and is passed
+     with no event. Carries no payload and must never grow one. (SHELL-SPEC §2.1 / §6.4) */
+  else if(e.data.type==='activity'){sleepActivityReset();}
+  /* {type:'hello'} -- the page announced itself (realm.js, DOMContentLoaded). Reply with the
+     flag + full state; also feeds the §1.6 watchdog, which is waiting on exactly this. */
+  else if(e.data.type==='hello'){if(window.SasaNavController?.hello(e.data))replayState();}
+  /* {type:'key'} -- forwarded by realm.js's capture-phase listener (§6.2). Same dispatch as the
+     local listener; there is no default to prevent across a frame boundary. */
+  else if(e.data.type==='key'){handleKey(e.data);}
+  /* {type:'intent'} -- §2.5: every op is answered, supported or not. */
+  else if(e.data.type==='intent'){handleIntent(e.data);}
+  /* {type:'nav'} -- the page navigated internally (filter deep-links etc, §4 row 2). The shell
+     only mirrors it into its own URL; sanitized because ?p= is attacker-influenceable. */
+  else if(e.data.type==='nav'){window.SasaNavController?.message(e.data);}
+  else if(e.data.type==='queueAdd'){
+    const ids=Array.isArray(e.data.ids)?e.data.ids:[],front=!!e.data.toFront;
+    Promise.all(ids.filter(id=>typeof id==='string').map(findWork)).then(rows=>{
+      const valid=rows.filter(isPlayable);shellRadio.queue(valid.map(w=>w.id),front);for(const w of valid){QUEUE=QUEUE.filter(x=>x.id!==w.id);}
+      QUEUE.splice(front?Math.max(0,curIndex()+1):QUEUE.length,0,...valid);
+      if(SHUFFLE)buildShufOrder();if(tdOpen)buildTrackList();sendNow();toast(valid.length+' added to queue');
+    });
+  }
+  /* {type:'pref'} -- localStorage is same-origin-shared so the VALUE is already saved by the
+     page; this message exists so the shell re-renders chrome it built with the old pref. */
+  else if(e.data.type==='pref'){
+    if(e.data.key==='sasa_theme'&&window.setTheme)window.setTheme(e.data.value);
+    if(e.data.key==='sasa_lang'){
+      const w=WORK_BY_ID.get(curId)||QUEUE.find(x=>x.id===curId);
+      if(w){$('pti').textContent=titleOf(w);$('fpti2').textContent=titleOf(w);$('trttl').textContent=titleOf(w);syncMediaSession(w);}
+    }
+  }
 });
 
-/* ---- iframe stage + URL sync (?p=<path> seeds it; back/forward + in-app nav stay in sync) ---- */
+/* ---- iframe stage + URL sync: one navigation/history owner, never the media owner ---- */
 const stage=$('stage');
-// ?p= is attacker-influenceable (crafted /app?p=... link). Only ever load a SAME-ORIGIN absolute
-// path into the iframe -- reject 'javascript:...', 'https://evil', '//evil' etc., which would
-// otherwise frame arbitrary content or run script in this origin.
-function safePath(p){return (typeof p==='string'&&p[0]==='/'&&p[1]!=='/')?p:'/home';}
-function iframePath(){try{return stage.contentWindow.location.pathname+stage.contentWindow.location.search;}catch(err){return null;}}
-stage.addEventListener('load',()=>{
-  const p=iframePath();
-  if(p)history.replaceState(null,'','/app?p='+encodeURIComponent(p));
+let helloSeen=false;
+function safePath(p){return SasaNavigation.contentPath(p,location.origin)||'/home';}
+function iframePath(){return window.SasaNavController?.framePath()||null;}
+function hideStageFail(){$('stagefail').classList.remove('show');}
+function setStage(p){window.SasaNavController.navigate(safePath(p));}
+window.SasaNavController=SasaNavigation.install({window,frame:stage,
+  failure:show=>$('stagefail').classList.toggle('show',show),
+  replay:replayState,
+  ready:data=>{
+    helloSeen=true;
+    if(data.theme)window.setTheme(data.theme);
+    document.documentElement.dataset.realm=data.realm==='sandbox'?'sandbox':'core';
+  }
 });
-window.addEventListener('popstate',()=>{
-  const want=safePath(new URLSearchParams(location.search).get('p'));
-  if(want!==iframePath())stage.src=want;
-});
-stage.src=safePath(new URLSearchParams(location.search).get('p'));
+window.SasaNavigate=path=>window.SasaNavController.navigate(path);
+$('stageretry').addEventListener('click',()=>window.SasaNavController.retry());
+function leaveShell(){
+  if((!au.paused||window.SasaPlayer?.getState?.().B?.paused===false)&&!confirm('Leaving the player stops playback. Leave anyway?'))return;
+  location.href=window.SasaNavController.standalone();
+}
+$('stagesolo').addEventListener('click',leaveShell);
+$('hatch').addEventListener('click',()=>window.SasaPlayer?.openTools());
 </script>
+<script src="/player-shell.js"></script>
+<script>
+window.SasaTools=SasaPlayerTools.mount({audio:au,work:()=>WORK_BY_ID.get(curId),cues:()=>CUES,transcript:transcriptView,title:titleOf,format:hhmmss,notice:toast,
+ seek:t=>playerMix.seek('A',t),toggle:()=>playerMix.toggle('A'),openTranscript:()=>{if(!ccOpen)toggleCC();},
+ eqPresets:SasaDeckEngine.EQ_PRESETS,getEQ:()=>playerMix.snapshot().eq,setEQ:name=>playerMix.setEQ(name),
+ radioState:()=>shellRadio.snapshot(),startRadio:w=>startShellRadio(w.id),stopRadio:()=>shellRadio.stop(),
+ classicURL:()=>'/library?realm='+(new URL(SasaNavController.current(),location.origin).searchParams.get('realm')==='sandbox'?'sandbox':'core')+'&shell=0'});
+let savedEq='Standard';try{savedEq=localStorage.getItem('sasa_eq')||'Standard';}catch(e){}
+au.addEventListener('play',()=>{if(savedEq!=='Standard'){playerMix.setEQ(savedEq);savedEq='Standard';}},{once:true});
+// Android may suspend a captured graph while backgrounded. Resume only an already-playing mix;
+// never turn a paused track back on or restart media as pages/visibility change.
+function resumeActiveGraph(){const s=playerMix.snapshot();if(!s.A.paused||(s.B.id&&!s.B.paused))playerMix.resume();}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resumeActiveGraph();});
+window.addEventListener('pageshow',resumeActiveGraph);window.addEventListener('focus',resumeActiveGraph);
+</script>
+
 </body></html>

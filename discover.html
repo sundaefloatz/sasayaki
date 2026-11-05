@@ -66,6 +66,8 @@ h1 .jp{color:var(--pk);font-weight:600}
 .toolrow{display:flex;align-items:center;gap:10px;margin-top:18px}
 .reroll{font:700 11px var(--mono);letter-spacing:.05em;padding:8px 16px;border-radius:18px;background:transparent;border:1px solid var(--line2);color:var(--muted);cursor:pointer;transition:.18s}
 .reroll:hover{color:#fff;background:var(--pk);border-color:var(--pk)}
+.reroll:disabled{opacity:.45;cursor:default;background:transparent;border-color:var(--line2);color:var(--muted)}
+.empty a{color:var(--pk2);text-decoration:underline;text-underline-offset:3px}
 @media(max-width:560px){.dgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 </style></head><body>
 <div class="topbar"><div class="topinner">
@@ -77,29 +79,34 @@ h1 .jp{color:var(--pk);font-weight:600}
   <h1>Discover <span class="jp">発見</span></h1>
   <div class="lede">Fresh picks from your own shelves — related works, creators like the ones you collect, and a
     themed collection. Every card says <b>why</b> it's here.</div>
-  <div class="toolrow"><button class="reroll" id="reroll">↻ re-roll picks</button><span id="stat" style="font:10px var(--mono);color:var(--dim)"></span></div>
-  <div id="sections"></div>
+  <div class="toolrow"><button class="reroll" id="reroll" disabled>↻ re-roll picks</button><button class="reroll" id="discoverRefresh" type="button">↻ Refresh library</button><span id="stat" role="status" style="font:10px var(--mono);color:var(--dim)"></span></div>
+  <p id="catalogStatus" role="status" style="font:11px var(--mono);color:var(--muted)">Checking your library…</p>
+  <div id="sections" aria-live="polite" aria-busy="true"><div class="empty" data-state="loading">Loading your library…</div></div>
 </div>
 
+<script src="/catalog-refresh.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
-let ALL=[],SIM={},TAGMAP={},SEED=+(localStorage.getItem('sasa_disc_seed')||1);
-/* deterministic PRNG so a given seed always deals the same hand; re-roll bumps the seed */
-function rng(){let s=SEED*2654435761%4294967296;return()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296;};}
+let ALL=[],POOL=[],SIM={},TAGMAP={},READY=false,SEED=1;
+try{const saved=+(localStorage.getItem('sasa_disc_seed')||1);if(Number.isInteger(saved)&&saved>0&&saved<=997)SEED=saved;}catch(e){}
+/* Each shelf has its own deterministic sequence. Optional metadata arriving late
+   must not change the picks already displayed on a different shelf. */
+function rng(lane){let s=(SEED*2654435761)>>>0;for(const c of lane)s=Math.imul(s^c.charCodeAt(0),16777619)>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
+function picker(lane){const R=rng(lane);return(arr,n)=>{const a=[...arr];for(let i=a.length-1;i>0;i--){const j=(R()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,n);};}
 function txTag(t){try{const c=(TAGMAP.map||{})[t]||t;const e=((TAGMAP.canonical||{})[c]||{}).en;return e||t;}catch(x){return t;}}
 function stars(r){const f=Math.round(r);return '★'.repeat(Math.min(5,f))+'☆'.repeat(Math.max(0,5-f));}
 function fmtDur(s){if(!s)return'';const m=Math.round(s/60);return m>=60?(m/60).toFixed(1)+'h':m+'m';}
 function overlap(a,b){const B=new Set(b);return (a||[]).filter(t=>B.has(t));}
 
-function card(w,reason){
+function card(w,reason,reasonTag){
   const tags=(w.tags||[]).slice(0,4);
   return `<a class="wcard" href="/library?play=${encodeURIComponent(w.id)}">
     <div class="wcov">
       <div class="fallback">${esc((w.creator||'?').charAt(0))}</div>
-      <img loading="lazy" src="/thumb?id=${encodeURIComponent(w.id)}" onerror="this.remove()" alt="">
+      <img loading="lazy" decoding="async" src="/thumb?id=${encodeURIComponent(w.id)}" onerror="this.remove()" alt="">
       ${w.dur?`<span class="cchip tl">${fmtDur(w.dur)}</span>`:''}
-      ${reason?`<span class="cchip reason" title="${esc(reason)}">${esc(reason)}</span>`:''}
+      ${reason?`<span class="cchip reason" ${reasonTag?`data-reason-tag="${esc(reasonTag)}"`:''} title="${esc(reason)}">${esc(reason)}</span>`:''}
     </div>
     <div class="wbody">
       <div class="wtitle">${esc(w.title||w.base)}</div>
@@ -109,75 +116,121 @@ function card(w,reason){
       </div>
     </div>
     <div class="wsep"></div>
-    <div class="wtags">${tags.map(t=>`<span class="tchip">#${esc(txTag(t))}</span>`).join('')||'<span class="tchip" style="opacity:.4">—</span>'}</div>
+    <div class="wtags">${tags.map(t=>`<span class="tchip" data-tag="${esc(t)}">#${esc(txTag(t))}</span>`).join('')||'<span class="tchip" style="opacity:.4">—</span>'}</div>
   </a>`;
 }
-function section(title,why,sub,cards){
+function section(key,title,why,sub,cards,themeTag){
   if(!cards.length)return'';
-  return `<div class="sec"><div class="sech"><h2>${esc(title)}</h2><span class="why">${esc(why)}</span></div>
+  return `<div class="sec" data-section="${key}"><div class="sech"><h2 ${themeTag?`data-theme-tag="${esc(themeTag)}"`:''}>${esc(title)}</h2><span class="why">${esc(why)}</span></div>
     ${sub?`<div class="secsub">${esc(sub)}</div>`:''}
     <div class="dgrid">${cards.join('')}</div></div>`;
 }
 
+function creatorSection(pool){
+  const pick=picker('creators'),byCreator=new Map();
+  pool.forEach(w=>{const rows=byCreator.get(w.creator)||[];rows.push(w);byCreator.set(w.creator,rows);});
+  const tops=[...byCreator.keys()].filter(c=>c!=='DLsite'&&SIM[c]).sort((a,b)=>byCreator.get(b).length-byCreator.get(a).length).slice(0,5);
+  const anchor=pick(tops,1)[0];
+  if(!anchor)return'';
+  const sims=(Array.isArray(SIM[anchor].similar)?SIM[anchor].similar:[]).filter(s=>s.name!=='DLsite');
+  const cards=[];
+  for(const s of sims){
+    const theirs=(byCreator.get(s.name)||[]).slice().sort((a,b)=>(b.rating||0)-(a.rating||0));
+    pick(theirs,Math.min(2,6-cards.length)).forEach(w=>cards.push(card(w,`${Math.round(s.sim*100)}% like ${anchor.split(' ')[0]}`)));
+    if(cards.length>=6)break;
+  }
+  return section('creators',`Creators like ${anchor}`,`acoustic similarity · signature: ${SIM[anchor].signature}`,
+    'Voices whose sound profile matches a shelf you already collect',cards.slice(0,6));
+}
+
 function build(){
-  const R=rng();
-  const pool=ALL.filter(w=>!w.hidden&&!w.pending);
-  const pick=(arr,n)=>{const a=[...arr];for(let i=a.length-1;i>0;i--){const j=(R()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,n);};
+  const pool=POOL;
   const secs=[];
 
   /* 1 — Because you have <seed>: tag-overlap neighbors ranked by shared tags + rating */
-  const seeds=pool.filter(w=>(w.tags||[]).length>=3);
-  const seed=pick(seeds,1)[0];
+  const pickRelated=picker('related'),seeds=pool.filter(w=>(w.tags||[]).length>=3);
+  const seed=pickRelated(seeds,1)[0];
   if(seed){
     const near=pool.filter(w=>w.id!==seed.id&&w.creator!==seed.creator)
       .map(w=>({w,ov:overlap(seed.tags,w.tags)}))
       .filter(x=>x.ov.length>=2)
       .sort((a,b)=>(b.ov.length+(b.w.rating||0)/10)-(a.ov.length+(a.w.rating||0)/10));
-    secs.push(section('Because you have…','tag neighbors',`“${(seed.title||seed.base).slice(0,70)}” — works sharing its triggers`,
+    secs.push(section('related','Because you have…','tag neighbors',`“${(seed.title||seed.base).slice(0,70)}” — works sharing its triggers`,
       near.slice(0,6).map(x=>card(x.w,`${x.ov.length} shared tags`))));
   }
 
   /* 2 — Creators like <A>: creator_similar.json bridges */
-  const counts={};pool.forEach(w=>counts[w.creator]=(counts[w.creator]||0)+1);
-  const tops=Object.keys(counts).filter(c=>c!=='DLsite'&&SIM[c]).sort((a,b)=>counts[b]-counts[a]).slice(0,5);
-  const anchor=pick(tops,1)[0];
-  if(anchor){
-    const sims=(SIM[anchor].similar||[]).filter(s=>s.name!=='DLsite');
-    const cards2=[];
-    for(const s of sims){
-      const theirs=pool.filter(w=>w.creator===s.name).sort((a,b)=>(b.rating||0)-(a.rating||0));
-      pick(theirs,2).forEach(w=>cards2.push(card(w,`${Math.round(s.sim*100)}% like ${anchor.split(' ')[0]}`)));
-    }
-    secs.push(section(`Creators like ${anchor}`,`acoustic similarity · signature: ${SIM[anchor].signature}`,
-      `Voices whose sound profile matches a shelf you already collect`,cards2.slice(0,6)));
-  }
+  secs.push(creatorSection(pool));
 
   /* 3 — Hidden gems: rated DLsite works you likely skipped (high rating, low your-exposure) */
   const gems=pool.filter(w=>w.rating>=4.4).sort((a,b)=>(b.rating||0)-(a.rating||0));
-  secs.push(section('Highly rated on the shelf','DLsite ratings','The best-reviewed works sitting in your own collection',
-    pick(gems.slice(0,30),6).map(w=>card(w,`★ ${w.rating.toFixed(1)} rated`))));
+  secs.push(section('gems','Highly rated on the shelf','DLsite ratings','The best-reviewed works sitting in your own collection',
+    picker('gems')(gems.slice(0,30),6).map(w=>card(w,`★ ${w.rating.toFixed(1)} rated`))));
 
   /* 4 — Featured collection: dominant-tag theme, j-asmr style */
-  const tagCount={};pool.forEach(w=>(w.tags||[]).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+  const pickTheme=picker('theme'),tagCount=Object.create(null);pool.forEach(w=>(w.tags||[]).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
   const bigTags=Object.keys(tagCount).filter(t=>tagCount[t]>=8);
-  const theme=pick(bigTags,1)[0];
+  const theme=pickTheme(bigTags,1)[0];
   if(theme){
     const themed=pool.filter(w=>(w.tags||[]).includes(theme));
-    secs.push(section(`Collection · ${txTag(theme)}`,`${tagCount[theme]} works in this theme`,
+    secs.push(section('theme',`Collection · ${txTag(theme)}`,`${tagCount[theme]} works in this theme`,
       `A themed set from across every creator and circle you keep`,
-      pick(themed,6).map(w=>card(w,`#${txTag(theme)}`))));
+      pickTheme(themed,6).map(w=>card(w,`#${txTag(theme)}`,theme)),theme));
   }
 
-  $('#sections').innerHTML=secs.join('')||'<div class="empty">library still loading — nothing to pick from yet</div>';
+  const empty=ALL.length===0?'Your library is empty.':pool.length===0?'No visible works are ready for recommendations.':'No recommendations yet. More tags, ratings, or creator matches can help.';
+  $('#sections').innerHTML=secs.join('')||`<div class="empty" data-state="empty">${empty} <a href="/library">Browse the library</a>.</div>`;
   $('#stat').textContent=`deal #${SEED} · ${pool.length} works in the pool`;
 }
 
-$('#reroll').addEventListener('click',()=>{SEED=(SEED%997)+1;try{localStorage.setItem('sasa_disc_seed',SEED);}catch(e){}build();});
+// Optional metadata enhances the current deal without replacing usable cards or
+// inserting a new shelf above the reader's position. A re-roll deliberately deals
+// all sections again; ordinary metadata completion never does.
+function addCreatorSection(){
+  if(!READY||$('#sections [data-section="creators"]'))return;
+  const html=creatorSection(POOL);
+  if(!html)return;
+  const empty=$('#sections [data-state="empty"]');if(empty)empty.remove();
+  $('#sections').insertAdjacentHTML('beforeend',html);
+}
+function updateTagLabels(){
+  document.querySelectorAll('#sections [data-tag]').forEach(el=>{const label='#'+txTag(el.dataset.tag);if(el.textContent!==label)el.textContent=label;});
+  document.querySelectorAll('#sections [data-reason-tag]').forEach(el=>{const label='#'+txTag(el.dataset.reasonTag);if(el.textContent!==label)el.textContent=label;if(el.title!==label)el.title=label;});
+  document.querySelectorAll('#sections [data-theme-tag]').forEach(el=>{const label='Collection · '+txTag(el.dataset.themeTag);if(el.textContent!==label)el.textContent=label;});
+}
 
-Promise.all([
-  fetch((window.realmUrl?window.realmUrl('/library.json'):'/library.json'),{cache:'no-store'}).then(r=>r.json()).catch(()=>[]),
-  fetch('/creator_similar.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({creators:{}})),
-  fetch('/tagmap.json').then(r=>r.json()).catch(()=>({})),
-]).then(([lib,sim,tm])=>{ALL=lib||[];SIM=(sim||{}).creators||{};TAGMAP=tm||{};build();});
+$('#reroll').disabled=true;
+$('#reroll').addEventListener('click',()=>{if(!READY)return;SEED=(SEED%997)+1;try{localStorage.setItem('sasa_disc_seed',SEED);}catch(e){}build();});
+
+// Optional recommendation metadata must not hold the first catalog render hostage.
+function optionalJSON(url){
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
+  return fetch(url,{signal:ctl.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).catch(()=>({})).finally(()=>clearTimeout(timer));
+}
+optionalJSON('/creator_similar.json').then(sim=>{SIM=sim&&typeof sim.creators==='object'&&sim.creators||{};addCreatorSection();});
+optionalJSON('/tagmap.json').then(tm=>{TAGMAP=tm&&typeof tm==='object'&&tm||{};if(READY)updateTagLabels();});
+const discoverFreshness=SasaCatalogRefresh.bind({window,document,realm:window.SASA_REALM||'core',
+  load:options=>window.sasaLoadCatalog(window.SASA_REALM||'core',options),
+  apply:(lib,{initial})=>{
+    const left=window.scrollX,top=window.scrollY;
+    // Keep the chosen deal; only re-roll changes SEED. Identical safety refreshes
+    // do not replace cards or move the reader's position.
+    if(initial||!SasaCatalogRefresh.sameSnapshot(ALL,lib)){
+      ALL=lib;POOL=ALL.filter(w=>!w.hidden&&!w.pending);build();
+      if(!initial)window.scrollTo({left,top,behavior:'instant'});
+    }
+    READY=true;$('#reroll').disabled=POOL.length===0;
+  },
+  state:(state,{initial})=>{
+    $('#discoverRefresh').disabled=state==='loading'||state==='refreshing';
+    if(state==='checking')return;
+    $('#sections').setAttribute('aria-busy',String(state==='loading'||state==='refreshing'));
+    $('#catalogStatus').textContent=state==='error'?(initial?'Library unavailable — try Refresh library.':'Could not check for new files. Your current picks are still here — try Refresh library.'):
+      state==='loading'||state==='refreshing'?'Checking your library…':'Library up to date · checks automatically while this page is open.';
+    if(state==='error'&&initial){READY=false;$('#reroll').disabled=true;
+      $('#sections').innerHTML='<div class="empty" data-state="error">Could not load the library. Use Refresh library to retry.</div>';}
+  }});
+$('#discoverRefresh').addEventListener('click',()=>discoverFreshness.refresh());
+if(!window.SASA_REDIRECTING)discoverFreshness.start();
 </script>
 </body></html>

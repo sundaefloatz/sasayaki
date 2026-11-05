@@ -1,0 +1,41 @@
+# Sasayaki core pipeline — pinned 2026-07-03 from the canonical interpreter
+# (PATH `python` = Python 3.13.14, C:\Users\...\Programs\Python\Python313).
+#
+# Policy (ROADMAP H2.1): pins move only deliberately. yt-dlp in particular is
+# pinned and upgraded ONLY when a grab starts failing — record the new working
+# version here when that happens, never float it.
+#
+# Install: python -m pip install -r requirements.txt
+
+# ASR (faster-whisper / CTranslate2 stack)
+faster-whisper==1.2.1
+ctranslate2==4.8.0
+onnxruntime==1.26.0        # silero VAD backend for faster-whisper
+huggingface_hub==1.19.0
+tokenizers==0.22.2
+av==17.1.0                 # audio decode (bundled ffmpeg libs)
+numpy==2.4.6
+
+# Acquisition / scraping
+yt-dlp==2026.6.9           # pinned — upgrade only on grab failure (see policy above)
+playwright==1.60.0         # browser automation (cien/x/openrec grabbers)
+requests==2.34.2
+
+# Library tooling
+pillow==12.2.0             # thumbnails
+rapidfuzz==3.14.5          # CER grading (grade_transcripts uses rapidfuzz.distance.Levenshtein)
+pykakasi==2.3.0            # kana/romaji conversion
+psutil==7.2.2              # console/orchestrator process checks
+
+# ---------------------------------------------------------------------------
+# EXTRAS — heavy or machine-specific; NOT installed by default so the core
+# stays installable on any box. Uncomment per machine as needed.
+# ---------------------------------------------------------------------------
+# torch==2.6.0+cu124                # CUDA wheels: pip install torch --index-url https://download.pytorch.org/whl/cu124
+# transformers==5.12.1              # only needed alongside torch
+# nemo_toolkit[asr]                 # parakeet_transcribe.py only (EN-only ASR, optional)
+# speechbrain                       # voiceprint experiments (not in canonical env)
+# openvino                          # Zettlab NPU embed service only (not in canonical env)
+# openvino-tokenizers               # ditto
+# mitmproxy==12.2.3                 # capture tooling only
+# cryptography==48.0.0              # _edgecookies.py only

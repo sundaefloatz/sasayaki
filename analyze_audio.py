@@ -7,8 +7,8 @@ range, silence ratio, L/R balance, and STEREO WIDTH (how binaural / ear-to-ear i
 derives friendly tags. Writes <Asmr>\\_wiki\\audio_index.json. Resumable: skips files whose
 size+mtime are unchanged, so re-runs are cheap.
 
-  python analyze_audio.py --root /media                    # whole archive (background-friendly)
-  python analyze_audio.py --root /media --creators "Some Creator"
+  python analyze_audio.py --root "D:\\...\\Asmr"            # whole archive (background-friendly)
+  python analyze_audio.py --root "..." --creators "Creator23 クリエイター23"
   python analyze_audio.py --path "<one audio file>"
 
 Analyzes a representative ~90s sample from the middle of each file (full-file scan of a
@@ -17,7 +17,7 @@ Analyzes a representative ~90s sample from the middle of each file (full-file sc
 import os, re, json, glob, subprocess, argparse, time, math
 import paths as app_paths   # aliased: 'paths' is already a local var name (list of files to scan) below
 
-ROOT_DEFAULT = os.environ.get("SASAYAKI_ROOT", "/media")
+ROOT_DEFAULT = app_paths.ROOT
 AUD = (".m4a", ".mp3", ".wav", ".flac", ".opus", ".ogg", ".aac", ".wma")
 VID = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
 SAMPLE = 90.0
@@ -28,9 +28,10 @@ _SILDUR = re.compile(r"silence_duration:\s*([\d.]+)")
 
 
 def _index_path(root):
-    """audio_index.json lives under the LIBRARY root's _wiki/, derived from --root (NOT the script's
-    own location) so an explicit --root writes where it actually scanned."""
-    return os.path.join(root, "_wiki", "audio_index.json")
+    """audio_index.json lives under paths.WIKI (single source of truth for the library's _wiki/
+    location, tracks wherever the _data/_wiki migration currently lands). `root` is unused now but
+    kept in the signature since callers still pass a.root."""
+    return os.path.join(app_paths.WIKI, "audio_index.json")
 
 
 def _f(v):

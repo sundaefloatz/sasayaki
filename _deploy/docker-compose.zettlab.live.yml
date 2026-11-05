@@ -1,0 +1,30 @@
+#AI_written
+# Current NAS topology, captured and checked on 2026-10-06.
+# The gateway configuration in docker-compose.zettlab.yml is a separate cutover.
+# This file preserves the running direct-LAN app; it does not remove a gateway.
+# Run only the sasayaki service, never --remove-orphans or project-wide down.
+services:
+  sasayaki:
+    image: ${SASAYAKI_IMAGE:-sasayaki-app:latest}
+    container_name: sasayaki-app
+    ports:
+      - "8080:8080"
+    volumes:
+      - "/home/nasuser/Backups/Sasayaki-Collection:/media:ro"
+      - "/home/nasuser/Backups/Sasayaki-Collection/Sasayaki:/app:rw"
+    env_file:
+      - /home/nasuser/.config/sasayaki/comparison-profiles.env
+    environment:
+      SASAYAKI_ROOT: /media
+      SASAYAKI_DATA: /app/_data
+      SASAYAKI_WIKI: /app/_wiki
+      SASAYAKI_LAN: "1"
+    working_dir: /app
+    entrypoint: ["pwsh","-NoProfile","-File","/app/Show-SubtitlerLog.ps1","-Serve","-Port","8080","-Root","/media"]
+    restart: always
+    networks:
+      - current-nas-network
+networks:
+  current-nas-network:
+    external: true
+    name: deploy_default

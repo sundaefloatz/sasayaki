@@ -1,0 +1,32 @@
+# ROLLBACK TARGET -- the pre-login PC config (no auth gateway), published on 127.0.0.1 ONLY.
+#
+# docker-compose.yml is the normal file: it puts auth_gateway.py (the login) in front of the app.
+# This one is the way back if the gateway misbehaves. It is the pre-login file with one change:
+# the port is bound to loopback, so a rollback never re-opens the unauthenticated app to the LAN.
+#
+#   docker rm -f sasayaki-gateway
+#   docker compose -p deploy -f _deploy/docker-compose.noauth.yml up -d
+#     (the gateway goes first, by name: its 0.0.0.0:8080 publish would collide with this file's port.
+#      The sasayaki-auth volume and its accounts are kept for the next cutover. Not --remove-orphans:
+#      "deploy" is also the default project of the ASR worker's compose file, which it would delete.)
+#
+# Then: http://localhost:8080/library on this PC only. See docs/2026-10-02-login-design.md section 7.
+
+services:
+  sasayaki:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sasayaki-app:latest
+    container_name: sasayaki-app
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # library, READ-ONLY (audio + _data + _wiki). The app can never modify an original.
+      - "D:/Resources/Media/Music/Asmr:/media:ro"
+      # app dir, read-write, mounted OUTSIDE the library at /app (see docker-compose.yml for the history).
+      - "C:/Users/owner/Documents/dev/sasayaki:/app:rw"
+    # The image retains a legacy default; both supported compose files use /app.
+    working_dir: /app
+    entrypoint: ["pwsh","-NoProfile","-File","/app/Show-SubtitlerLog.ps1","-Serve","-Port","8080","-Root","/media"]
+    restart: unless-stopped
