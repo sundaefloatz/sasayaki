@@ -105,14 +105,16 @@ cardTest('only DLsite cards show editorial tags; timed triggers stay in details'
 });
 
 cardTest('shelves rest at cover and byline height with controls tucked away', false, async page => {
-  for (const row of await page.locator('.shelf-row:visible').all()) {
-    const card = row.locator('.card').filter({has:page.locator('.cheart:not(.on)')}).first();
-    const height = (await card.boundingBox()).height, cover = (await card.locator('.art').boundingBox()).height;
-    assert.deepEqual({
-      slim:height - cover < 96, play:await visible(card.locator('.play')),
-      heart:await visible(card.locator('.cheart')), options:await visible(card.locator('.cdots'))
-    }, {slim:true, play:false, heart:false, options:false}, 'shelf must rest slim with controls hidden');
-  }
+  // Progress and review responses can rebuild a shelf between separate browser reads.
+  const shelves = await page.locator('.shelf-row:visible').evaluateAll(rows => rows.map(row => {
+    const card = row.querySelector('.card:has(.cheart:not(.on))');
+    const shown = sel => card.querySelector(sel).checkVisibility({opacityProperty:true, visibilityProperty:true});
+    const height = card.getBoundingClientRect().height, cover = card.querySelector('.art').getBoundingClientRect().height;
+    return {slim:cover > 0 && height - cover < 96, play:shown('.play'), heart:shown('.cheart'), options:shown('.cdots')};
+  }));
+  assert.ok(shelves.length, 'expected populated shelves');
+  for (const shelf of shelves) assert.deepEqual(shelf,
+    {slim:true, play:false, heart:false, options:false}, 'shelf must rest slim with controls hidden');
   // S2: the remaining-time pill is jacket furniture - inside .art, clear of the
   // subtitle chips and the byline.
   const pills = await page.evaluate(() => {
