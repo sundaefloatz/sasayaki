@@ -30,6 +30,39 @@ class SnapshotTests(unittest.TestCase):
         result=catalog_snapshot.build_snapshot(self.root,self.data)
         self.assertEqual(result['subtitles'],['Creator/track/ja.srt'])
         self.assertEqual(result['profiles'],{'Creator/track':{'rain':12}})
+    def test_tiered_languages_exclude_non_language_sidecars(self):
+        for name in ('rseg.en.srt','official.ja.srt','notes.srt','en.learn.srt'):
+            self.file('data/derived/Collection/part/'+name)
+        result=catalog_snapshot.build_snapshot(self.root,self.data)
+        self.assertEqual(result['subtitles'],['Collection/part/official.ja.srt','Collection/part/rseg.en.srt'])
+    def test_shipped_subtitles_require_same_stem_playable_media(self):
+        folder='DLsite/Audio/Group/Set/wav/'
+        for name in ('part.01.wav','part.01.ja.srt','other.ko.srt','clip.subbed.mp4','clip.subbed.zh.srt'):
+            self.file('media/'+folder+name)
+        result=catalog_snapshot.build_snapshot(self.root,self.data)
+        self.assertEqual(result['subtitles'],[folder+'part.01.ja.srt'])
+    def test_community_tiered_siblings_are_kept(self):
+        for name in ('part.m4a', 'part.rseg.en.srt', 'part.claude.ja.srt'):
+            self.file('media/Collection/' + name)
+        result = catalog_snapshot.build_snapshot(self.root, self.data)
+        self.assertEqual(result['subtitles'], ['Collection/part.claude.ja.srt', 'Collection/part.rseg.en.srt'])
+    def test_dlsite_machine_tiers_are_not_siblings_unless_plain(self):
+        folder = 'DLsite/Audio/Group/Set/'
+        for name in ('part.m4a', 'part.rseg.en.srt', 'part.claude.ja.srt', 'part.claude.m4a'):
+            self.file('media/' + folder + name)
+        result = catalog_snapshot.build_snapshot(self.root, self.data)
+        self.assertEqual(result['subtitles'], [folder + 'part.claude.ja.srt'])
+    def test_dlsite_official_sibling_is_kept(self):
+        folder = 'DLsite/Audio/Group/Set/'
+        for name in ('part.m4a', 'part.official.en.srt'):
+            self.file('media/' + folder + name)
+        result = catalog_snapshot.build_snapshot(self.root, self.data)
+        self.assertEqual(result['subtitles'], [folder + 'part.official.en.srt'])
+    def test_orphan_tiered_sibling_is_ignored(self):
+        self.file('media/Collection/part.rseg.en.srt')
+        self.file('media/Collection/other.m4a')
+        result = catalog_snapshot.build_snapshot(self.root, self.data)
+        self.assertEqual(result['subtitles'], [])
     def test_fresh_process_has_no_stale_disk_cache(self):
         media=self.file('media/Creator/track.m4a')
         self.assertIn('Creator/track.m4a',catalog_snapshot.build_snapshot(self.root,self.data)['media'])

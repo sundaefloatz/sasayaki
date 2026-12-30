@@ -52,7 +52,10 @@ function load({pathname='/library',search='?realm=core',framed=true,me={status:4
   win.top=framed?{location:topLoc,postMessage(){}}:win;
   const ctx=vm.createContext(win);
   vm.runInContext(SRC,ctx);
-  return {ctx,win,calls,nav,nativeFetch,labels:()=>nav.children.filter(c=>c.tagName==='A').map(c=>c.textContent)};
+  // Technical pages are nested under details. Include them when checking
+  // exactly which destinations the signed-in account can reach.
+  const links=n=>n.children.flatMap(c=>c.tagName==='A'?[c.textContent]:links(c));
+  return {ctx,win,calls,nav,nativeFetch,labels:()=>links(nav)};
 }
 
 test('fetch is wrapped once and a gateway 401 sends the TOP window to /login with next',async()=>{
@@ -100,7 +103,7 @@ test('signed in: SASA_AUTH + sasa:auth, nav limited to pages, Account link after
   const admin=load({me:{status:200,body:{authenticated:true,configured:true,username:'a',role:'admin',
     pages:['/','/index.html','/app','/home','/library','/discover','/wiki','/ai-chat','/import','/stats','/health','/metrics','/debug','/settings','/sandbox','/account']}}});
   await tick();
-  assert.equal(admin.labels().length,12);assert.equal(admin.labels().at(-1),'ACCOUNT');
+  assert.deepEqual(admin.labels(),['HOME','LIBRARY','DISCOVER','WIKI','IMPORT','STATS','HEALTH','INTEL','DEBUG','SETTINGS','ACCOUNT']);
   assert.ok(!admin.labels().includes('CHAT'),'harness access does not require a Chat navigation page');
 });
 

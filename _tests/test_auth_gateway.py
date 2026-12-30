@@ -43,7 +43,7 @@ SECURITY = (("Connection", "close"), ("Cache-Control", "no-store"),
             ("X-Frame-Options", "SAMEORIGIN"),
             ("Content-Security-Policy", "frame-ancestors 'self'"),
             ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "same-origin"))
-USER_PAGES = ["/app", "/home", "/library", "/discover", "/wiki", "/stats", "/account"]
+USER_PAGES = ["/", "/index.html", "/app", "/home", "/library", "/discover", "/gallery", "/wiki", "/stats", "/account"]
 CHUNKED_BODY = b"5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n"
 CLOSE_BODY = bytes(range(256)) * 400
 BIG_BODY = bytes(range(256)) * (64 * 1024)          # 16 MiB: more than the socket buffers
@@ -1440,12 +1440,11 @@ class PolicyTests(unittest.TestCase):
             with self.subTest(target=target):
                 self.assertProxied(run(method, target, ADMIN))
 
-    def test_user_root_goes_to_app(self):
+    def test_user_root_is_proxied(self):
         for method in ("GET", "HEAD"):
             for target in ("/", "/index.html", "/INDEX.HTML"):
-                decision = run(method, target, USER)
-                self.assertEqual(decision.status, 302)
-                self.assertEqual(decision.headers, (("Location", "/app"),))
+                with self.subTest(method=method, target=target):
+                    self.assertProxied(run(method, target, USER))
 
     def test_user_pages_assets_media_and_catalogs_are_proxied(self):
         allowed = (sorted(auth_gateway.USER_PAGES) + sorted(auth_gateway.USER_ASSETS)
@@ -1472,6 +1471,16 @@ class PolicyTests(unittest.TestCase):
                 with self.subTest(page=page, asset=asset):
                     self.assertIn(asset, auth_gateway.USER_ASSETS)
                     self.assertProxied(run("GET", asset, USER))
+
+    def test_anonymous_visitors_load_the_login_page_assets(self):
+        """The login page is the one anonymous page: its assets must answer before sign-in,
+        or /login renders unstyled (cp3 QA 2026-12-08). Navigations still redirect."""
+        for asset in sorted(auth_gateway.ANON_ASSETS):
+            with self.subTest(asset=asset):
+                self.assertProxied(run("GET", asset, None))
+                self.assertProxied(run("HEAD", asset, None))
+        dec = run("GET", "/", None, accept="text/html")
+        self.assertEqual((dec.action, dec.status), ("respond", 302), dec)
 
     def test_listener_can_poll_the_library_revision(self):
         for target in ("/library/revision", "/library/revision?realm=sandbox"):
@@ -1573,13 +1582,12 @@ class PolicyTests(unittest.TestCase):
 
 
 class PolicyWireTests(GatewayCase):
-    def test_user_root_redirects_to_app(self):
+    def test_user_root_is_proxied(self):
         _, tok = self.session("user")
         for target in ("/", "/index.html"):
-            resp = self.request("GET", target, [("Cookie", "sasayaki_session=" + tok),
-                                                ("Accept", "text/html")])
-            self.assertEqual((resp.status, resp.get("Location")), (302, "/app"))
-        self.assertEqual(self.up.requests, [])
+            resp = self.request("GET", target, self.signed(tok))
+            self.assertEqual(resp.status, 200)
+        self.assertEqual([r["target"] for r in self.up.requests], ["/", "/index.html"])
 
     def test_owner_state_is_synthesised_without_the_upstream(self):
         _, tok = self.session("user")

@@ -94,6 +94,29 @@ def search_dirs(audio, work_id, root=None, data=None):
     return result or [audio.parent]
 
 
+ALBUM_ART_DIRS = ("artworks", "artwork", "illustrations")   # a pack's own picture folder, beside its tracks
+
+
+def natural_key(name):
+    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", name)]
+
+
+def album_images(directory):
+    """Pictures in the album's artwork folder (<pack>/artworks/1.png ...), in natural name order."""
+    try:
+        subs = [p for p in Path(directory).iterdir() if p.is_dir() and p.name.lower() in ALBUM_ART_DIRS]
+    except OSError:
+        return []
+    found = []
+    for sub in sorted(subs, key=lambda p: natural_key(p.name)):
+        try:
+            found += sorted((p for p in sub.iterdir() if p.is_file() and p.suffix.lower() in IMAGES and p.stat().st_size),
+                            key=lambda p: natural_key(p.name))
+        except OSError:
+            continue
+    return found
+
+
 def local_image(audio, dirs):
     for directory in dirs:
         for name in (audio.stem, audio.stem + "_cover", "cover", "folder"):   # "<work>_cover.jpg": FANBOX-style packs
@@ -101,6 +124,9 @@ def local_image(audio, dirs):
                 candidate = directory / (name + ext)
                 if candidate.is_file() and candidate.stat().st_size:
                     return candidate
+        art = album_images(directory)
+        if art:
+            return art[0]          # the album's first picture; the full-size file is only ever read by ffmpeg, never served
     match = re.match(r"\d{4}-\d{2}-\d{2}", audio.stem)
     if match:
         covers = dirs[-1] / "_covers"

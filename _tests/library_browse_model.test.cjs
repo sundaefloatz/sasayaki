@@ -66,6 +66,23 @@ test('nested directory and direct file results share one 24-item budget', () => 
   assert.equal(model.pageWindow(entries, 3).items.length, 8);
 });
 
+test('sub:en includes English tracks and intersects repeated subtitle flags', () => {
+  const rows = [{subs:['ja']}, {subs:['EN','ja']}, {subs:['en']}, {}];
+  const matches = text => {
+    const {flags, free} = model.parseQuery(text);
+    assert.equal(free, 'quiet');
+    return rows.filter(w => flags.sub.every(lang => model.hasSubtitle(w, lang)));
+  };
+  assert.deepEqual(matches('quiet SUB:EN'), [rows[1], rows[2]]);
+  assert.deepEqual(matches('sub:ja quiet sub:en'), [rows[1]]);
+});
+
+test('sub:none selects missing or empty subtitle lists', () => {
+  const rows = [{}, {subs:['ko']}, {subs:[]}];
+  const {flags} = model.parseQuery('sub:none');
+  assert.deepEqual(rows.filter(w => flags.sub.every(lang => model.hasSubtitle(w, lang))), [rows[0], rows[2]]);
+});
+
 test('all executable inline scripts parse', () => {
   let count = 0;
   for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {

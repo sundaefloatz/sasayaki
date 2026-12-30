@@ -25,6 +25,7 @@ const {chromium}=require('playwright');
       await frame.locator('#grid .card .art').first().click();
       await first.waitForFunction(()=>!au.paused&&ledgerLease.owns());
       assert.equal(await first.evaluate(()=>ledgerLease.status().backend),fallback?'storage':'locks');
+      {const card=frame.locator('#grid .card').nth(1);await card.evaluate(e=>e.scrollIntoView({block:'center'}));await card.hover();await card.evaluate(e=>Promise.allSettled(e.getAnimations({subtree:true}).filter(a=>a.effect.getComputedTiming().iterations!==Infinity).map(a=>a.finished)));} // the cover buttons only take clicks while the card is hovered (UI-4)
       await frame.locator('#grid [data-layer-id]').nth(1).click();
       await first.waitForFunction(()=>SasaPlayer.getState().B.id&&!SasaPlayer.getState().B.paused);
       const second=await context.newPage();second.on('pageerror',e=>errors.push(e.message));

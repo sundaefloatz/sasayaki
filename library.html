@@ -2,95 +2,44 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sasayaki 囁き // library</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/sasa-theme.css">
 <style>
-@font-face{font-family:"KozGo";src:url("fonts/KozGoPr6N-Regular.otf");font-weight:400;font-display:swap}
-@font-face{font-family:"KozGo";src:url("fonts/KozGoPr6N-Medium.otf");font-weight:500;font-display:swap}
-@font-face{font-family:"KozGo";src:url("fonts/KozGoPr6N-Bold.otf");font-weight:700;font-display:swap}
-@font-face{font-family:"Rodin";src:url("fonts/FOT-RodinPro-DB.otf");font-weight:600;font-display:swap}
-@font-face{font-family:"Klavika";src:url("fonts/klavika-bold.otf");font-weight:700;font-display:swap}
-@font-face{font-family:"Klavika";src:url("fonts/klavika-medium.otf");font-weight:500;font-display:swap}
-@font-face{font-family:"NanoLine";src:url("fonts/Y1NanoLine-HairlineDisplay.otf");font-weight:100;font-display:swap}
-@font-face{font-family:"NocturnalSubway";src:url("fonts/Y1NocturnalSubway.otf");font-weight:400;font-display:swap}
-@font-face{font-family:"Digitaldream";src:url("fonts/Digitaldream.ttf");font-weight:400;font-display:swap}
-:root{color-scheme:dark;
-  /* asmr.one-grounded palette (round3 redesign) — token NAMES preserved (--pk/--pk2/--pk3) so
-     realm.js's sandbox override (-> #22d3ee) still recolors the whole UI. Only VALUES changed. */
-  --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.11);
-  --txt:#e8e6e3;--muted:#9b958f;--dim:#5d5852;
-  --pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);--pkg:rgba(228,64,95,.33);
-  --gold:#f5c518;--blue:#5b8cff;--teal:#2dd4bf;
-  --r:8px;
-  --mono:"JetBrains Mono",ui-monospace,monospace;
-  --body:"Zen Kaku Gothic New","KozGo","Inter",system-ui,sans-serif;
-  --disp:"Shippori Mincho","Rodin","KozGo",serif;
-  --logo:"Shippori Mincho","Klavika","KozGo",serif;
-  --y2k:"NanoLine","Inter",sans-serif;
-  --subway:"NocturnalSubway","KozGo",sans-serif;
-  --lcd:"Digitaldream","JetBrains Mono",monospace;
-  --ease:cubic-bezier(.16,1,.3,1)}
-*{box-sizing:border-box;margin:0;padding:0}
-::selection{background:var(--pk);color:#fff}
-::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:var(--bg)}
-::-webkit-scrollbar-thumb{background:var(--a12)}::-webkit-scrollbar-thumb:hover{background:var(--pk3)}
-body{background:var(--bg);color:var(--txt);font:14px/1.5 var(--body);overflow-x:hidden;min-height:100dvh;
+body{background:var(--library-ground);color:var(--txt);font:14px/1.5 var(--body);overflow-x:hidden;min-height:100dvh;
   -webkit-font-smoothing:antialiased}
-/* ---- ambient wash (restrained accent wash + faint dot texture, behind everything) ---- */
-#amb{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-#amb .wash{position:absolute;inset:-5%;transition:background .9s var(--ease);
-  background:radial-gradient(ellipse 60% 40% at 20% -5%,var(--pk3),transparent 60%),
-             radial-gradient(ellipse 50% 35% at 90% 100%,rgba(228,64,95,.08),transparent 60%)}
-#amb .dots{position:absolute;inset:0;opacity:.35;
-  background-image:radial-gradient(circle,var(--a04) 1px,transparent 1.5px);background-size:22px 22px}
+#amb{display:none}
 /* ---- sticky top bar ---- */
-.topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);
-  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:0 18px}
-.topinner{max-width:1280px;margin:0 auto;height:54px;display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+.topbar{position:sticky;top:0;z-index:50;background:var(--library-ground);padding:0 20px}
+.topinner{max-width:1280px;margin:0 auto;min-height:58px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding-block:8px;position:relative;z-index:1}
+.topinner .search{order:30;flex:1 0 100%}
+@media(min-width:721px){html[data-nav="sidebar"] .topinner .search{order:0;flex:1 1 260px}}
 .logo{font:700 16px var(--logo);letter-spacing:-.3px;white-space:nowrap;color:var(--txt);text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0}
 .logo span{color:var(--pk);font-family:var(--disp);font-weight:600}
 .topnav{display:flex;gap:2px;margin-left:8px}
 .topnav a{font:11px var(--mono);padding:6px 11px;border-radius:var(--r);color:var(--muted);text-decoration:none;transition:.15s}
 .topnav a:hover{color:var(--txt);background:var(--pk3)}
 .tsep{flex:1}
-.langsw{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.langsw b{font:10px var(--mono);padding:5px 9px;color:var(--muted);cursor:pointer;font-weight:700;transition:.2s;border:none;background:transparent;letter-spacing:.04em}
-.langsw b:hover{color:var(--txt)}.langsw b.on{color:var(--pk2);background:var(--pk3)}
-.plbtn{font:11px var(--mono);padding:6px 12px;border-radius:var(--r);background:transparent;border:1px solid var(--line2);
-  color:var(--muted);cursor:pointer;transition:.15s;white-space:nowrap}
-.plbtn:hover{color:var(--pk2);border-color:var(--pk)}
+.langsw{display:inline-flex;background:var(--a08);border-radius:var(--r);overflow:hidden}
+.langsw button{font:11.5px var(--mono);padding:8px 9px;color:var(--muted);cursor:pointer;transition:.2s;border:none;background:transparent}
+.langsw button:hover{color:var(--txt)}.langsw button.on{color:var(--txt);background:var(--a12)}
 /* ---- filter/sort bar ---- */
-.filterbar{background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:var(--library-top-offset,54px);z-index:45;box-shadow:0 5px 16px rgba(0,0,0,.12)}
-.finner{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.search{flex:1 1 220px;min-width:160px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);
-  padding:8px 13px;color:var(--txt);font:13px var(--body);outline:none;transition:border-color .25s,box-shadow .25s}
+.filterbar{background:var(--library-ground);border-bottom:1px solid var(--line);position:sticky;top:var(--library-top-offset,54px);z-index:45}
+.finner{max-width:1280px;margin:0 auto;padding:2px 20px 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search{flex:1 1 220px;min-width:160px;background:var(--surf);border:1px solid var(--line2);border-radius:var(--r);
+  padding:10px 13px;color:var(--txt);font:14px/20px var(--body);outline:none;transition:border-color .25s,box-shadow .25s}
 .search:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
 .search::placeholder{color:var(--dim)}
-.sortpills{display:flex;gap:5px;flex-wrap:wrap}
-.sp{font:10px var(--mono);padding:6px 12px;border-radius:16px;background:transparent;border:1px solid transparent;
-  color:var(--muted);cursor:pointer;transition:.18s var(--ease);letter-spacing:.04em}
-.sp:hover{color:var(--pk2);background:var(--pk3)}
-.sp.on{color:var(--pk2);background:var(--pk3);border-color:var(--pk3)}
+.sortpills{display:flex;gap:2px;flex-wrap:wrap}
+#mobileSort{display:none}
 .tagbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:13px 20px 11px;max-width:1280px;margin:0 auto}
 .tagbar:empty{display:none;padding:0;margin:0;border:0}
 /* declutter (#105): compact control row + collapsible tag palette */
-.filterctl{display:flex;align-items:center;gap:10px;max-width:1280px;margin:0 auto;padding:10px 20px;flex-wrap:wrap}
+.filterctl{display:flex;align-items:center;gap:10px;max-width:1280px;margin:0 auto;padding:4px 20px 8px;flex-wrap:wrap}
 .filterctl .srcbar{padding:0;margin:0;flex:1 1 180px;min-width:0;height:39px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
 .filterctl .srcbar:empty{display:flex}
 .filterctl .srcbar .schip{flex:none;white-space:nowrap}
 .activefilter{display:flex;gap:6px;flex-wrap:wrap}
-.afpill{font:11px var(--mono);padding:4px 11px;border-radius:16px;background:var(--pk);color:#fff;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.afpill.neg{background:var(--blue)}
-.afpill span{opacity:.75;font-size:13px;line-height:1}
-.afclear{font:700 10px var(--mono);letter-spacing:.04em;padding:4px 11px;border-radius:16px;background:transparent;
-  color:var(--dim);border:1px solid var(--line2);cursor:pointer}
-.afclear:hover{color:var(--pk2);border-color:var(--pk3)}
-.tagtoggle{font:600 11px var(--mono);padding:5px 13px;border-radius:16px;background:transparent;border:1px solid var(--line2);color:var(--muted);cursor:pointer;transition:.18s var(--ease);letter-spacing:.03em;white-space:nowrap;margin-left:auto}
-.tagtoggle:hover{color:var(--txt);border-color:var(--muted)}
-.tagtoggle b{display:inline-block;transition:transform .2s var(--ease);font-size:9px;font-weight:400}
-.filterbar.open .tagtoggle{color:var(--pk2);border-color:var(--pk3);background:var(--pk3)}
-.radio-badge.on{color:var(--pk2);border-color:var(--pk);background:var(--pk3);animation:radiopulse 2s ease-in-out infinite}
-@keyframes radiopulse{0%,100%{opacity:1}50%{opacity:.6}}
-@media (prefers-reduced-motion: reduce){.radio-badge.on{animation:none}}
+.filterbar.open .tagtoggle{color:var(--txt);background:var(--a12)}
 .filterbar.open .tagtoggle b{transform:rotate(180deg)}
 .tagpanel{display:none;border-top:1px solid var(--line);max-height:26vh;overflow:auto}
 .filterbar.open .tagpanel{display:block}
@@ -98,59 +47,59 @@ body{background:var(--bg);color:var(--txt);font:14px/1.5 var(--body);overflow-x:
 /* source filter chips — the DLsite-Play "All / Audio / Video" pattern for our platforms */
 .srcbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:11px 20px 0;max-width:1280px;margin:0 auto}
 .srcbar:empty{display:none;padding:0}
-.schip{font:600 11px var(--mono);padding:5px 13px;border-radius:16px;background:transparent;
-  border:1px solid var(--line2);color:var(--muted);cursor:pointer;transition:.18s var(--ease);letter-spacing:.03em}
-.schip:hover{color:var(--txt);border-color:var(--muted)}
-.schip.on{color:#fff;background:var(--pk);border-color:var(--pk)}
-.schip i{font-style:normal;font-size:10px;opacity:.65;margin-left:5px}
 .tgl{font:10px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.09em}
-.tchip{font:11px var(--mono);padding:4px 11px;border-radius:16px;background:transparent;border:1px solid transparent;
-  color:var(--muted);cursor:pointer;transition:.18s var(--ease)}
-.tchip::before{content:'#';color:var(--dim);margin-right:3px;opacity:.7}
-.tchip:hover{color:var(--pk2);background:var(--pk3)}
-.tchip.on{color:var(--pk2);background:var(--pk3);border-color:var(--pk3)}
-.tchip.exc,.achip.exc{color:var(--dim);background:transparent;border-color:var(--line2);text-decoration:line-through}
-.tchip i{color:var(--dim);font-style:normal;font-size:10px;margin-left:4px}
 .acbar{display:flex;gap:6px;flex-wrap:wrap;padding:0 20px 10px;max-width:1280px;margin:0 auto}
 .acbar:empty{display:none}
-.achip{font:11px var(--mono);padding:4px 11px;border-radius:16px;background:transparent;border:1px solid transparent;
-  color:var(--muted);cursor:pointer;transition:.18s var(--ease)}
-.achip::before{content:'#';color:var(--dim);margin-right:3px;opacity:.7}
-.achip:hover{color:var(--pk2);background:var(--pk3)}
-.achip.on{color:var(--pk2);background:var(--pk3);border-color:var(--pk3)}
 /* ---- page wrap ---- */
-.wrap{max-width:1280px;margin:0 auto;padding:20px 20px 120px;position:relative;z-index:1}
-.meta-strip{display:flex;align-items:baseline;gap:10px;margin-bottom:18px;flex-wrap:wrap}
-.count-label{font:13px var(--body);color:var(--muted)}
-.count-label b{color:var(--txt);font-weight:600}
+.wrap{max-width:1280px;margin:0 auto;padding:0 20px 120px;position:relative;z-index:1}
 /* ---- grid ---- */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 14px}
-.shelf{margin:0 0 26px}
-.shelf-h{font:700 14px var(--disp);color:var(--txt);margin-bottom:11px;display:flex;align-items:center;gap:8px}
-.shelf-reroll{background:transparent;border:1px solid var(--line2);color:var(--muted);width:22px;height:22px;
-  border-radius:6px;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
-.shelf-reroll:hover{color:var(--pk2);border-color:var(--pk)}
-.shelf-row{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+/* The breakpoints cap the columns; a narrow content pane still needs room for cover controls. */
+.grid{--gap:20px;--slot:calc((100% + var(--gap)) / var(--columns,1) - var(--gap));
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(214px,var(--slot))),1fr));gap:26px var(--gap)}
+@media(min-width:640px){.grid{--columns:2}}
+@media(min-width:768px){.grid{--columns:3}}
+@media(min-width:1024px){.grid{--columns:4}}
+.shelf{margin:0 0 30px}
+.shelf-row{display:flex;gap:18px;overflow-x:auto;padding:5px 4px 12px;scroll-snap-type:x proximity}
 .shelf-row::-webkit-scrollbar{height:6px}
-.shelfcard{flex:0 0 190px;scroll-snap-align:start}
-.shelf-remain{font:9px var(--mono);color:var(--dim);margin-top:2px}
-.shelf-dismiss{position:absolute;top:42px;left:8px;z-index:5;width:26px;height:26px;border-radius:6px;border:none;
-  background:rgba(0,0,0,.5);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;
-  opacity:0;transition:.15s var(--ease);font-size:15px;line-height:1;padding:0}
-.shelfcard:hover .shelf-dismiss{opacity:.85}
-.shelf-dismiss:hover{opacity:1!important;background:var(--pk)}
+.shelfcard{flex:0 0 248px;scroll-snap-align:start}
 /* ---- #112b folder/org view: same Get-Library data, grouped by creator client-side ---- */
 .folder-sec{margin-bottom:30px}
 .folder-h{display:flex;align-items:baseline;gap:9px;margin:0 0 13px;font:700 15px var(--disp);color:var(--txt);padding-bottom:8px;border-bottom:1px solid var(--line)}
 .folder-h a{color:inherit;text-decoration:none}
 .folder-h a:hover{color:var(--pk2);text-decoration:underline}
 .folder-n{font:11px var(--mono);color:var(--dim);font-weight:400}
-#foldersToggle.on{color:#fff;background:var(--pk);border-color:var(--pk)}
+/* ---- library explorer: file tree over the catalog id directory structure, shelves/cards vs tree ---- */
+.viewsw{display:inline-flex;flex:none;background:var(--a08);border-radius:var(--r);overflow:hidden}
+.viewsw .vs{font:12.5px var(--play);padding:7px 12px;background:transparent;border:none;color:var(--muted);cursor:pointer;transition:.18s var(--ease)}
+.viewsw .vs:hover{color:var(--txt)}
+.viewsw .vs[aria-selected="true"]{color:var(--txt);background:var(--a12);font-weight:900}
+.xtree{display:flex;flex-direction:column;gap:2px;padding:12px 0}
+.xnode{min-width:0}
+.xrow{display:flex;align-items:center;gap:9px;min-width:0;border-radius:8px}
+.xdir{padding:7px 8px;cursor:pointer;transition:background .15s}
+.xdir:hover{background:var(--a04)}
+.xdir .xchev{width:15px;flex:none;font:11px var(--mono);color:var(--dim);text-align:center;transition:transform .18s var(--ease)}
+.xnode.open>.xdir .xchev{transform:rotate(90deg)}
+.xnode>.xdir .xname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px var(--body);color:var(--txt)}
+.xdir:hover .xname{color:var(--pk2)}
+.xmeta{flex:none;font:11px var(--mono);color:var(--dim)}
+.xchildren{display:none;margin-left:16px;padding-left:8px;border-left:1px solid var(--line)}
+.xnode.open>.xchildren{display:block}
+.xleaf{display:flex;align-items:center;gap:10px;min-width:0;padding:5px 8px;border-radius:8px;cursor:pointer;transition:background .15s}
+.xleaf:hover{background:var(--a04)}
+.xleaf .xname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12.5px var(--mono);color:var(--muted)}
+.xleaf:hover .xname{color:var(--pk2)}
+.xleaf.on .xname{color:var(--pk2);font-weight:700}
+.xleaf .xcreator{flex:none;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px var(--body);color:var(--dim)}
+.xleaf.whid .xname{opacity:.55}
 .folder-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .folder-tools .search{max-width:420px}
 .folder-crumbs{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font:12px var(--body);min-width:0}
 .folder-crumbs button,.folder-up{background:var(--surf);border:1px solid var(--line);color:var(--txt);padding:8px 11px;border-radius:7px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
-.folder-crumbs button[aria-current]{color:var(--pk2);border-color:var(--pk)}
+.folder-crumbs button[aria-current]{color:var(--accent-ink);border-color:var(--pk)}
+.folder-spine{flex:none;align-self:stretch;width:12px;margin:-9px 2px -9px -12px;border-radius:8px 0 0 8px;background:oklch(.44 .098 var(--hue))}
+.folder-ico{flex:none;width:18px;height:18px;color:var(--dim)}
 .folder-summary{font:12px var(--body);color:var(--muted);margin:10px 0}
 .folder-list{display:flex;flex-direction:column;gap:5px}
 .folder-entry,.folder-work{display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;padding:9px 12px;background:var(--surf);border:1px solid var(--line);border-radius:9px;color:var(--txt);text-align:left}
@@ -164,101 +113,107 @@ body{background:var(--bg);color:var(--txt);font:14px/1.5 var(--body);overflow-x:
 .folder-work-play{width:36px;height:36px;flex:none;border:1px solid var(--line);background:var(--surf2);color:var(--pk2);border-radius:7px;cursor:pointer}
 .folder-work.sel{border-color:var(--pk);background:var(--pk3)}
 .browse-anchor{scroll-margin-top:calc(var(--library-top-offset,54px) + var(--library-filter-height,130px) + 12px)}
-@media(max-width:600px){
-  .finner{padding:8px 12px;gap:6px}.finner .search{flex-basis:100%;min-width:0}
-  .sortpills{width:100%;flex-wrap:nowrap;overflow-x:auto}.sp{flex:none;padding:8px 11px}
-  .filterctl{padding:6px 12px;gap:6px}.filterctl .srcbar{flex-basis:100%;order:2;flex-wrap:nowrap;overflow-x:auto}.schip{flex:none}
-  .filterctl>.tagtoggle{margin-left:0}.filterctl>#tagtoggle{margin-left:auto}
-  .activefilter{max-height:64px;overflow:auto;order:3}.activefilter:not(:empty){flex-basis:100%}.folder-entry-meta{font-size:10px}.folder-work .folder-entry-meta{display:none}
-  .pager{gap:6px!important;flex-wrap:wrap}.pgbtn{min-height:40px}.folder-tools .search{width:100%;max-width:none}
-  .actbar{max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center;width:max-content}
-  .actbar button{padding:9px!important}.shelf-dismiss{opacity:.85}
+/* creator-filtered header: the "you are filtering to one creator" state with its Profile link +
+   a creator-box re-opener, sitting between the browse header and the grid. */
+.meta-strip.filter-head{margin:12px 0 20px;gap:10px 16px;padding:17px 0;border-block:1px solid var(--line)}
+.fhportrait{position:relative;flex:none;width:78px;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;
+  background:oklch(.44 .098 var(--hue,350));color:white;font:900 32px var(--play);border-radius:50%}
+.fhportrait img{position:absolute;width:100%;height:100%;object-fit:cover}
+.fhbody{flex:1;min-width:0}
+.filter-head .fhc{font:13px/1.6 var(--data);color:var(--muted);overflow-wrap:anywhere}
+.filter-head .fhc b{display:block;color:var(--txt);font:900 clamp(19px,2vw,26px)/1.3 var(--play);margin-bottom:3px}
+.fhbio{margin:6px 0 0;color:var(--muted);font:14px/1.5 var(--body);max-width:74ch;overflow-wrap:anywhere}
+.fhbio:empty{display:none}
+.fhactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.filter-head a,.filter-head button,.empty-action{display:inline-flex;align-items:center;justify-content:center;
+  background:var(--a08);border:0;color:var(--txt);border-radius:var(--r);padding:7px 12px;min-height:36px;
+  text-decoration:none;font:13px var(--play);cursor:pointer}
+.filter-head a,.empty-action{color:var(--accent-ink)}
+.filter-head :is(a,button):hover,.empty-action:hover{background:var(--a12);text-decoration:underline;text-underline-offset:3px}
+.card-summary{display:flex;align-items:baseline;gap:9px;font:12px/16px var(--mid);color:var(--date-ink);margin-top:3px}
+.card-summary:empty{display:none}
+.card-summary span{white-space:nowrap}
+.card-summary .summary-user{color:var(--accent-ink)}
+.card-summary .summary-rating{color:var(--card-ink)}
+.summary-tags{overflow:hidden;text-overflow:ellipsis}
+.card .ctitle{font-weight:600;letter-spacing:0}
+@media(max-width:760px){
+  .meta-strip.filter-head{gap:10px 12px;margin-block:8px 16px;padding-block:12px}
+  .fhportrait{width:58px;font-size:24px}
+  .fhactions{flex:1 0 100%}
+  .fhactions>*{flex:auto;min-height:40px}
+  .fhbio{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
-/* ---- card ---- */
-.card{position:relative;cursor:default;transition:transform .25s var(--ease),box-shadow .25s;animation:sasarise .4s var(--ease) both}
-@keyframes sasarise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
-.card:hover{transform:translateY(-4px);box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 18px var(--pk3)}
-.card.active{box-shadow:0 0 0 2px var(--pk),0 8px 28px var(--pk3)}
-/* art box — flat at rest, subtle radius + border, accent-tinted border on hover */
-.art{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:var(--surf2);
-  border-radius:var(--r);border:1px solid var(--line);transition:border-color .25s}
-.card:hover .art{border-color:var(--pk3)}
-.art canvas{width:100%;height:100%;display:block}
-.art .thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:1;transition:transform .4s var(--ease),filter .3s}
-.art .thumb.on{display:block}
-.card:hover .art .thumb.on{transform:scale(1.05);filter:saturate(1.08) brightness(1.03)}
-.art .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;
-  opacity:0;transition:opacity .2s;cursor:pointer;background:radial-gradient(circle,rgba(0,0,0,.4) 0%,transparent 70%)}
-.card:hover .art .play,.card.active .art .play{opacity:1}
-.art .play svg{width:40px;height:40px;color:#fff;padding-left:3px;
-  background:var(--pk);border-radius:50%;box-shadow:0 0 16px var(--pkg);transform:scale(.85);transition:transform .2s var(--ease)}
-.card:hover .art .play svg{transform:scale(1)}
-.dur-badge{position:absolute;left:7px;bottom:7px;z-index:2;font:10px var(--mono);color:#fff;
-  background:rgba(0,0,0,.73);padding:2px 6px;border-radius:3px;letter-spacing:.04em}
-.pend-badge{position:absolute;left:7px;top:43px;z-index:2;font:9px var(--mono);color:#fff;letter-spacing:.06em;
-  background:var(--pk);padding:2px 7px;border-radius:20px;box-shadow:0 0 10px var(--pk3)}
-.card.pending .c-art,.card.pending .art{opacity:.82}
-.card.pending .ctitle{color:var(--muted)}
-.done-badge{position:absolute;right:7px;bottom:7px;z-index:2;width:18px;height:18px;border-radius:50%;
-  background:var(--teal);color:#0b1a17;font:700 11px var(--mono);display:flex;align-items:center;justify-content:center;
-  box-shadow:0 0 8px rgba(45,212,191,.4)}
-.cprogbar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:3px;background:rgba(0,0,0,.35)}
-.cprogfill{height:100%;background:var(--pk);box-shadow:0 0 6px var(--pkg)}
-.cheart{position:absolute;top:8px;right:44px;z-index:5;width:24px;height:24px;border-radius:7px;border:none;
-  background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;
-  opacity:.75;transition:.15s var(--ease);padding:0}
-.cheart svg{width:14px;height:14px}
-.cheart:hover{opacity:1}
-.cheart.on{color:var(--pk);opacity:1;background:rgba(0,0,0,.6)}
-body.manage .cheart{display:none}
-.crating.myr .cstars{color:var(--pk2)}
-.crating.myr .crate-val{color:var(--pk3)}
-/* card info */
-.cinfo{padding:9px 2px 4px}
-.ccreator{display:block;font:600 10px var(--disp);color:var(--pk);text-transform:uppercase;letter-spacing:.06em;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px;text-decoration:none;cursor:pointer;transition:color .12s}
-.ccreator:hover{color:var(--pk2)}
-.ctitle{font:600 13px var(--body);line-height:1.35;color:var(--txt);margin-bottom:4px;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:35px}
-.cdate{font:10px var(--mono);color:var(--dim);letter-spacing:.04em;margin-bottom:5px}
-.cva{font:10px var(--mono);color:var(--muted);margin-top:5px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cva:empty{display:none}
-.ctags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
-.ctag{font:10px var(--mono);padding:2px 8px;border-radius:16px;background:transparent;border:none;
-  color:var(--muted);cursor:pointer;transition:.15s;letter-spacing:.03em;white-space:nowrap}
-.ctag::before{content:'#';opacity:.5;margin-right:2px}
-.ctag:hover{background:var(--pk3);color:var(--pk2)}
-/* two-tier tags (#106): a DLsite-official genre is marked ONLY by a small accent ◆ prefix (an
-   authority mark). It deliberately does NOT fill the chip — the filled-accent look is reserved for
-   the SELECTED (.on) state, so an official tag never looks like it's currently filtering. */
-.ctag.dl::before{content:'◆ ';color:var(--pk);font-size:7px;vertical-align:1px;opacity:.9;margin-right:1px}
-.tchip.dl::before{content:'◆ ';color:var(--pk);font-size:7px;vertical-align:1px;opacity:.9;margin-right:2px}
-.ctag.b{color:var(--blue)}
-.ctag.t{color:var(--teal)}
-/* trigger-event chips (CLAP binaural detections): these mark TIMED SOUND EVENTS within the work
-   (seconds-per-class), not descriptive genre tags -- so they get their own filled, squared-off badge
-   instead of the tags' transparent pill, with a play-glyph prefix instead of '#'/'◆'. */
-.ctag.trig{background:rgba(245,197,24,.14);border:1px solid rgba(245,197,24,.32);border-radius:5px;color:var(--gold)}
-.ctag.trig::before{content:'▶ ';opacity:.85;margin-right:2px;font-size:8px}
-.ctag.trig:hover{background:rgba(245,197,24,.28);color:var(--gold)}
-.crating{display:flex;align-items:center;gap:5px;margin-top:6px}
-.cstars{color:var(--gold);font-size:11px;letter-spacing:-1px}
-.crate-val{font:10px var(--mono);color:var(--muted)}
-.cdl{font:9px var(--mono);color:var(--dim);margin-left:auto}
-.cwiki{display:block;margin-top:8px;font:9px var(--mono);color:var(--dim);text-decoration:none;transition:.12s}
-.cwiki:hover{color:var(--pk)}
+.dinfo-btn{background:none;border:0;color:var(--muted);cursor:pointer;font:11px var(--play);padding:8px 10px;margin-left:6px;border-radius:6px;min-height:34px;min-width:30px}
+.dinfo-btn:hover{color:var(--pk2);background:var(--a04)}
+.dprof{display:inline-flex;align-items:center;font:600 12px var(--mono);color:var(--pk2);text-decoration:none;letter-spacing:.05em;margin-left:6px;padding:8px 10px;min-height:34px;border-radius:6px}
+.dprof:hover{text-decoration:underline;background:var(--a04)}
+@media(max-width:600px){
+  .wrap{padding-inline:12px}
+  .filterbar{position:relative;top:auto}
+  .browse-anchor{scroll-margin-top:calc(var(--library-top-offset,54px) + 12px)}
+  .filterbar .afpill{max-width:100%;overflow-wrap:anywhere;min-height:34px}
+  .topinner .search{font-size:16px}
+  .meta-strip .mgmt-tools{flex-basis:100%;margin:0;flex-wrap:wrap}
+  .topbar{padding-inline:12px}.finner{padding:2px 12px;flex-wrap:nowrap}
+  .xleaf .xcreator{display:none}
+  .sortpills{flex:1;min-width:0;justify-content:flex-end}
+  .sortpills .sp{display:none}
+  #mobileSort{display:block;max-width:100%;border:1px solid var(--line2);border-radius:var(--r);background:var(--surf);color:var(--txt);padding:0 8px;min-height:38px;font:13px var(--mid)}
+  .langsw button,.viewsw .vs{min-height:36px}
+  #spines{height:106px;padding-top:6px;margin-bottom:14px}
+  #spines .spine{height:98px}
+  #spines .obi-av{height:26px}
+  #spines .obi-name{padding-block:3px}
+  .filterctl{padding:6px 12px;gap:6px}.filterctl .srcbar{flex-basis:100%;order:2;flex-wrap:nowrap;overflow-x:auto}
+  .filterctl>.tagtoggle{margin-left:0}.filterctl>#tagtoggle{margin-left:auto}
+  .activefilter{max-height:64px;overflow:auto;order:3}.activefilter:not(:empty){flex-basis:100%}
+  .folder-work{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:2px 6px;padding:8px}
+  .folder-work-title{grid-area:1/2;padding:2px 0;font-size:14px}
+  .folder-work .folder-entry-meta{grid-area:2/2;font:12px var(--data);font-variant-numeric:tabular-nums}
+  .folder-work .cselect{grid-area:1/1/3/2}
+  .folder-work-play{grid-area:1/3/3/4}
+  .folder-work .cdots{grid-area:1/4/3/5}
+  .folder-work :is(.folder-work-play,.cdots){width:40px;height:40px}
+  .pager{gap:6px!important;flex-wrap:wrap}.folder-tools .search{width:100%;max-width:none}
+  .actbar{max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center;width:max-content}
+  .actbar button{padding:9px!important}
+}
+@media(max-height:500px){
+  .filterbar,.topbar{position:relative;top:auto}
+  .browse-anchor{scroll-margin-top:12px}
+}
+@media(max-width:600px) and (max-height:680px){
+  .meta-strip.filter-head{margin:4px 0 10px;padding-block:8px;gap:6px 10px}
+  .filter-head .fhportrait{width:44px}
+  .filter-head .fhc b{font-size:17px;margin:0}
+}
+@media(pointer:coarse) and (max-height:500px) and (min-width:500px){
+  .meta-strip.filter-head{padding-block:8px;margin:4px 0 10px;gap:8px}
+  .filter-head .fhportrait{width:44px}
+  .filter-head .fhc b{font-size:16px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .filter-head .fhbio{-webkit-line-clamp:1;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+  .filter-head .fhactions{flex:0 0 auto}
+  .filter-head .fhactions>*{padding-inline:8px}
+}
+@media(pointer:coarse) and (max-height:500px) and (min-width:500px) and (max-width:639px){
+  .grid{--columns:2;--gap:12px}
+}
 /* ---- empty ---- */
 .empty{color:var(--dim);font:13px var(--mono);text-align:center;padding:70px 20px}
+#empty{padding:42px 18px;font:14px/1.55 var(--body);color:var(--muted)}
+#empty strong{display:block;font:900 20px var(--play);color:var(--txt)}
+#empty p{margin:8px 0 16px}
 /* The collection comes first. Optional shelves never push its controls down after paint. */
-.library-status{min-height:46px;display:flex;align-items:center;gap:12px;margin-bottom:12px;color:var(--muted);font:12px/1.5 var(--body)}
-.library-status p{flex:1;margin:0}
-.library-status button{flex:none;background:var(--surf);border:1px solid var(--line2);color:var(--txt);border-radius:7px;padding:8px 13px;cursor:pointer}
+.lib-head{margin-bottom:2px}
+.library-status{flex-basis:100%;min-height:24px;display:flex;align-items:center;gap:10px;margin-top:-6px;color:var(--muted);font:13px/1.5 var(--body)}
+.library-status p{margin:0}
+.library-status button{flex:none;font:12.5px var(--play);background:none;border:0;color:var(--txt);border-radius:var(--r);padding:4px 6px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px}
+.library-status button:hover{text-decoration-color:currentColor}
 .library-status button[hidden]{display:none}
-.library-status[data-state="error"]{color:var(--pk2)}
+.library-status[data-state="error"]{color:var(--accent-ink)}
 #libraryResults{min-height:360px}
-.loading-card{min-width:0;pointer-events:none}
-.loading-art{aspect-ratio:1;background:var(--surf2);border:1px solid var(--line);border-radius:var(--r)}
+.loading-card{pointer-events:none}
 .loading-line{height:10px;background:var(--surf2);margin:12px 2px;width:72%;border-radius:4px}
 .loading-line:last-child{width:48%;margin-bottom:32px}
 body[data-library-state="loading"] .wrap>.foot,body[data-library-state="error"] .wrap>.foot{visibility:hidden}
@@ -276,8 +231,9 @@ body[data-library-state="loading"] .wrap>.foot,body[data-library-state="error"] 
 /* Player surfaces are DARK-ONLY by design (DLsite Sound philosophy: dark makes cover art pop).
    Re-declaring the dark tokens locally pins these subtrees dark even under html[data-theme=light]
    — a custom property set on the element wins for its own subtree regardless of the html override. */
-.player,#transcript{--bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--txt:#e8e6e3;--muted:#9b958f;--dim:#5d5852;
-  --line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.11);
+.player,#transcript{--bg:color-mix(in oklab,var(--pk) 9%,#0c0a10);--surf:color-mix(in oklab,var(--pk) 9%,#1d1922);--surf2:color-mix(in oklab,var(--pk) 10%,#2a2530);
+  --txt:#f3edee;--muted:color-mix(in oklab,var(--pk) 9%,#b7b1b4);--dim:color-mix(in oklab,var(--pk) 10%,#8f888c);--accent-ink:var(--pk2);
+  --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.14);
   --a04:rgba(255,255,255,.04);--a08:rgba(255,255,255,.08);--a12:rgba(255,255,255,.12);--a18:rgba(255,255,255,.18)}
 .player{position:fixed;bottom:18px;right:18px;z-index:65;width:300px;
   background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(14px);
@@ -296,7 +252,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
    the tap-to-expand listener is bound to #pcov (the canvas), so the overlay must let taps fall through */
 .pcov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none}.pcov img.on{display:block}
 .pmeta{flex:1;min-width:0}
-.pmeta .pti{font:600 12px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
+.pmeta .pti{font:400 12px var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
 .pmeta .pcr{font:10px var(--mono);color:var(--pk);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbtns{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .pbtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--muted);
@@ -306,7 +262,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 .pbtn.big:hover{background:var(--pk2);color:#fff}
 .pbtn svg{width:15px;height:15px}.pbtn.big svg{width:17px;height:17px}
 .pseek{display:flex;align-items:center;gap:8px}
-.ptime{font:10px var(--mono);color:var(--muted);flex:0 0 auto;width:36px}
+.ptime{font:10px var(--data);color:var(--muted);flex:0 0 auto;width:36px}
 .ptime.r{text-align:right}
 .seekwrap{position:relative;flex:1;display:flex;align-items:center}
 /* waveform-peaks canvas: sits BEHIND the (now-transparent-track) range input as a visual backdrop
@@ -371,19 +327,15 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 .dcr{font:11px var(--mono);color:var(--pk);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;font-weight:600}
 .dcrlink{color:inherit;text-decoration:none;cursor:pointer;transition:.12s}
 .dcrlink:hover{color:var(--pk2);text-decoration:underline}
-.dti{font:800 18px var(--body);line-height:1.25;margin-bottom:3px}
+.dti{font:400 18px var(--mid);line-height:1.25;margin-bottom:3px}
 .dja{font:12px var(--mono);color:var(--muted);margin-bottom:6px;min-height:1px}
-.ddesc{font:11px var(--mono);color:var(--dim);letter-spacing:.02em;margin-bottom:11px;min-height:1px}
+.ddesc{font:11px var(--body);color:var(--dim);letter-spacing:.02em;margin-bottom:11px;min-height:1px}
 .drating{display:flex;align-items:center;gap:6px;margin-bottom:10px}
 .drating .stars{color:var(--gold);font-size:13px;letter-spacing:-1px}
 .drating .rval{font:11px var(--mono);color:var(--muted)}
 .drating .rdl{font:10px var(--mono);color:var(--dim)}
 .dtags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:13px}
 .dact{display:flex;gap:7px;flex-wrap:wrap}
-.dbtn{font:10px var(--mono);padding:8px 14px;border-radius:var(--r);border:1px solid var(--line2);background:var(--surf);color:var(--txt);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:.18s;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
-.dbtn:hover{border-color:var(--pk);color:var(--pk2)}
-.dbtn.play{background:var(--pk);color:#fff;border-color:var(--pk)}
-.dbtn.play:hover{background:var(--pk2);border-color:var(--pk2);color:#fff}
 .dmenu{margin-top:10px;display:none;flex-direction:column;gap:4px}.dmenu.show{display:flex}
 .dmenu b{font:12px var(--body);padding:8px 11px;border-radius:7px;background:var(--surf);cursor:pointer;color:var(--txt);font-weight:500;border:none}
 .dmenu b:hover{background:var(--pk3)}.dmenu b small{color:var(--dim);font-weight:400}
@@ -413,7 +365,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 .plnew{display:flex;gap:7px;margin-top:6px}
 .plnew input{flex:1;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:8px 11px;color:var(--txt);font:13px var(--body);outline:none;transition:border-color .2s}
 .plnew input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
-.plnew button{background:var(--pk);color:#fff;border:0;border-radius:var(--r);padding:0 15px;font:700 12px var(--mono);cursor:pointer;letter-spacing:.04em}
+.plnew button{background:var(--pk);color:#fff;border:0;border-radius:var(--r);padding:0 15px;font:700 12px var(--play);cursor:pointer;letter-spacing:.04em}
 .plnew button:hover{background:var(--pk2)}
 .pempty{color:var(--dim);font:12px var(--mono);padding:10px 0}
 /* bookmark/clip seek-bar markers: teal (distinct hue from the gold CLAP triggers and the pink
@@ -428,7 +380,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 .bmlist{max-height:50vh;overflow:auto;margin:-2px 0}
 .bmrow{display:flex;align-items:center;gap:9px;padding:8px 4px;border-bottom:1px solid var(--line)}
 .bmrow:last-child{border-bottom:none}
-.bmrow .bmt{flex:none;font:700 11px var(--mono);color:var(--teal);cursor:pointer;min-width:44px}
+.bmrow .bmt{flex:none;font:700 11px var(--data);color:var(--teal);cursor:pointer;min-width:44px}
 .bmrow .bmt:hover{color:var(--pk2)}
 .bmrow .bmtx{flex:1;min-width:0;font:13px var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bmrow .bmclip{flex:none;font:9px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
@@ -437,7 +389,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 .bmrow button:hover{color:var(--pk2);border-color:var(--pk3)}
 .bmfoot{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .bmfoot button{width:100%;background:transparent;border:1px dashed var(--line2);border-radius:var(--r);
-  color:var(--muted);font:12px var(--mono);padding:9px;cursor:pointer}
+  color:var(--muted);font:12px var(--play);padding:9px;cursor:pointer}
 .bmfoot button:hover{color:var(--pk2);border-color:var(--pk3)}
 #fpbookmarks .bm-badge,#fpbookmarks{position:relative}
 .bm-badge{position:absolute;top:-3px;right:-3px;background:var(--teal);color:#04302b;font:700 8px var(--mono);
@@ -451,7 +403,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
    pink regular-playlist rows) so the two kinds don't read as the same feature at a glance. */
 .spl-h{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .spl-newbtn{width:100%;margin-top:8px;background:transparent;border:1px dashed var(--line2);border-radius:var(--r);
-  color:var(--muted);font:12px var(--mono);padding:9px;cursor:pointer}
+  color:var(--muted);font:12px var(--play);padding:9px;cursor:pointer}
 .spl-newbtn:hover{color:var(--teal);border-color:rgba(45,212,191,.35)}
 .splrow{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r);margin-bottom:7px;cursor:pointer}
 .splrow:hover{border-color:var(--teal)}
@@ -484,7 +436,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 .spl-sortrow input{width:70px}
 .spl-actions{display:flex;gap:8px;margin-top:10px}
 .spl-actions button{flex:1;background:var(--teal);color:#04302b;border:0;border-radius:var(--r);
-  padding:9px;font:700 12px var(--mono);cursor:pointer;letter-spacing:.03em}
+  padding:9px;font:700 12px var(--play);cursor:pointer;letter-spacing:.03em}
 .spl-actions .spl-del{background:transparent;color:var(--muted);border:1px solid var(--line2);flex:none}
 .spl-actions .spl-del:hover{color:#ff7a7a;border-color:rgba(255,90,95,.35)}
 /* embedded inside app.html's persistent shell (see realm.js) -- the shell owns playback, so hide
@@ -492,33 +444,33 @@ body.tr-open .player.up{right:calc(380px + 18px)}    /* slide out of the open dr
 html[data-embedded="1"] #player,html[data-embedded="1"] #fullplayer,
 html[data-embedded="1"] #trackdrawer,html[data-embedded="1"] #transcript,
 html[data-embedded="1"] #kasmix,html[data-embedded="1"] #kasstrip{display:none!important}
-.layer-action{font:600 10px var(--mono);border:1px solid var(--line2);border-radius:8px;background:var(--surf);color:var(--txt);padding:7px 9px;cursor:pointer;flex-shrink:0}
-.layer-action.on-cover{position:absolute;bottom:10px;right:10px;z-index:8;background:#222029;color:#e8e1fa;border-color:#6e5b8f;box-shadow:0 2px 8px #0008;max-width:calc(100% - 20px)}
-.art:has(.layer-action) .dur-badge{bottom:46px}
-.layer-action:disabled{color:var(--muted);cursor:default}.layer-action:focus-visible{outline:2px solid var(--pk2);outline-offset:3px}
-body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;margin:12px auto;max-width:1240px;border:1px solid #6e5b8f;border-radius:9px;background:var(--surf);color:var(--txt);display:flex;align-items:center;gap:12px}
+.choose-layer-banner{padding:12px 18px;margin:12px auto;max-width:1240px;border:1px solid #6e5b8f;border-radius:9px;background:var(--surf);color:var(--txt);display:flex;align-items:center;gap:12px}
 .choose-layer-banner span{flex:1}.choose-layer-banner button{padding:7px 12px;background:transparent;border:1px solid var(--line2);border-radius:7px;color:var(--txt);cursor:pointer}
 </style><link rel="stylesheet" href="/player-tools.css"></head><body data-library-state="loading">
 <!-- ambient accent wash (behind everything, pointer-events:none) -->
-<div id="amb"><div class="wash"></div><div class="dots"></div></div>
+<div id="amb"></div>
 <!-- sticky top bar -->
 <nav class="topbar">
   <div class="topinner">
     <a class="logo" href="/" data-realm-home>Sasayaki<span>//囁き</span></a>
-    <div id="realmnav" data-theme-host></div><script src="/realm.js"></script>
-    <div class="tsep"></div>
-    <span class="plbtn" id="plbtn">&#9776; Playlists</span>
-    <div class="langsw" id="langsw" title="display language">
-      <b data-l="en">EN</b><b data-l="ja">JA</b><b data-l="zh">ZH</b>
+    <div id="realmnav" data-theme-host></div><script src="/realm.js?v=20261229"></script>
+    <input class="search" id="q" aria-label="Search library" placeholder="Search works, creators or tags" title="Filter with creator:, tag:, source: or sub:. Use ~ for similar works or @ to search transcripts." autocomplete="off" spellcheck="false" list="searchsug">
+    <datalist id="searchsug"></datalist>
+    <button type="button" class="plbtn" id="plbtn">Playlists</button>
+    <div class="langsw" id="langsw" role="group" aria-label="Display language">
+      <button data-l="en">EN</button><button data-l="ja">JA</button><button data-l="zh">ZH</button>
     </div>
   </div>
 </nav>
 <!-- filter / sort bar -->
 <div class="filterbar">
   <div class="finner">
-    <input class="search" id="q" placeholder="search…  creator: tag: source:   (~ vibe search · @ find a moment)" autocomplete="off" spellcheck="false" list="searchsug">
-    <datalist id="searchsug"></datalist>
+    <div class="viewsw" id="viewsw" role="tablist" aria-label="Library layout">
+      <button type="button" class="vs" data-view="shelves" role="tab" title="Card shelves — the default browsing view">Shelves</button>
+      <button type="button" class="vs" data-view="explorer" role="tab" title="File explorer — browse the source library folder structure">Explorer</button>
+    </div>
     <div class="sortpills">
+      <select id="mobileSort" aria-label="Sort library"></select>
       <button class="sp on" data-s="new" title="Newest by the work's own date — when the stream aired / the product released">New</button>
       <button class="sp" data-s="added" title="Recently added — when the file landed in your library (newest arrivals first)">Added</button>
       <button class="sp" data-s="old" title="Oldest by the work's own stream / release date">Oldest</button>
@@ -545,21 +497,24 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
 </div>
 <!-- main content -->
 <div class="wrap">
-  <div class="library-status" id="libraryStatus" data-state="loading" role="status" aria-live="polite" aria-atomic="true">
-    <p id="libraryStatusText">Loading your library… You can set your search while it loads.</p>
-    <button id="libraryRetry" type="button" hidden>Retry</button>
-    <button id="libraryRefresh" type="button" title="Check the media folders now">↻ Refresh</button>
-  </div>
-  <div class="meta-strip browse-anchor" id="browseStart">
+  <div class="meta-strip lib-head">
+    <h1 class="mast-title">Library</h1>
     <div class="count-label"><b id="count">…</b> works</div>
-    <div class="count-label" style="color:var(--dim)">· click a creator name to open their profile</div>
     <div class="mgmt-tools">
-      <button id="foldersToggle" class="mgbtn" title="browse creators and folders" aria-pressed="false">📁 Folders</button>
+      <button id="foldersToggle" class="mgbtn" title="browse creators and folders" aria-pressed="false">Folders</button>
       <button id="hiddenToggle" class="mgbtn" title="show hidden works">Hidden <i id="hiddenN">0</i></button>
-      <button id="trashBtn" class="mgbtn" title="open trash">🗑 Trash <i id="trashN">0</i></button>
-      <button id="manageBtn" class="mgbtn" title="select works to hide or delete">⚙ Manage</button>
+      <button id="trashBtn" class="mgbtn" title="open trash">Trash <i id="trashN">0</i></button>
+      <button id="manageBtn" class="mgbtn" title="select works to hide or delete">Manage</button>
+    </div>
+    <div class="library-status" id="libraryStatus" data-state="loading" role="status" aria-live="polite" aria-atomic="true">
+      <p id="libraryStatusText">Loading your library… You can set your search while it loads.</p>
+      <button id="libraryRetry" type="button" hidden>Retry</button>
+      <button id="libraryRefresh" type="button" title="Check the media folders now">↻ Refresh</button>
     </div>
   </div>
+  <div class="spines" id="spines" role="group" aria-label="Creators"></div>
+  <div class="browse-anchor" id="browseStart"></div>
+  <div class="meta-strip filter-head" id="filterHead" hidden></div>
   <div id="libraryResults" aria-busy="true" aria-label="Library results">
   <div class="grid" id="grid">
     <div class="loading-card" aria-hidden="true"><div class="loading-art"></div><div class="loading-line"></div><div class="loading-line"></div></div>
@@ -568,13 +523,11 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
     <div class="loading-card" aria-hidden="true"><div class="loading-art"></div><div class="loading-line"></div><div class="loading-line"></div></div>
   </div>
     <div id="folders" style="display:none"></div>
+    <div id="explorer" style="display:none"></div>
   <div class="pager" id="pager" style="display:none"></div>
   <style>
   .pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 6px}
-  .pgbtn{font:700 10px var(--mono);padding:7px 14px;border-radius:16px;background:transparent;border:1px solid var(--line);color:var(--txt);cursor:pointer;letter-spacing:.04em;transition:.18s var(--ease)}
-  .pgbtn:hover:not(:disabled){color:var(--pk2);background:var(--pk3);border-color:var(--pk3)}
-  .pgbtn:disabled{opacity:.35;cursor:default}
-  .pgstat{font:11px var(--mono);color:var(--dim)}
+  .pgstat{font:11px var(--data);color:var(--dim)}
   .moments{display:flex;flex-direction:column;gap:6px;margin-top:4px}
   .mrow{display:flex;align-items:center;gap:11px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:9px 13px;cursor:pointer;transition:.15s}
   .mrow:hover{border-color:var(--pk);background:var(--surf2)}
@@ -590,17 +543,17 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
   </div>
   <div id="libraryRecommendations">
     <div class="shelf" id="continueShelf" style="display:none">
-      <div class="shelf-h">Continue listening</div><div class="shelf-row" id="continueRow"></div>
+      <h2 class="shelf-h">Continue listening</h2><div class="shelf-row" id="continueRow"></div>
     </div>
     <div class="shelf" id="listenAgainShelf" style="display:none">
-      <div class="shelf-h">Listen again</div><div class="shelf-row" id="listenAgainRow"></div>
+      <h2 class="shelf-h">Listen again</h2><div class="shelf-row" id="listenAgainRow"></div>
     </div>
     <div class="shelf" id="discoverShelf" style="display:none">
-      <div class="shelf-h">Discover <button class="shelf-reroll" id="discoverReroll" type="button" title="show a different random set">&#8635;</button></div>
+      <h2 class="shelf-h">Discover <button class="shelf-reroll" id="discoverReroll" type="button" title="show a different random set">&#8635;</button></h2>
       <div class="shelf-row" id="discoverRow"></div>
     </div>
     <div class="shelf" id="recentShelf" style="display:none">
-      <div class="shelf-h">Recently released</div><div class="shelf-row" id="recentRow"></div>
+      <h2 class="shelf-h">Recently released</h2><div class="shelf-row" id="recentRow"></div>
     </div>
   </div>
   <div class="foot">SASAYAKI//囁き · 100% local · click cover to play · click card for details</div>
@@ -610,7 +563,7 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
   <div class="pwrap">
     <div class="prow1">
       <div class="pcov"><canvas id="pcov" width="100" height="100"></canvas><img id="pcovimg" alt="" decoding="async"></div>
-      <div class="pmeta"><div class="pti" id="pti">—</div><div class="pcr" id="pcr"></div></div>
+      <div class="pmeta"><div class="pti" id="pti">—</div><button type="button" class="pcr player-creator" id="pcr" title="Show this creator’s works in Library"></button></div>
       <div class="pbtns">
         <button class="pbtn" id="prev" title="previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM20 6l-9 6 9 6z"/></svg></button>
         <button class="pbtn" id="rw" title="back 15s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 5 9l6 5"/><path d="M5 9h9a6 6 0 1 1 0 12H9"/></svg></button>
@@ -737,12 +690,12 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
 #fullplayer .fpctrl,#fullplayer .fpvol,#fullplayer .fprow2{transition:opacity .2s}
 /* video-only buttons: hidden entirely for audio works so the row stays clean */
 #fullplayer:not([data-kind="video"]) .vidonly{display:none}
-.fpti{font:700 clamp(17px,4.5vw,23px)/1.3 "Noto Serif JP",var(--disp);color:#fff;text-align:center;margin-top:26px;
+.fpti{font:700 clamp(17px,4.5vw,23px)/1.3 var(--play);color:#fff;text-align:center;margin-top:26px;
   max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fpcr{font:600 12px var(--mono);color:var(--pk2);text-transform:uppercase;letter-spacing:.08em;margin-top:9px;cursor:pointer}
 .fpcr:hover{color:var(--pk)}
 .fpseek{display:flex;align-items:center;gap:11px;width:100%;margin-top:26px}
-.fpseek .ptime{font:11px var(--mono);color:var(--muted);flex:none;width:40px;font-variant-numeric:tabular-nums}
+.fpseek .ptime{font:11px var(--data);color:var(--muted);flex:none;width:40px;font-variant-numeric:tabular-nums}
 .fpseek .ptime.r{text-align:right}
 .fpseekwrap{position:relative;flex:1;display:flex;align-items:center}
 .fprange{-webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.16);outline:none;cursor:pointer}
@@ -759,7 +712,7 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
 .fpb svg{width:22px;height:22px}
 .fpb.pp{width:64px;height:64px;background:var(--pk);border-color:var(--pk);color:#fff;box-shadow:0 4px 24px var(--pk3)}
 .fpb.pp:hover{background:var(--pk2);color:#fff}.fpb.pp svg{width:28px;height:28px}
-.fpb .seeklbl{position:absolute;font:700 8px var(--mono);pointer-events:none}
+.fpb .seeklbl{position:absolute;font:700 8px var(--data);pointer-events:none}
 .fprow2{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:22px;flex-wrap:wrap}
 .fps{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);
   cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s;flex:none;font-size:15px}
@@ -772,13 +725,13 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
 /* sleep timer */
 .fpsleepwrap{position:relative;display:flex;align-items:center;gap:7px}
 .fpspeedwrap{position:relative;display:flex;align-items:center}
-.fps.speed{width:auto;padding:0 9px;font:700 12px var(--mono)}
+.fps.speed{width:auto;padding:0 9px;font:700 12px var(--data)}
 .fpspeedwrap.open .fpspeedmenu,.fpspeedwrap.open #fpspeedmenu{display:block}
 .fpsleepmenu b.on{color:var(--pk2);background:var(--pk3)}
 .fpsleeplbl{font:700 10px var(--mono);color:var(--pk2);min-width:0}
 .sleepext{display:flex;gap:4px}
 .sleepext button{background:transparent;border:1px solid var(--line2);border-radius:10px;color:var(--muted);
-  font:700 9px var(--mono);padding:2px 6px;cursor:pointer}
+  font:700 9px var(--play);padding:2px 6px;cursor:pointer}
 .sleepext button:hover{color:var(--pk2);border-color:var(--pk3)}
 .fpsleepmenu{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);
   background:color-mix(in srgb,#0c0c10 96%,transparent);border:1px solid var(--line2);border-radius:12px;
@@ -795,7 +748,7 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
 .fpeqwrap.open .fpeqmenu{display:block}
 .fpeqhead{font:700 9px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.14em;margin:0 2px 9px}
 .fpeqchips{display:flex;flex-wrap:wrap;gap:6px}
-.fpeqchips b{font:600 11px var(--mono);padding:6px 11px;border-radius:14px;border:1px solid var(--line2);
+.fpeqchips b{font:600 11px var(--play);padding:6px 11px;border-radius:14px;border:1px solid var(--line2);
   color:var(--muted);cursor:pointer;transition:.15s;font-weight:600}
 .fpeqchips b:hover{color:var(--txt);border-color:var(--muted)}
 .fpeqchips b.on{color:#fff;background:var(--pk);border-color:var(--pk)}
@@ -811,16 +764,16 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
 .kasstrip .kslbl{font:600 9px var(--mono);letter-spacing:.14em;color:var(--pk2);text-transform:uppercase;flex:none}
 .kasstrip .kstitle{font:12px var(--body);color:var(--txt);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;min-width:0;flex:1}
-.kasstrip .kspan{font:10px var(--mono);color:var(--dim);flex:none;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.kasstrip .kspan{font:10px var(--data);color:var(--dim);flex:none;letter-spacing:.04em;font-variant-numeric:tabular-nums}
 .kasstrip button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:transparent;
   color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;transition:.15s}
 .kasstrip button:hover{color:var(--txt);border-color:var(--muted)}
 .kasstrip button svg{width:14px;height:14px}
 .kasrow{display:flex;align-items:center;gap:11px;margin:9px 0}
 .kasrow .kslab{font:600 10px var(--mono);letter-spacing:.06em;color:var(--muted);width:52px;flex:none;text-transform:uppercase}
-.kasrow .ksval{font:10px var(--mono);color:var(--dim);width:52px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.kasrow .ksval{font:10px var(--data);color:var(--dim);width:52px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
 .kaschips{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 0 63px}
-.kaschips b{font:600 10px var(--mono);padding:4px 9px;border-radius:12px;border:1px solid var(--line2);
+.kaschips b{font:600 10px var(--play);padding:4px 9px;border-radius:12px;border:1px solid var(--line2);
   color:var(--muted);cursor:pointer;transition:.15s}
 .kaschips b:hover{color:var(--txt);border-color:var(--muted)}
 .kasdeck{border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-bottom:13px;background:var(--surf)}
@@ -842,7 +795,7 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
   <div class="fpmain">
     <div class="fpcov" id="fpcov"><video id="au" preload="none" playsinline></video><img id="fpcovimg" alt=""><div class="fpvidhint" id="fpvidhint"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div></div>
     <div class="fpti" id="fpti2">—</div>
-    <div class="fpcr" id="fpcr2"></div>
+    <button type="button" class="fpcr player-creator" id="fpcr2" title="Show this creator’s works in Library"></button>
     <div class="fpseek">
       <span class="ptime" id="fpcur">0:00</span>
       <div class="fpseekwrap"><div class="wavewrap"><canvas id="fpwavecv"></canvas></div><input type="range" class="fprange" id="fpseek" min="0" max="1000" value="0" step="1"><div class="trigmarks" id="fptrigmarks"></div><div class="bmmarks" id="fpbmmarks"></div></div>
@@ -926,10 +879,10 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
 .tdrow{display:flex;align-items:center;gap:12px;padding:10px 17px;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
 .tdrow:hover{background:rgba(255,255,255,.05)}
 .tdrow.on{border-left-color:var(--pk);background:rgba(228,64,95,.1)}
-.tdrow .tdi{flex:none;font:700 11px var(--mono);color:var(--muted);min-width:22px;text-align:right}
+.tdrow .tdi{flex:none;font:700 11px var(--data);color:var(--muted);min-width:22px;text-align:right}
 .tdrow.on .tdi{color:var(--pk2)}
 .tdrow .tdti{flex:1;min-width:0;font:13px var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tdrow .tdd{flex:none;font:10px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.tdrow .tdd{flex:none;font:10px var(--data);color:var(--muted);font-variant-numeric:tabular-nums}
 /* manual "up next" queue: sits above the album/playlist/queue list it's borrowed from, editable
    in place (reorder, remove, clear) so a mis-queued track doesn't mean rebuilding the whole thing. */
 .tdqueue{border-bottom:1px solid var(--line);padding:2px 0 8px;margin-bottom:4px}
@@ -958,17 +911,20 @@ body.manage .layer-action{display:none}.choose-layer-banner{padding:12px 18px;ma
   border-left:1px solid var(--line2);z-index:60;transform:translateX(100%);transition:transform .25s var(--ease);
   display:flex;flex-direction:column;box-shadow:-18px 0 40px rgba(0,0,0,.45)}
 #transcript.up{transform:translateX(0)}
+#transcript:not(.up){box-shadow:none}
 /* when the full player is open the transcript must sit ABOVE it (fullplayer z-70) */
 body.fp-open #transcript{z-index:75}
-.trhead{display:flex;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--line);font:600 12px var(--mono);color:var(--txt)}
+.trhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--line);font:600 12px var(--mono);color:var(--txt)}
 .trhead #trttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trhead .trx{cursor:pointer;color:var(--muted);font-size:19px;line-height:1}.trhead .trx:hover{color:var(--pk2)}
 .trlang{flex:none;font:700 9px var(--mono);color:var(--blue);opacity:.85}
+#trgap{flex-basis:100%;font:500 12px var(--body);color:var(--muted)}
+#trgap:empty{display:none}
 .trbody{flex:1;overflow-y:auto;padding:6px 0 40vh}
 .trcue{display:flex;gap:9px;padding:7px 15px;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
 .trcue:hover{background:var(--surf)}
 .trcue.on{background:var(--pk3);border-left-color:var(--pk)}
-.trcue .tct{flex:none;font:700 10px var(--mono);color:var(--dim);min-width:46px;padding-top:2px}
+.trcue .tct{flex:none;font:700 10px var(--data);color:var(--dim);min-width:46px;padding-top:2px}
 .trcue.on .tct{color:var(--pk)}
 .trcue .tcb{flex:1;min-width:0}
 .trcue .tcj{font-size:12px;color:var(--muted);line-height:1.5}
@@ -979,7 +935,7 @@ body.fp-open #transcript{z-index:75}
 .trsearch input{flex:1;min-width:0;background:var(--surf);border:1px solid var(--line2);border-radius:8px;
   padding:7px 10px;font:12px var(--body);color:var(--txt)}
 .trsearch input:focus{outline:none;border-color:var(--pk)}
-.trsearchcount{flex:none;font:10px var(--mono);color:var(--dim);min-width:34px;text-align:center}
+.trsearchcount{flex:none;font:10px var(--data);color:var(--dim);min-width:34px;text-align:center}
 .trsearch button{flex:none;width:24px;height:24px;border-radius:6px;border:1px solid var(--line2);
   background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .trsearch button:hover{color:var(--pk2);border-color:var(--pk)}
@@ -991,10 +947,10 @@ body.fp-open #transcript{z-index:75}
   cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .trtrig{display:flex;align-items:center;gap:9px;padding:4px 15px;cursor:pointer;opacity:.6;transition:opacity .15s}
 .trtrig:hover{opacity:1}
-.trtrig .tct{flex:none;font:700 10px var(--mono);color:var(--dim);min-width:46px}
+.trtrig .tct{flex:none;font:700 10px var(--data);color:var(--dim);min-width:46px}
 .trtrig .ttlabel{font:10px var(--mono);color:var(--gold);letter-spacing:.03em}
 .trtrig .ttlabel::before{content:'▶ ';font-size:8px}
-.pbtn.cc{font:700 10px var(--mono);width:auto;padding:0 8px;letter-spacing:.04px}
+.pbtn.cc{font:700 10px var(--play);width:auto;padding:0 8px;letter-spacing:.04px}
 .pbtn.cc.on{color:var(--pk);border-color:var(--pk)}
 .pbtn.on,.fpb.on{color:var(--pk2);border-color:var(--pk)}
 #fprepeat{position:relative}
@@ -1003,7 +959,7 @@ body.fp-open #transcript{z-index:75}
 #fprepeat.rep-one .fprepeat1{display:block}
 </style>
 <div id="transcript">
-  <div class="trhead"><span id="trttl">transcript</span><span class="trlang" id="trlang"></span><span class="trx" id="trx">&times;</span></div>
+  <div class="trhead"><span id="trttl">transcript</span><span class="trlang" id="trlang"></span><span class="trx" id="trx">&times;</span><span id="trgap"></span></div>
   <div class="trsearch">
     <input type="text" id="trsearchbox" placeholder="search this transcript…" spellcheck="false" autocomplete="off">
     <span class="trsearchcount" id="trsearchcount"></span>
@@ -1158,7 +1114,7 @@ const creatorArtCache=SasaCreatorArtCache.create();
 window.addEventListener('pagehide',event=>{if(!event.persisted)creatorArtCache.dispose();});
 function _paintCover(cv,w,im){
   const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,cr=(w&&w.creator)||'';
-  const h=_hueOf(cr),cx=W/2,cy=H*.46,R=W*.31;
+  const h=_hueOf(cr),cx=W/2,cy=H*.46,R=Math.min(W,H)*.31;
   const g=ctx.createRadialGradient(cx,cy,0,cx,cy,W*.75);
   g.addColorStop(0,'hsl('+h+',42%,20%)');g.addColorStop(1,'hsl('+((h+28)%360)+',36%,7%)');
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
@@ -1188,7 +1144,7 @@ function stars(r){if(!r)return'';const f=Math.round(r*2)/2;let o='';for(let i=1;
 /* ---- state ---- */
 let ALL=[],SORT='new',LANG=localStorage.getItem('sasa_lang')||'en',QUEUE=[],curId=null,DETW=null,TAGMAP={},VIBEIDS=null;
 let WORK_BY_ID=new Map();
-let LIBRARY_STATE='loading',libraryRefreshMessage='Library up to date · checks automatically while this page is open.';
+let LIBRARY_STATE='loading',libraryRefreshMessage='Library up to date';
 function setLibraryState(state){
   LIBRARY_STATE=state;document.body.dataset.libraryState=state;
   const status=document.getElementById('libraryStatus');status.dataset.state=state;
@@ -1340,6 +1296,7 @@ function dlsiteProductFor(w){
 // #112b folder/org view: groups the SAME Get-Library data by creator instead of the flat sorted grid.
 // A lightweight ?view=folders query mode on this same /library page (no new page, no new data shape).
 let FOLDERS=(new URLSearchParams(location.search).get('view')==='folders');
+let LIB_VIEW=localStorage.getItem('sasa_lib_view')==='explorer'?'explorer':'shelves';   // shelves (cards) vs explorer file tree
 let ORDERED=[],SRC={},activeSrc='';const BATCH=24;
 let GRID_PAGE=0,FOLDER_PAGE=0,CREATOR_PAGE=0,BROWSE_KEY='';
 let FOLDER_CREATOR=new URLSearchParams(location.search).get('folderCreator')||'';
@@ -1380,6 +1337,144 @@ function resolveFolder(root,path){
 function folderEntries(node){
   return [...node.dirs.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(dir=>({dir}))
     .concat(node.works.map(work=>({work})));
+}
+/* ---- library explorer: expandable file tree over the catalog id directory structure. The
+   catalog id IS the source path (separators normalized at the split), so the tree is built
+   client-side, no server route. Shared merge/hoist vocabulary with the DLsite product-explorer
+   modal below: siblings differing ONLY by a format token collapse into one node, and dirs that
+   are PURE format wrappers are hoisted out of the path entirely. ---- */
+function isFormatDir(n){return /mp3|wav|flac|m4a/i.test(n)&&
+  String(n).toLowerCase().replace(/mp3|wav|flac|m4a/g,'').replace(/[0-9【】\[\]（）()_\-\\\/. ]/g,'')==='';}
+function pxMergeKey(n){return String(n).toLowerCase().replace(/mp3|wav|flac|m4a/g,'')
+  .replace(/[【】\[\]（）()]/g,'').replace(/[_\-. ]+/g,'').trim();}
+function pxCleanName(n){const c=String(n).replace(/mp3|wav|flac|m4a/gi,'')
+  .replace(/[【】\[\]（）()]/g,'').replace(/^[_\-. ]+|[_\-. ]+$/g,'');return c||n;}
+let EXPLORER_EXPANDED=new Set();   // open-folder path keys (session-scoped, survives re-render + filter changes)
+let EXPLORER_ROOT=null;
+function buildLibraryTree(works){
+  const mk=(name,key)=>({name,key,names:{},dirs:new Map(),works:[]});
+  const root=mk('',null);
+  for(const w of works){
+    if(String(w.id).startsWith('remote:')||w.remoteOnly)continue;   // source bookmarks have no file path
+    const segs=String(w.id).split(/[\\/]/).filter(Boolean);
+    let node=root;
+    for(const raw of segs.slice(0,-1)){
+      if(isFormatDir(raw))continue;                  // hoist pure format wrapper dirs
+      const k=pxMergeKey(raw)||raw.toLowerCase();
+      let ch=node.dirs.get(k);
+      if(!ch){ch=mk(raw,k);node.dirs.set(k,ch);}
+      ch.names[raw]=(ch.names[raw]||0)+1;
+      node=ch;
+    }
+    node.works.push(w);
+  }
+  (function fin(n){
+    if(Object.keys(n.names).length>1)n.name=pxCleanName(Object.keys(n.names)[0]);
+    n.works.sort((a,b)=>{const na=trackNo(a),nb=trackNo(b);
+      if(na!=null&&nb!=null)return na-nb;return String(a.base).localeCompare(String(b.base));});
+    n.dirList=[...n.dirs.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    n.dirList.forEach(fin);
+    n.count=n.works.length+n.dirList.reduce((s,d)=>s+d.count,0);
+    n.durTot=n.works.reduce((s,w)=>s+(w.dur||0),0)+n.dirList.reduce((s,d)=>s+d.durTot,0);
+  })(root);
+  return root;
+}
+function findExplorerDir(key){
+  const segs=String(key).split('/');
+  let node=EXPLORER_ROOT;if(!node)return null;
+  for(const s of segs){let next=null;for(const d of node.dirList){if(d.key===s){next=d;break;}}
+    if(!next)return null;node=next;}
+  return node;
+}
+function explorerChildrenHtml(node,path){
+  let html='';
+  for(const d of node.dirList){
+    const key=path?path+'/'+d.key:d.key;
+    const open=EXPLORER_EXPANDED.has(key);
+    html+=`<div class="xnode${open?' open':''}" data-key="${esc(key)}">
+      <div class="xrow xdir" role="treeitem" aria-expanded="${open}">
+        <span class="xchev">▸</span><span class="xname">${esc(d.name)}</span>
+        <span class="xmeta">${d.count} work${d.count===1?'':'s'}</span>
+      </div>
+      <div class="xchildren">${open?explorerChildrenHtml(d,key):''}</div>
+    </div>`;
+  }
+  for(const w of node.works){
+    html+=`<div class="xrow xleaf${w.id===curId?' on':''}${w.hidden?' whid':''}" data-id="${esc(w.id)}" role="treeitem">
+      <span class="xname" title="${esc(w.base)}">${esc(w.base)}</span>
+      <span class="xcreator">${esc(w.creator)}</span>
+      <span class="xmeta">${w.emptyFile?'Empty file':window.sasaRuntime(w.dur)}</span>
+    </div>`;
+  }
+  return html;
+}
+function bindExplorerRows(scope){
+  scope.querySelectorAll('.xdir').forEach(row=>{
+    row.addEventListener('click',()=>{
+      const box=row.parentElement,key=box.getAttribute('data-key'),open=box.classList.toggle('open');
+      row.setAttribute('aria-expanded',String(open));
+      const kids=box.querySelector('.xchildren');
+      if(open){
+        EXPLORER_EXPANDED.add(key);
+        if(kids&&!kids._filled){const dir=findExplorerDir(key);
+          if(dir){kids.innerHTML=explorerChildrenHtml(dir,key);bindExplorerRows(kids);}
+          kids._filled=true;}
+      }else EXPLORER_EXPANDED.delete(key);
+    });
+  });
+  scope.querySelectorAll('.xleaf').forEach(row=>{
+    row.addEventListener('click',()=>{const w=workById(row.dataset.id);if(w)playWork(w);});   // leaf click = the card select/play path
+  });
+}
+function renderExplorer(list){
+  const gr=document.getElementById('grid');unobserveArts(gr);gr.style.display='none';
+  const fd=document.getElementById('folders');unobserveArts(fd);fd.style.display='none';fd.innerHTML='';
+  const pg=document.getElementById('pager');if(pg)pg.style.display='none';
+  const mm=document.getElementById('moments');if(mm)mm.style.display='none';
+  const ex=document.getElementById('explorer');ex.style.display='';
+  // home shelves are an editorial card layer; a file tree replaces them outright (cleared here so
+  // a leftover Continue strip from the shelves view can't dangle below the tree).
+  ['continueShelf','listenAgainShelf','discoverShelf','recentShelf'].forEach(id=>{const el=document.getElementById(id);
+    if(el){const row=el.querySelector('.shelf-row');if(row){unobserveArts(row);row.innerHTML='';}el.style.display='none';}});
+  const sp=document.querySelector('.sortpills');if(sp)sp.style.display='none';   // sort pills order the grid; the tree orders by path
+  EXPLORER_ROOT=buildLibraryTree(list);
+  document.getElementById('count').textContent=EXPLORER_ROOT.count.toLocaleString();
+  renderEmptyState(EXPLORER_ROOT.count);
+  ex.innerHTML=`<div class="xtree" role="tree" aria-label="Source library file structure">`+
+    explorerChildrenHtml(EXPLORER_ROOT,'')+`</div>`;
+  bindExplorerRows(ex);
+}
+const SUB_LANGS=['ja','en','zh','ko'];
+function hasSubtitle(w,lang){
+  return lang==='none'?!w.subs?.length:!!w.subs?.some(s=>s.toLowerCase()===lang);
+}
+// Repeated flags narrow the results; the remaining tokens are free text.
+function parseQuery(raw){
+  // Scanner: double-quoted operator values (creator:"Aki Test", 例の 声) survive as ONE
+  // token with their space, matching the `/library?q=creator:"…"` deep-link form shared by
+  // the Home/Discover bylines. Unquoted operator values still stop at whitespace, and
+  // any other token (quoted or not) is free text.
+  const flags={creator:[],tag:[],source:[],sub:[]};
+  const free=[];
+  let i=0;const s=raw;
+  while(i<s.length){
+    while(i<s.length&&/\s/.test(s[i]))i++;
+    if(i>=s.length)break;
+    const op=s.slice(i).match(/^(creator|tag|source|sub):/i);
+    if(op){
+      const dim=op[1].toLowerCase();i+=op[0].length;
+      let val='';
+      if(s[i]==='"'){i++;const close=s.indexOf('"',i);val=close===-1?s.slice(i):s.slice(i,close);i=close===-1?s.length:close+1;}
+      else{const m=s.slice(i).match(/[^\s"]+/);val=m?m[0]:'';i+=val.length;}
+      if(val)flags[dim].push(val.toLowerCase());
+    }else{
+      let val='';
+      if(s[i]==='"'){i++;const close=s.indexOf('"',i);val=close===-1?s.slice(i):s.slice(i,close);i=close===-1?s.length:close+1;}
+      else{const m=s.slice(i).match(/[^\s"]+/);val=m?m[0]:'';i+=val.length;}
+      free.push(val);
+    }
+  }
+  return {flags,free:free.join(' ').toLowerCase()};
 }
 /* END library browsing model */
 // a work's platform: sandbox rows carry it directly (multi-site ingest); core rows resolve via the SRC map.
@@ -1492,22 +1587,39 @@ const coverObs=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersec
    lines AFTER renderHomeShelves(), which is why the home shelves were always blank. unobserve() on a node that was
    never observed (already painted) is a no-op, so running it over a whole container is safe. */
 function unobserveArts(el){if(el)el.querySelectorAll('.art').forEach(a=>{
+  runtimeObserver.unobserve(a);runtimeQueue.delete(a);
   coverObs.unobserve(a);if(a._retryCancel){a._retryCancel();a._retryCancel=null;}
   a.querySelectorAll('canvas').forEach(cv=>{creatorArtCache.detach(cv);cv.width=0;cv.height=0;});
   a.querySelectorAll('img').forEach(img=>{img.onload=null;img.onerror=null;img.removeAttribute('src');});
 });}
 /* ---- language switcher ---- */
-function setLang(l){LANG=l;localStorage.setItem('sasa_lang',l);
-  document.querySelectorAll('#langsw b').forEach(x=>x.classList.toggle('on',x.getAttribute('data-l')===l));
-  document.getElementById('q').placeholder=l==='ja'?'検索…  creator: tag: source:':'search…  creator: tag: source:   (~ vibe search · @ find a moment)';
+function syncLanguage(){
+  document.querySelectorAll('#langsw button').forEach(x=>{
+    const selected=x.dataset.l===LANG;
+    x.classList.toggle('on',selected);x.setAttribute('aria-pressed',String(selected));
+  });
+  document.getElementById('q').placeholder=LANG==='ja'?'作品、作者、タグを検索':LANG==='zh'?'搜索作品、创作者或标签':'Search works, creators or tags';
+}
+function setLang(l){LANG=l;localStorage.setItem('sasa_lang',l);syncLanguage();
   render();buildSug();renderTagBar();if(DETW)fillDetail(DETW);}
-document.querySelectorAll('#langsw b').forEach(b=>{b.classList.toggle('on',b.getAttribute('data-l')===LANG);b.addEventListener('click',()=>setLang(b.getAttribute('data-l')));});
+syncLanguage();
+document.querySelectorAll('#langsw button').forEach(b=>b.addEventListener('click',()=>setLang(b.dataset.l)));
 /* ---- #112b folders view toggle ---- */
 (function(){const b=document.getElementById('foldersToggle');if(!b)return;
   b.classList.toggle('on',FOLDERS);b.setAttribute('aria-pressed',String(FOLDERS));
   b.addEventListener('click',()=>{
     FOLDERS=!FOLDERS;b.classList.toggle('on',FOLDERS);b.setAttribute('aria-pressed',String(FOLDERS));
     render();syncURL(true);scrollToBrowse();
+  });})();
+/* ---- library view switcher: shelves/cards (default) vs explorer file tree. Choice persists in
+   localStorage (no URL param — the ?view=folders creator browser above is a separate feature). ---- */
+(function(){const sw=document.getElementById('viewsw');if(!sw)return;
+  const sync=()=>sw.querySelectorAll('.vs').forEach(b=>b.setAttribute('aria-selected',String(b.getAttribute('data-view')===LIB_VIEW)));
+  sync();
+  sw.addEventListener('click',e=>{const b=e.target.closest('.vs');if(!b)return;
+    LIB_VIEW=b.getAttribute('data-view')==='explorer'?'explorer':'shelves';
+    localStorage.setItem('sasa_lib_view',LIB_VIEW);
+    sync();render();
   });})();
 (function(){
   const top=document.querySelector('.topbar'),filters=document.querySelector('.filterbar');
@@ -1517,11 +1629,14 @@ document.querySelectorAll('#langsw b').forEach(b=>{b.classList.toggle('on',b.get
   window.addEventListener('resize',measure);
 })();
 /* ---- sort ---- */
-document.querySelectorAll('.sp').forEach(b=>b.addEventListener('click',()=>{
-  SORT=b.getAttribute('data-s');
-  document.querySelectorAll('.sp').forEach(x=>x.classList.toggle('on',x.getAttribute('data-s')===SORT));
-  render();
-}));
+const sortOptions=document.querySelectorAll('.sortpills .sp'),mobileSort=document.getElementById('mobileSort');
+for(const button of sortOptions){
+  const label={new:'Newest',added:'Last added',dl:'Downloads'}[button.dataset.s]||button.textContent;
+  mobileSort.add(new Option(label,button.dataset.s));
+  button.onclick=()=>{SORT=button.dataset.s;render();};
+}
+mobileSort.add(new Option('Playlist order','playlist'));
+mobileSort.onchange=()=>{SORT=mobileSort.value;render();};
 function sorted(list){
   if(SORT==='playlist'&&SOURCE_PLAYLIST){const p=SOURCE_PLAYLISTS.find(p=>p.id===SOURCE_PLAYLIST);
     if(!p||!Array.isArray(p.workIds))return list;
@@ -1560,25 +1675,14 @@ function isDlsiteFiltered(){
 function syncMetricPills(){
   const on=isDlsiteFiltered();
   document.querySelectorAll('.sp.mx-dl').forEach(b=>b.hidden=!on);
-  if(!on&&(SORT==='rating'||SORT==='dl')){
-    SORT='new';
-    document.querySelectorAll('.sp').forEach(x=>x.classList.toggle('on',x.getAttribute('data-s')==='new'));
-  }
-}
-/* ---- search query flags: creator:/tag:/source: -- rest of the tokens are freeform text.
-   source: matches against SRC[id] (dlsite/youtube/twitcasting/openrec/ci-en/fanbox, from
-   source_scan.py's _data/source_platform.json). Multiple flags of the same kind AND together
-   (creator:Creator23 tag:whisper tag:ear -> Creator23 AND tagged whisper AND tagged ear). ---- */
-function parseQuery(raw){
-  const toks=raw.split(/\s+/).filter(Boolean);
-  const flags={creator:[],tag:[],source:[]};
-  const free=[];
-  for(const t of toks){
-    const m=t.match(/^(creator|tag|source):(.+)$/i);
-    if(m)flags[m[1].toLowerCase()].push(m[2].toLowerCase());
-    else free.push(t);
-  }
-  return {flags,free:free.join(' ').toLowerCase()};
+  if(!on&&(SORT==='rating'||SORT==='dl'))SORT='new';
+  sortOptions.forEach((button,i)=>{
+    button.classList.toggle('on',button.dataset.s===SORT);
+    button.setAttribute('aria-pressed',String(button.dataset.s===SORT));
+    mobileSort.options[i].hidden=mobileSort.options[i].disabled=button.hidden;
+  });
+  mobileSort.lastElementChild.hidden=mobileSort.lastElementChild.disabled=!SOURCE_PLAYLIST;
+  mobileSort.value=SORT;
 }
 /* ---- shared filter predicate: render() uses it at full strength; the filter sidebar reuses it
    with one dimension skipped at a time so each facet's counts show what selecting IT would yield
@@ -1592,6 +1696,7 @@ function passesFilters(w,flags,free,opts){
   if(flags.creator.length&&!flags.creator.every(v=>w.creator.toLowerCase().includes(v)))return false;
   if(flags.tag.length&&!flags.tag.every(v=>(w.tags||[]).some(t=>t.toLowerCase().includes(v)||txTag(t).toLowerCase().includes(v))))return false;
   if(flags.source.length){const p=platOf(w).toLowerCase();if(!flags.source.every(v=>p.includes(v)))return false;}
+  if(!flags.sub.every(lang=>hasSubtitle(w,lang)))return false;
   if(!opts.skipSrc&&activeSrc&&platOf(w)!==activeSrc)return false;   // source chip (ANDed, ALL-branch only)
   if(!opts.skipCreator&&!facetPass('creator',[w.creator]))return false;
   if(!opts.skipLen&&!facetPass('len',[lenBucketOf(w)]))return false;
@@ -1612,24 +1717,59 @@ function render(){
     ALL.filter(w=>passesFilters(w,flags,free));
   syncMetricPills();
   const sortedList=sorted(list);
+  renderFilterHeader(sortedList);
   ORDERED=collapseGroups(sortedList);   // display units: single works + collapsed album/version group cards
   BROWSE_CREATORS=creatorDirectory(sortedList);FOLDER_TREE=null;
   QUEUE=sortedList.filter(localPlayable); // Remote bookmarks are browsable, never local audio requests.
-  document.getElementById('count').textContent=ORDERED.length;
+  document.getElementById('count').textContent=ORDERED.length.toLocaleString();
+  renderSpines();
   if(typeof syncSidebarFacets==='function')syncSidebarFacets();   // facet counts track every filter path (search/tag/source/creator/len/vibe) from one spot
   if(typeof renderHomeShelves==='function')renderHomeShelves();
+  renderContinueShelf();
   // URL changes belong to explicit filter actions. Replacing it during render would erase
   // the previous filter before the subsequent pushState, making Back skip that state.
   unobserveArts(document.getElementById('grid'));unobserveArts(document.getElementById('folders'));   // scoped: the shelves rendered two lines up keep their observations (see unobserveArts)
+  if(LIB_VIEW==='explorer'){renderExplorer(sortedList);return;}
   if(FOLDERS){renderFolders();return;}
   const fd=document.getElementById('folders');fd.style.display='none';fd.innerHTML='';
-  const empty=document.getElementById('empty');empty.style.display=ORDERED.length?'none':'block';
-  empty.textContent=ALL.length?'No works match these filters. Try another search or clear your filters.':'Your library is empty. Import a work to get started.';
+  const ex=document.getElementById('explorer');ex.style.display='none';ex.innerHTML='';
+  const sp=document.querySelector('.sortpills');if(sp)sp.style.display='';   // sort pills apply to the grid again
+  renderEmptyState(ORDERED.length);
   renderGridPage();
 }
+function renderEmptyState(count){
+  const empty=document.getElementById('empty');
+  empty.style.display=count?'none':'block';
+  if(count)return;
+  if(!ALL.length){
+    const href=window.realmUrl?window.realmUrl('/import'):'/import';
+    empty.innerHTML=`<strong>Your library is empty</strong><p>Import a work to get started.</p><a class="empty-action" href="${esc(href)}">Import media</a>`;
+    return;
+  }
+  const hidden=window.SHOWHIDDEN,allHidden=!hidden&&ALL.every(w=>w.hidden);
+  const title=allHidden?'All works are hidden':hidden?'No hidden works match':'No works match these filters';
+  empty.innerHTML=`<strong>${title}</strong><p>${allHidden?'View hidden works to restore them.':'Try a different search or return to the full collection.'}</p>
+    <button type="button" class="empty-action">${allHidden?'View hidden works':hidden?'Return to library':'Clear filters'}</button>`;
+  empty.querySelector('button').onclick=()=>{
+    if(allHidden||hidden)document.getElementById('hiddenToggle').click();
+    clearAllFilters();
+    document.getElementById('q').focus();
+  };
+}
+function renderSpines(){
+  const host=document.getElementById('spines');if(!host||!window.sasaSpines)return;
+  host.hidden=!ALL.length||FOLDERS||LIB_VIEW==='explorer'||!document.getElementById('filterHead').hidden;
+  if(!host.hidden)window.sasaSpines(host,ALL,{picked:[...INC.creator],pick:setCreatorFilter});
+}
 function scrollToBrowse(){document.getElementById('browseStart').scrollIntoView({block:'start',behavior:'auto'});}
+function revealCreatorResults(){
+  if(!document.getElementById('filterHead').hidden &&
+     matchMedia('(max-width:600px), (pointer:coarse) and (max-height:500px)').matches)scrollToBrowse();
+}
 function renderBrowsePager(win,onPage,label){
-  renderItemPager(document.getElementById('pager'),win,onPage,label,scrollToBrowse);
+  const pager=document.getElementById('pager');
+  if(win.pages<2){pager.style.display='none';pager.replaceChildren();return;}
+  renderItemPager(pager,win,onPage,label,scrollToBrowse);
 }
 function renderItemPager(pager,win,onPage,label,goTop){
   pager.style.display=win.total?'':'none';
@@ -1651,19 +1791,21 @@ function buildFolderWork(w){
   const row=document.createElement('div');row.className='folder-work';row.dataset.id=w.id;
   row.innerHTML=`<input type="checkbox" class="cselect" aria-label="Select ${esc(titleOf(w))}">
     <button type="button" class="folder-work-title" title="${esc(w.base||titleOf(w))}">${esc(titleOf(w))}</button>
-    <span class="folder-entry-meta">${esc(fmtDur(w.dur))}</span>
+    <span class="folder-entry-meta">${w.emptyFile?'Empty file':window.sasaRuntime(w.dur)}</span>
     <button type="button" class="folder-work-play" aria-label="${localPlayable(w)?'Play':'Open source'} ${esc(titleOf(w))}">${localPlayable(w)?'▶':'↗'}</button>
     <button type="button" class="cdots" aria-label="Options for ${esc(titleOf(w))}" title="Work options">⋮</button>`;
   row._selectionIds=[w.id];
   row.querySelector('.cselect').onchange=()=>window.toggleSel(w,row);
   row.querySelector('.folder-work-title').onclick=()=>openDetail(w);
-  row.querySelector('.folder-work-play').onclick=()=>localPlayable(w)?playWork(w):openSource(w);
+  row.querySelector('.folder-work-play').hidden=!!w.emptyFile;
+  row.querySelector('.folder-work-play').onclick=()=>playWork(w);
   row.querySelector('.cdots').onclick=event=>window.openCardMenu(w,event.currentTarget);
   if(window.syncSelectionNode)window.syncSelectionNode(row);
   return row;
 }
 function renderFolders(){
   const grid=document.getElementById('grid');unobserveArts(grid);grid.innerHTML='';grid.style.display='none';
+  const ex=document.getElementById('explorer');ex.style.display='none';ex.innerHTML='';
   const fd=document.getElementById('folders');unobserveArts(fd);fd.style.display='';
   const focused=document.activeElement?.id==='creatorSearch',position=focused?document.activeElement.selectionStart:null;
   fd.innerHTML='<div class="folder-tools"></div><nav class="folder-crumbs" aria-label="Folder path"></nav><div class="folder-summary" role="status"></div><div class="folder-list"></div>';
@@ -1678,7 +1820,8 @@ function renderFolders(){
     const win=pageWindow(creators,CREATOR_PAGE,BATCH);CREATOR_PAGE=win.page;
     summary.textContent=creators.length+' matching creators · open one to browse its folders and works';
     for(const name of win.items){const button=document.createElement('button');button.type='button';button.className='folder-entry';button.dataset.creator=name;
-      button.innerHTML=`<span aria-hidden="true">📁</span><span class="folder-entry-name">${esc(name)}</span><span class="folder-entry-meta">${BROWSE_CREATORS.get(name).length} works ›</span>`;
+      button.style.setProperty('--hue',window.sasaSpine?window.sasaSpine(name).hue:350);
+      button.innerHTML=`<span class="folder-spine" aria-hidden="true"></span><span class="folder-entry-name">${esc(name)}</span><span class="folder-entry-meta">${BROWSE_CREATORS.get(name).length} works ›</span>`;
       button.onclick=()=>goFolder(name);list.appendChild(button);}
     if(!win.total)list.innerHTML='<div class="empty">No matching creators. Try another name or clear your filters.</div>';
     tools.querySelector('input').oninput=event=>{CREATOR_QUERY=event.target.value;CREATOR_PAGE=0;renderFolders();};
@@ -1695,7 +1838,7 @@ function renderFolders(){
     summary.textContent=found.node.dirs.size+' folders · '+found.node.works.length+' works here · filters apply';
     for(const entry of win.items){if(entry.work){list.appendChild(buildFolderWork(entry.work));continue;}
       const dir=entry.dir,button=document.createElement('button');button.type='button';button.className='folder-entry';button.dataset.folder=dir.name;
-      button.innerHTML=`<span aria-hidden="true">📁</span><span class="folder-entry-name">${esc(dir.name)}</span><span class="folder-entry-meta">${dir.count} works ›</span>`;
+      button.innerHTML=`<svg class="folder-ico" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.8l2 2.2h8.2A1.5 1.5 0 0 1 21 8.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><span class="folder-entry-name">${esc(dir.name)}</span><span class="folder-entry-meta">${dir.count} works ›</span>`;
       button.onclick=()=>goFolder(FOLDER_CREATOR,FOLDER_PATH.concat(dir.name));list.appendChild(button);}
     if(!win.total)list.innerHTML='<div class="empty">No works here match the current filters. Go up or adjust the filters.</div>';
     renderBrowsePager(win,page=>{FOLDER_PAGE=page;renderFolders();},'items');
@@ -1718,58 +1861,132 @@ function collapseGroups(list){
   }
   return units.map(u=>(u.group&&u.members.length<2)?u.members[0]:u);
 }
-function libraryCardTagsHtml(w){
-  const tagsHtml=[...(w.tags||[])].sort((a,b)=>(DLTAGS.has(b)?1:0)-(DLTAGS.has(a)?1:0)).slice(0,4).map(t=>`<span class="ctag ${tagCls(t)}" data-tag="${esc(t)}">${esc(txTag(t))}</span>`).join('');
-  const trigsHtml=(w.triggers||[]).slice(0,3).map(t=>`<span class="ctag trig" title="${esc(trigLabel(t.c))} — ~${fmtDur(t.s)} detected">${esc(trigLabel(t.c))} ${fmtDur(t.s)}</span>`).join('');
-  return (w.remoteOnly?'<span class="ctag">Source bookmark'+(w.availability&&w.availability!=='public'?' · '+esc(w.availability):'')+'</span>':'')+tagsHtml+trigsHtml;
+function libraryCardTagsHtml(w,detail=false){
+  const bookmark=w.remoteOnly?'<span class="ctag">Source bookmark'+(w.availability&&w.availability!=='public'?' · '+esc(w.availability):'')+'</span>':'';
+  if(!detail&&platOf(w)!=='dlsite')return bookmark;
+  const tags=w.tags||[];
+  const shownTags=detail?tags:[...tags].sort((a,b)=>(DLTAGS.has(b)?1:0)-(DLTAGS.has(a)?1:0)).slice(0,4);
+  const tagsHtml=shownTags.map(t=>`<button type="button" class="ctag ${tagCls(t)}" data-tag="${esc(t)}">${esc(txTag(t))}</button>`).join('');
+  const trigsHtml=detail?(w.triggers||[]).map(t=>`<span class="ctag trig" title="${esc(trigLabel(t.c))} — ~${fmtDur(t.s)} detected">${esc(trigLabel(t.c))} ${fmtDur(t.s)}</span>`).join(''):'';
+  return bookmark+tagsHtml+trigsHtml;
 }
 function patchLibraryCardTags(){
   document.querySelectorAll('.card[data-id]').forEach(card=>{
-    const w=workById(card.dataset.id),tags=card.querySelector('.ctags');if(!w||!tags)return;
+    const w=workById(card.dataset.id),tags=card.querySelector('.ctags');if(!w)return;
+    const summary=card.querySelector('.card-summary');if(summary)summary.innerHTML=cardSummaryHtml(w);
+    if(!tags)return;
     const html=libraryCardTagsHtml(w);if(tags.innerHTML!==html)tags.innerHTML=html;
   });
 }
-function buildCard(w){
+function cardSummaryHtml(w){
+  const review=REV[w.id]?.stars;
+  const genres=platOf(w)==='dlsite'?(w.tags||[]).slice(0,2).map(txTag).join(' · '):'';
+  return (review?`<span class="summary-user" title="Your rating">★ ${Number(review).toFixed(1)} yours</span>`:'')+
+    (w.rating?`<span class="summary-rating" title="DLsite rating">★ ${Number(w.rating).toFixed(1)}</span>`:'')+
+    (genres?`<span class="summary-tags" title="${esc(genres)}">${esc(genres)}</span>`:'');
+}
+function subtitleChips(w,members){
+  const langs=SUB_LANGS.filter(lang=>members?members.some(member=>hasSubtitle(member,lang)):hasSubtitle(w,lang));
+  if(!langs.length)return '';
+  return `<div class="sub-chips" role="group" aria-label="Subtitle languages" title="Subtitles: ${langs.join(', ').toUpperCase()}">${langs.map(l=>l.toUpperCase()).join('<s> · </s>')}</div>`;
+}
+function cardMetaHtml(w){
+  const creator=w.creator||'',date=w.date||dateOf(w);
+  const latin=window.sasaSpine?window.sasaSpine(creator).latin:'';   // the obi shows the rest
+  const filterHref=window.realmUrl?window.realmUrl('/library?q='+encodeURIComponent('creator:"'+creator+'"')):'/library?q='+encodeURIComponent('creator:"'+creator+'"');
+  return `<div class="card-meta"><a class="ccreator" href="${esc(filterHref)}" title="${esc(creator)} — filter to their works">
+    <span class="creator-name">${latin&&latin!==creator?esc(latin)+`<span class="cn-jp">${esc(creator.slice(latin.length))}</span>`:esc(creator)}</span></a>${date?`<span class="cdate">${esc(date)}</span>`:''}</div>`;
+}
+function coverDuration(seconds){
+  const time=window.sasaRuntime(seconds);
+  return time?`<span class="dur-badge">${time}</span>`:'';
+}
+// Some local files have no audio-index row yet. Only read metadata for visible
+// cards, sharing results across shelves without touching the playback element.
+const runtimeCache=new Map(),runtimeQueue=new Set(),runtimePending=new Map();
+const runtimeObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(entry.isIntersecting)runtimeQueue.add(entry.target);
+    else runtimeQueue.delete(entry.target);
+  }
+  readVisibleRuntimes();
+});
+function readVisibleRuntimes(){
+  for(const art of runtimeQueue){
+    if(runtimePending.size>=2)break;
+    runtimeQueue.delete(art);runtimeObserver.unobserve(art);
+    if(!art.isConnected)continue;
+    const id=art._w.id;
+    if(runtimePending.has(id)){runtimePending.get(id).push(art);continue;}
+    if(runtimeCache.has(id)){art.insertAdjacentHTML('beforeend',coverDuration(runtimeCache.get(id)));continue;}
+    const media=document.createElement('audio');
+    runtimePending.set(id,[art]);
+    const timer=setTimeout(()=>finish(0),10000);
+    function finish(seconds){
+      clearTimeout(timer);media.onloadedmetadata=media.onerror=null;
+      media.removeAttribute('src');media.load();
+      const badge=coverDuration(seconds);
+      if(badge)runtimeCache.set(id,seconds);
+      for(const target of runtimePending.get(id)){
+        if(badge&&target.isConnected)target.insertAdjacentHTML('beforeend',badge);
+      }
+      runtimePending.delete(id);readVisibleRuntimes();
+    }
+    media.preload='metadata';media.onloadedmetadata=()=>finish(media.duration);
+    media.onerror=()=>finish(0);media.src='/audio?id='+encodeURIComponent(id);
+  }
+}
+function cardExtraHtml(w,rev){
+  return `<div class="card-extra">
+    ${w.rating?`<div class="crating"><span class="cstars">${stars(w.rating)}</span><span class="crate-val">${w.rating.toFixed(1)}</span>${w.dlCount?`<span class="cdl">${(w.dlCount/1000).toFixed(1)}k</span>`:''}</div>`:''}
+    ${rev&&rev.stars?`<div class="crating myr"><span class="cstars">${stars(rev.stars)}</span><span class="crate-val">${rev.stars.toFixed(1)}</span></div>`:''}
+    <div class="ctags">${libraryCardTagsHtml(w)}</div>
+    <a class="cwiki" href="/wiki#${encodeURIComponent(w.creator)}/${encodeURIComponent(w.base)}" onclick="event.stopPropagation()">&#128214; wiki</a></div>`;
+}
+function buildCard(w,inGrid=false){
   const card=document.createElement('div');card.className='card'+(w.pending?' pending':'')+(w.hidden?' whid':'');card.dataset.id=w.id;
-  const ratingHtml=w.rating?`<div class="crating"><span class="cstars">${stars(w.rating)}</span><span class="crate-val">${w.rating.toFixed(1)}</span>${w.dlCount?`<span class="cdl">${(w.dlCount/1000).toFixed(1)}k</span>`:''}</div>`:'';
   const prog=PROG[w.id],rev=REV[w.id];
   const pct=prog&&prog.dur?Math.max(0,Math.min(100,prog.pct*100)):0;
   const finished=!!(prog&&prog.finished);
   const liked=!!(rev&&rev.liked);
-  const myStarsHtml=rev&&rev.stars?`<div class="crating myr"><span class="cstars">${stars(rev.stars)}</span><span class="crate-val">${rev.stars.toFixed(1)}</span></div>`:'';
   card.innerHTML=`<div class="art">
-    <canvas width="320" height="320"></canvas>
+    <canvas width="320" height="200"></canvas>
     <img class="thumb" alt="" decoding="async">
     <input type="checkbox" class="cselect" aria-label="Select ${esc(titleOf(w))}">
-    <div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
-    <button class="cheart${liked?' on':''}" title="like" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="${liked?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-6.7-4.35-9.3-8.1C1 10.2 1.7 6.6 4.6 5.1c2.2-1.15 4.6-.4 6 1.4l1.4 1.8 1.4-1.8c1.4-1.8 3.8-2.55 6-1.4 2.9 1.5 3.6 5.1 1.9 7.8C18.7 16.65 12 21 12 21z"/></svg></button>
+    <button type="button" class="play" aria-label="Play ${esc(titleOf(w))}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="cheart${liked?' on':''}" title="Like" aria-pressed="${liked}"><svg viewBox="0 0 24 24" fill="${liked?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-6.7-4.35-9.3-8.1C1 10.2 1.7 6.6 4.6 5.1c2.2-1.15 4.6-.4 6 1.4l1.4 1.8 1.4-1.8c1.4-1.8 3.8-2.55 6-1.4 2.9 1.5 3.6 5.1 1.9 7.8C18.7 16.65 12 21 12 21z"/></svg></button>
     <button class="cdots" title="options" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>
     ${/* R18/R15 card badge HIDDEN 2026-07-02 -- asmr_radar.py rating heuristic over-triggers broadly
          (75-100% "r18" across most creators); see the renderRadar() comment for the full note. */''}
-    ${w.pending?'<span class="pend-badge">新 · processing</span>':''}
+    ${w.pending&&!w.emptyFile?'<span class="pend-badge">新 · processing</span>':''}
     ${finished?'<span class="done-badge" title="finished">&#10003;</span>':''}
-    ${w.dur?`<span class="dur-badge">${fmtDur(w.dur)}</span>`:''}
+    ${window.sasaObi?window.sasaObi(w.creator,subtitleChips(w)):subtitleChips(w)}
+    ${w.emptyFile?'<span class="dur-badge">Empty file</span>':coverDuration(w.dur||prog?.dur||runtimeCache.get(w.id))}
     <div class="cprogbar" style="display:${pct>0?'':'none'}"><div class="cprogfill" style="width:${pct}%"></div></div></div>
   <div class="cinfo">
-    <a class="ccreator" href="/wiki#${encodeURIComponent(w.creator)}" title="${esc(w.creator)} — click for a quick profile, or open wiki">${esc(w.creator)}</a>
-    <div class="ctitle">${esc(titleOf(w))}</div>
-    ${dateOf(w)?`<div class="cdate">${esc(dateOf(w))}</div>`:''}
-    ${ratingHtml}${myStarsHtml}
-    <div class="ctags">${libraryCardTagsHtml(w)}</div>
-    <a class="cwiki" href="/wiki#${encodeURIComponent(w.creator)}/${encodeURIComponent(w.base)}" onclick="event.stopPropagation()">&#128214; wiki</a>
+    <button type="button" class="ctitle">${esc(titleOf(w))}</button>
+    ${cardMetaHtml(w)}
+    <div class="card-summary">${cardSummaryHtml(w)}</div>
+    ${inGrid?cardExtraHtml(w,rev):''}
   </div>`;
   const art=card.querySelector('.art');art._w=w;
+  if(localPlayable(w)&&!art.querySelector('.dur-badge'))runtimeObserver.observe(art);
   if(localPlayable(w))art.appendChild(layerButton(w,'on-cover'));
-  else{const source=document.createElement('button');source.className='layer-action on-cover';source.textContent='Open source ↗';
+  else if(w.emptyFile)art.querySelector('.play').style.display='none';
+  else{const source=document.createElement('button');source.className='layer-action on-cover source-action';source.textContent='Open source ↗';
     source.onclick=e=>{e.stopPropagation();openSource(w);};art.appendChild(source);card.querySelector('.play').style.display='none';}
-  art.addEventListener('click',()=>{if(document.body.classList.contains('manage')){window.toggleSel(w,card);return;}playWork(w);});
+  art.addEventListener('click',e=>{
+    if(document.body.classList.contains('manage'))window.toggleSel(w,card);
+    else if(e.target.closest('.play')||!matchMedia('(hover:none)').matches)playWork(w);
+    else openDetail(w);
+  });
   card._selectionIds=[w.id];
   card.querySelector('.cselect').addEventListener('click',e=>e.stopPropagation());
   card.querySelector('.cselect').addEventListener('change',()=>window.toggleSel(w,card));
   if(window.syncSelectionNode)window.syncSelectionNode(card);
   card.querySelector('.cheart').addEventListener('click',e=>{e.stopPropagation();saveReview(w.id,{liked:!(REV[w.id]&&REV[w.id].liked)});});
   card.querySelector('.cdots').addEventListener('click',e=>{e.stopPropagation();window.openCardMenu(w,e.currentTarget);});
-  card.querySelector('.ccreator').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.openCreatorBox(w,e.currentTarget);});
+  card.querySelector('.ccreator').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setCreatorFilter(w.creator);window.scrollTo({top:0,behavior:'smooth'});});
   card.querySelector('.cinfo').addEventListener('click',e=>{if(e.target.closest('.ctag,.cwiki,.ccreator'))return;openDetail(w);});
   return card;
 }
@@ -1788,11 +2005,14 @@ function markCardProgress(id){
 function markCardReview(id){
   document.querySelectorAll(`.card[data-id="${CSS.escape(id)}"]`).forEach(card=>{
     const r=REV[id]||{};
+    const summary=card.querySelector('.card-summary'),work=workById(id);
+    if(summary&&work)summary.innerHTML=cardSummaryHtml(work);
     const h=card.querySelector('.cheart');
-    if(h){h.classList.toggle('on',!!r.liked);h.querySelector('svg').setAttribute('fill',r.liked?'currentColor':'none');}
+    if(h){h.classList.toggle('on',!!r.liked);h.setAttribute('aria-pressed',!!r.liked);h.querySelector('svg').setAttribute('fill',r.liked?'currentColor':'none');}
     let rating=card.querySelector('.crating.myr');
     if(r.stars){
-      if(!rating){rating=document.createElement('div');rating.className='crating myr';card.querySelector('.ctags').before(rating);}
+      if(!rating){const tags=card.querySelector('.ctags');if(!tags)return;
+        rating=document.createElement('div');rating.className='crating myr';tags.before(rating);}
       const html=`<span class="cstars">${stars(r.stars)}</span><span class="crate-val">${Number(r.stars).toFixed(1)}</span>`;
       if(rating.innerHTML!==html)rating.innerHTML=html;
     }else if(rating)rating.remove();
@@ -1803,7 +2023,8 @@ function markCardReview(id){
    exactly like a grid card, plus a remaining-time line and its own dismiss (doesn't delete the
    saved position -- just hides the shelf entry, so it's not a "give up on this work" action). ---- */
 function renderContinueShelf(){
-  const el=$('continueShelf'),row=$('continueRow');if(!el||!row||!ALL.length)return;
+  const el=$('continueShelf'),row=$('continueRow');if(!el||!row)return;
+  if(!ALL.length||anyFilterActive()){unobserveArts(row);row.innerHTML='';el.style.display='none';return;}
   const entries=Object.keys(PROG).map(id=>({id,p:PROG[id]}))
     .filter(x=>x.p&&!x.p.finished&&!x.p.hidden&&x.p.sec>5)
     .sort((a,b)=>(b.p.updated||0)-(a.p.updated||0))
@@ -1815,7 +2036,7 @@ function renderContinueShelf(){
     const card=buildCard(w);card.classList.add('shelfcard');
     const rem=p.dur?Math.max(0,p.dur-p.sec):0;
     const meta=document.createElement('div');meta.className='shelf-remain';meta.textContent=fmtT(rem)+' left';
-    card.querySelector('.cinfo').appendChild(meta);
+    card.querySelector('.art').appendChild(meta);
     const x=document.createElement('button');x.className='shelf-dismiss';x.title='remove from this shelf';x.innerHTML='&times;';
     x.addEventListener('click',e=>{e.stopPropagation();dismissProgress(id);});
     card.querySelector('.art').appendChild(x);
@@ -1840,7 +2061,7 @@ function dismissProgress(id){
 function anyFilterActive(){
   const raw=document.getElementById('q')?document.getElementById('q').value.trim():'';
   const facetsActive=Object.keys(INC).some(d=>INC[d].size||EXC[d].size);
-  return !!(raw||facetsActive||activeSrc||VIBEIDS||FOLDERS||SOURCE_PLAYLIST);
+  return !!(raw||facetsActive||activeSrc||VIBEIDS||FOLDERS||SOURCE_PLAYLIST||window.SHOWHIDDEN||LIB_VIEW==='explorer');
 }
 function fillShelfRow(rowId,shelfId,works){
   const el=$(shelfId),row=$(rowId);if(!el||!row)return;
@@ -1857,7 +2078,7 @@ function renderHomeShelves(){
     ['listenAgainShelf','discoverShelf','recentShelf'].forEach(id=>{const el=$(id);if(el){unobserveArts(el);el.querySelector('.shelf-row').innerHTML='';el.style.display='none';}});
     return;
   }
-  const visible=ALL.filter(w=>!w.hidden);
+  const visible=ALL.filter(w=>!w.hidden&&!w.emptyFile);
   // Listen again: finished works, most-recently-finished first.
   const again=Object.keys(PROG).filter(id=>PROG[id]&&PROG[id].finished).sort((a,b)=>(PROG[b].updated||0)-(PROG[a].updated||0))
     .map(workById).filter(w=>w&&!w.hidden).slice(0,20);
@@ -1886,19 +2107,23 @@ if(_discoverRerollBtn)_discoverRerollBtn.addEventListener('click',e=>{e.stopProp
 function buildGroupCard(u){
   const rep=u.rep;
   const card=document.createElement('div');card.className='card grp'+(rep.pending?' pending':'');card.dataset.grp=u.grp;
+  if(window.sasaSpine)card.style.setProperty('--hue',window.sasaSpine(rep.creator).hue);   // the stacked cases behind
   const label=u.kind==='album'?`album · ${u.members.length} tracks`:`${u.members.length} versions`;
   const gt=u.gtitle||titleOf(rep);
   const total=u.kind==='album'?u.members.reduce((s,w)=>s+(w.dur||0),0):rep.dur;   // product cards sum every member's duration, not just rep's
   card.innerHTML=`<div class="art">
-    <canvas width="320" height="320"></canvas>
+    <canvas width="320" height="200"></canvas>
     <img class="thumb" alt="" decoding="async">
-    <div class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+    <button type="button" class="play" aria-label="Open ${esc(gt)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
     <span class="grp-badge">${u.kind==='album'?'&#9636;':'&#10063;'} ${u.members.length}</span>
-    ${total?`<span class="dur-badge">${fmtDur(total)}</span>`:''}</div>
+    ${window.sasaObi?window.sasaObi(rep.creator,subtitleChips(rep,u.members)):subtitleChips(rep,u.members)}
+    ${coverDuration(total)}</div>
   <div class="cinfo">
-    <a class="ccreator" href="/wiki#${encodeURIComponent(rep.creator)}" title="${esc(rep.creator)} — click for a quick profile, or open wiki">${esc(rep.creator)}</a>
-    <div class="ctitle">${esc(gt)}</div>
-    <div class="ctags"><span class="ctag grp-count">${label}</span></div>
+    <button type="button" class="ctitle">${esc(gt)}</button>
+    ${cardMetaHtml(rep)}
+    <div class="card-summary">${cardSummaryHtml(rep)}</div>
+    <div class="card-extra">
+      <div class="ctags"><span class="ctag grp-count">${label}</span></div></div>
   </div>`;
   const art=card.querySelector('.art');art._w=rep;
   const openThis=()=>{if(u.pkey&&window.openProduct)window.openProduct(u.pkey);else window.openGroup&&window.openGroup(u.grp);};
@@ -1909,7 +2134,7 @@ function buildGroupCard(u){
   menu.onclick=event=>{event.stopPropagation();window.openGroupCardMenu(u,menu,openThis);};art.appendChild(menu);
   if(window.syncSelectionNode)window.syncSelectionNode(card);
   art.addEventListener('click',()=>{if(document.body.classList.contains('manage'))window.toggleSelectionIds(card._selectionIds);else openThis();});
-  card.querySelector('.ccreator').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.openCreatorBox(rep,e.currentTarget);});
+  card.querySelector('.ccreator').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setCreatorFilter(rep.creator);window.scrollTo({top:0,behavior:'smooth'});});
   card.querySelector('.cinfo').addEventListener('click',e=>{if(e.target.closest('.ccreator'))return;openThis();});
   return card;
 }
@@ -1921,7 +2146,7 @@ function renderGridPage(){
   const arts=[];
   const win=pageWindow(ORDERED,GRID_PAGE,BATCH);GRID_PAGE=win.page;
   for(const w of win.items){
-    const card=w.group?buildGroupCard(w):buildCard(w);
+    const card=w.group?buildGroupCard(w):buildCard(w,true);
     arts.push(card.querySelector('.art'));
     frag.appendChild(card);
   }
@@ -1966,6 +2191,48 @@ function facetLabel(dim,val){
   if(dim==='tag')return txTag(val);
   return val;
 }
+// "filtered to one creator" header: shows the byline target prominently, keeps the wiki
+// profile one click away, and lets you re-open the creator box without touching a card.
+function creatorFilterLink(name){
+  const q=encodeURIComponent('creator:"'+name+'"');
+  return (window.realmUrl?window.realmUrl('/library?q='+q):'/library?q='+q);
+}
+function renderFilterHeader(matches){
+  const fh=document.getElementById('filterHead');if(!fh)return;
+  const onlyCreator=INC.creator.size===1&&!EXC.creator.size?[...INC.creator][0]:'';
+  if(!onlyCreator){fh.hidden=true;fh.innerHTML='';return;}
+  const works=ALL.filter(w=>w.creator===onlyCreator&&!!w.hidden===!!window.SHOWHIDDEN);
+  const n=works.length,prof='/wiki#'+encodeURIComponent(onlyCreator);
+  const initial=String.fromCodePoint(onlyCreator.trim().codePointAt(0)||9834);
+  const durations=works.map(w=>w.dur||PROG[w.id]?.dur||runtimeCache.get(w.id)).filter(d=>Number.isFinite(d)&&d>0);
+  const total=Math.round(durations.reduce((sum,d)=>sum+d,0));
+  const length=[Math.floor(total/3600)+'h',Math.floor(total%3600/60)+'m',total%60+'s'].filter(x=>!x.startsWith('0')).join(' ');
+  const time=length?' · '+length+(durations.length<n?' indexed':''):'';
+  fh.innerHTML=`<span class="fhportrait" aria-hidden="true">${esc(initial)}<img alt=""></span>
+    <div class="fhbody"><div class="fhc"><b>${esc(onlyCreator)}</b><span hidden> · </span>${n} work${n===1?'':'s'}${time}</div>
+      <p class="fhbio"></p></div>
+    <div class="fhactions"><a class="fhprofile" href="${esc(window.realmUrl?window.realmUrl(prof):prof)}">Wiki profile →</a>
+      ${matches.length<n?'<button type="button" class="fhall">Show all works</button>':''}
+      <button class="fhbox" type="button">Info</button>
+      <button type="button" class="fhclear">All creators</button></div>`;
+  fh.querySelector('.fhportrait').style.setProperty('--hue',window.sasaSpine?.(onlyCreator).hue??350);
+  const portrait=fh.querySelector('img');
+  portrait.onerror=()=>{portrait.onerror=()=>portrait.remove();portrait.src='/wikimg?id='+encodeURIComponent(onlyCreator);};
+  portrait.src='/pfp?creator='+encodeURIComponent(onlyCreator)+'&realm='+(window.SASA_REALM||'core');
+  const bio=fh.querySelector('.fhbio');
+  loadCreatorBio(onlyCreator).then(text=>{if(text&&bio.isConnected)bio.textContent=text;});
+  fh.querySelector('.fhbox').onclick=e=>{e.stopPropagation();window.openCreatorBox({creator:onlyCreator},e.currentTarget);};
+  fh.querySelector('.fhclear').onclick=()=>removeFacetValue('creator',onlyCreator);
+  const all=fh.querySelector('.fhall');
+  if(all)all.onclick=()=>showOnlyCreator(onlyCreator);
+  fh.hidden=false;
+}
+function showOnlyCreator(creator){
+  VIBEIDS=null;closeMoments();
+  applyParamsToState(new URLSearchParams({inc_creator:creator}));
+  syncQuickFilterVisuals();renderSrcBar();renderActiveFilter();render();syncURL(true);
+  revealCreatorResults();
+}
 function replaceSelect(dim,val){
   const solo=INC[dim].size===1&&INC[dim].has(val)&&!EXC[dim].size;
   INC[dim].clear();EXC[dim].clear();
@@ -1994,6 +2261,7 @@ function clearAllFacets(){Object.keys(INC).forEach(d=>{INC[d].clear();EXC[d].cle
 // on the pill bar means exactly that -- a blank slate, not just the sidebar's own dimensions.
 function clearAllFilters(){
   Object.keys(INC).forEach(d=>{INC[d].clear();EXC[d].clear();});
+  selectSourcePlaylist('');
   activeSrc='';VIBEIDS=null;closeMoments();
   const q=document.getElementById('q');if(q)q.value='';
   syncQuickFilterVisuals();renderActiveFilter();renderSrcBar();render();
@@ -2026,7 +2294,7 @@ function renderActiveFilter(){
   if(activeSrc)pills.push({dim:'src',val:activeSrc,neg:false});
   if(VIBEIDS)pills.push({dim:'vibe',val:'search',neg:false});
   af.innerHTML=pills.map(p=>{
-    const prefix=p.dim==='src'?'Source':p.dim==='vibe'?'Vibe':DIM_PREFIX[p.dim];
+    const prefix=p.dim==='src'?'Source':p.dim==='vibe'?'Vibe':p.dim==='creator'?'creator':DIM_PREFIX[p.dim];
     const label=p.dim==='src'?platLabel(p.val):p.dim==='vibe'?'semantic search':facetLabel(p.dim,p.val);
     return `<button class="afpill${p.neg?' neg':''}" data-dim="${esc(p.dim)}" data-val="${esc(p.val)}" title="clear filter">${esc(prefix)}: ${p.neg?'not ':''}${esc(label)} <span>×</span></button>`;
   }).join('')+(pills.length>1?'<button class="afclear" id="afclearall">Clear all</button>':'');
@@ -2069,13 +2337,18 @@ function syncURL(push){
   if(push)history.pushState({sasaFilters:1},'',url);
   else history.replaceState({sasaFilters:1},'',url);
 }
+function selectSourcePlaylist(id){
+  SOURCE_PLAYLIST=id;
+  if(id)SORT='playlist';
+  else if(SORT==='playlist')SORT='new';
+  const sourceSelect=document.getElementById('sourcePlaylist');
+  if(sourceSelect){sourceSelect.value=id;sourceSelect.dispatchEvent(new Event('playlist-sync'));}
+}
 function applyParamsToState(params){
   FOLDERS=params.get('view')==='folders';FOLDER_CREATOR=params.get('folderCreator')||'';
   FOLDER_PATH=(params.get('folderPath')||'').split('/').filter(Boolean);FOLDER_TREE=null;FOLDER_PAGE=0;
   const folderToggle=document.getElementById('foldersToggle');folderToggle.classList.toggle('on',FOLDERS);folderToggle.setAttribute('aria-pressed',String(FOLDERS));
-  SOURCE_PLAYLIST=params.get('sourcePlaylist')||'';
-  if(SOURCE_PLAYLIST)SORT='playlist';
-  const sourceSelect=document.getElementById('sourcePlaylist');if(sourceSelect)sourceSelect.value=SOURCE_PLAYLIST;
+  selectSourcePlaylist(params.get('sourcePlaylist')||'');
   FACET_DIMS.forEach(d=>{INC[d].clear();EXC[d].clear();});
   activeSrc='';
   const q=document.getElementById('q');if(q)q.value=params.get('q')||'';
@@ -2084,6 +2357,23 @@ function applyParamsToState(params){
     (params.get('inc_'+d)||'').split('␟').filter(Boolean).forEach(v=>INC[d].add(v));
     (params.get('exc_'+d)||'').split('␟').filter(Boolean).forEach(v=>EXC[d].add(v));
   });
+  // /library?q=creator:"…" deep links arrive through the search box, whose creator: flag is a
+  // SUBSTRING match (w.creator.includes). Promote a single creator token into the exact INC
+  // facet so the chip, header and exact matching all light up; strip it from #q so the chip's
+  // "×" returns to everything instead of re-applying the substring. INC.creator already set by
+  // inc_creator (or another URL form) takes precedence.
+  const qEl=document.getElementById('q');
+  if(qEl&&!INC.creator.size){
+    const qRaw=params.get('q')||'';
+    if(parseQuery(qRaw).flags.creator.length===1){
+      const m=qRaw.match(/creator:("[^"]*"|\S+)/i);
+      if(m){
+        let creator=m[1];
+        if(creator.charAt(0)==='"'&&creator.charAt(creator.length-1)==='"'&&creator.length>1)creator=creator.slice(1,-1);
+        if(creator){INC.creator.add(creator);qEl.value=qRaw.replace(m[0],'').trim();}
+      }
+    }
+  }
 }
 function loadFromURL(){
   const params=new URLSearchParams(location.search);
@@ -2141,23 +2431,13 @@ function buildSug(){const dl=document.getElementById('searchsug');if(!dl)return;
   const $=id=>document.getElementById(id);
   const post=(p,b)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
   const st=document.createElement('style');st.textContent=`
-    .meta-strip{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
     .mgmt-tools{margin-left:auto;display:flex;gap:7px;align-items:center}
-    .mgbtn{font:600 10px var(--mono);letter-spacing:.04em;padding:6px 11px;border-radius:14px;background:transparent;border:1px solid var(--line);color:var(--muted);cursor:pointer;transition:.16s var(--ease);white-space:nowrap}
-    .mgbtn:hover{color:var(--txt);border-color:var(--line2);background:var(--a04)}
-    .mgbtn.on{color:#fff;background:var(--pk);border-color:var(--pk)}
-    .mgbtn i{font-style:normal;opacity:.7;margin-left:3px}
-    .cselect{position:absolute;top:8px;left:8px;z-index:6;width:26px;height:26px;margin:0;accent-color:var(--pk);cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.5)}
-    .cselect:focus-visible{outline:3px solid var(--pk2);outline-offset:3px}
-    body.manage .card{cursor:pointer}
-    .card.sel{outline:2px solid var(--pk);outline-offset:1px;border-radius:12px}
-    .card.whid .art{opacity:.5;filter:grayscale(.5)}
-    .card.whid .art::after{content:"hidden";position:absolute;top:8px;right:8px;font:600 9px var(--mono);background:rgba(0,0,0,.6);color:#fff;padding:2px 7px;border-radius:5px;z-index:4}
     .actbar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(160%);z-index:120;display:flex;align-items:center;gap:9px;background:var(--surf);border:1px solid var(--line2);border-radius:14px;padding:9px 12px;box-shadow:0 12px 40px rgba(0,0,0,.5);transition:transform .3s var(--ease)}
     .actbar.on{transform:translateX(-50%) translateY(0)}
-    .actbar .n{font:700 12px var(--mono);color:var(--pk);padding:0 3px}
+    .actbar:not(.on){box-shadow:none}
+    .actbar .n{font:700 12px var(--data);color:var(--pk);padding:0 3px}
     .actbar .lbl{font:11px var(--mono);color:var(--muted)}
-    .actbar button{font:600 11px var(--mono);padding:8px 13px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--txt);cursor:pointer;transition:.15s}
+    .actbar button{font:600 11px var(--play);padding:8px 13px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--txt);cursor:pointer;transition:.15s}
     .actbar button:hover{background:var(--a08)}
     .actbar .del{color:#ff7a7a;border-color:rgba(241,90,95,.4)}.actbar .del:hover{background:rgba(241,90,95,.12)}
     .actbar .promote{color:#fff;background:var(--pk);border-color:var(--pk)}.actbar .promote:hover{filter:brightness(1.1);background:var(--pk)}
@@ -2271,11 +2551,6 @@ function buildSug(){const dl=document.getElementById('searchsug');if(!dl)return;
     await post('/library/purge',{all:true});await refresh();await openTrash();});
   /* ---- group drawer: expand a collapsed album / versions card to its members (play · hide · trash) ---- */
   const gst=document.createElement('style');gst.textContent=`
-    /* "stacked" look via a card-level box-shadow only -- never touches the cover (canvas/thumb) layout */
-    .card.grp{box-shadow:4px 4px 0 -1px var(--surf2),4px 4px 0 0 var(--line),8px 8px 0 -1px var(--surf2),8px 8px 0 0 var(--line)}
-    .card.grp:hover{box-shadow:4px 4px 0 -1px var(--surf2),4px 4px 0 0 var(--pk3),8px 8px 0 -1px var(--surf2),8px 8px 0 0 var(--pk3)}
-    .grp-badge{position:absolute;top:8px;right:45px;z-index:3;font:700 10px var(--mono);background:rgba(0,0,0,.62);color:#fff;padding:3px 8px;border-radius:7px;letter-spacing:.03em;backdrop-filter:blur(2px)}
-    .ctag.grp-count{background:var(--pk3);color:var(--pk2);border:none}
     .gmodal{background:var(--surf);border:1px solid var(--line2);border-radius:16px;width:min(600px,94vw);max-height:82vh;display:flex;flex-direction:column;overflow:hidden}
     .gmodal .gh{padding:15px 18px;border-bottom:1px solid var(--line)}
     .gmodal .gt1{font:700 15px var(--disp);display:flex;align-items:center;gap:8px}
@@ -2287,7 +2562,7 @@ function buildSug(){const dl=document.getElementById('searchsug');if(!dl)return;
     .grow .gplay{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--pk2);cursor:pointer;font-size:10px}
     .grow .gplay:hover{background:var(--pk);color:#fff;border-color:var(--pk)}
     .grow .gt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
-    .grow .gd{font:10px var(--mono);color:var(--dim);flex:none}
+    .grow .gd{font:10px var(--data);color:var(--dim);flex:none}
     .grow .ghide,.grow .gdel{flex:none;font:9px var(--mono);text-transform:uppercase;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:transparent;cursor:pointer;color:var(--muted)}
     .grow .ghide:hover{color:var(--txt);background:var(--a08)}
     .grow .gdel{color:#ff7a7a;border-color:rgba(241,90,95,.35)}.grow .gdel:hover{background:rgba(241,90,95,.12)}
@@ -2298,7 +2573,7 @@ function buildSug(){const dl=document.getElementById('searchsug');if(!dl)return;
     .pxt1{font:700 15px var(--disp);line-height:1.35}
     .pxsub{font:11px var(--mono);color:var(--dim);margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
     .pxsub a{color:var(--pk2);text-decoration:none}
-    .pxbtn{font:600 10px var(--mono);padding:6px 11px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer}
+    .pxbtn{font:600 10px var(--play);padding:6px 11px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer}
     .pxbtn:hover{color:var(--txt);background:var(--a04)}
     .pxx{margin-left:auto;cursor:pointer;color:var(--muted);font-size:19px}
     .pxcrumbs{display:flex;gap:2px;align-items:center;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid var(--line);font:11px var(--mono);color:var(--dim)}
@@ -2341,17 +2616,9 @@ function buildSug(){const dl=document.getElementById('searchsug');if(!dl)return;
   };
   /* ---- DLsite product explorer: file-explorer drill-in for one whole product (one RJ code),
      replacing the old "one card per variant subfolder" behavior. Ids already encode the tree:
-     DLsite/Audio/<circle>/<product>/[<sub>/[<sub2>/]]<file> -- no server change needed. The
-     server's per-track mp3/wav dedupe means survivors can straddle format-named dirs (mp3/, WAV/,
-     MP3_SEあり/), so sibling dirs differing ONLY by a format token are MERGED into one node (digits
-     kept in the merge key, so Part1/Part2 never wrongly collapse); dirs that are PURELY a format
-     wrapper (nothing left after stripping the token) are HOISTED out of the path entirely. ---- */
-  function isFormatDir(n){return /mp3|wav|flac|m4a/i.test(n)&&
-    String(n).toLowerCase().replace(/mp3|wav|flac|m4a/g,'').replace(/[0-9【】\[\]（）()_\-\\\/. ]/g,'')==='';}
-  function pxMergeKey(n){return String(n).toLowerCase().replace(/mp3|wav|flac|m4a/g,'')
-    .replace(/[【】\[\]（）()]/g,'').replace(/[_\-. ]+/g,'').trim();}
-  function pxCleanName(n){const c=String(n).replace(/mp3|wav|flac|m4a/gi,'')
-    .replace(/[【】\[\]（）()]/g,'').replace(/^[_\-. ]+|[_\-. ]+$/g,'');return c||n;}
+     DLsite/Audio/<circle>/<product>/[<sub>/[<sub2>/]]<file> -- no server change needed. Its
+     format-token merge/hoist helpers (isFormatDir / pxMergeKey / pxCleanName) live at top level
+     now so the whole-library explorer above shares them. ---- */
   let productTreeCache=null;
   function buildProductTree(pkey){
     if(productTreeCache&&productTreeCache.all===ALL&&productTreeCache.key===pkey)return productTreeCache.value;
@@ -2481,14 +2748,13 @@ loadFromURL();
 function applyLibrarySnapshot(rows,{initial=false}={}){
   const previousIds=new Set(WORK_BY_ID.keys()),added=rows.filter(row=>!previousIds.has(row.id)).length;
   const nextIds=new Set(rows.map(row=>row.id)),removed=[...previousIds].filter(id=>!nextIds.has(id)).length;
-  libraryRefreshMessage=initial?'Library up to date · checks automatically while this page is open.':
+  libraryRefreshMessage=initial?'Library up to date':
     added||removed?'Library updated · '+added+' added, '+removed+' removed.':'Library up to date · checked just now.';
   if(!initial&&sameLibraryMetadata(ALL,rows))return;
   const scrollX=window.scrollX,scrollY=window.scrollY,queue=QUEUE;
   const focused=document.activeElement,focusId=focused?.id;
   const caret=focused&&typeof focused.selectionStart==='number'?[focused.selectionStart,focused.selectionEnd]:null;
   setLibrary(rows);NOART.clear();renderSrcBar();render();buildSug();if(window._mgmtInit)window._mgmtInit();
-  if(typeof renderContinueShelf==='function')renderContinueShelf();
   if(!initial){
     // render() builds the browse queue; a passive catalog update must not change
     // the listener's active standalone queue, drawer, track, seek time or layer.
@@ -2498,6 +2764,8 @@ function applyLibrarySnapshot(rows,{initial=false}={}){
     window.scrollTo({left:scrollX,top:scrollY,behavior:'instant'});
     return;
   }
+  // On a compact screen the filters and mini player can otherwise hide all matching works.
+  if(INC.creator.size===1)revealCreatorResults();
   if(typeof loadManqLocal==='function')loadManqLocal();
   if(typeof loadRadioLocal==='function')loadRadioLocal();
   const pid=new URLSearchParams(location.search).get('play');
@@ -2542,7 +2810,9 @@ function markActive(){
   /* SHELL_NOW consumer #1 (SHELL-SPEC §2.6, slice 4): embedded, curId is null forever by design,
      so the now-playing highlight keys off the shell's replayed state instead. Cosmetic only. */
   const _id=window.SASA_EMBEDDED?(window.SHELL_NOW&&window.SHELL_NOW.id):curId;
-  document.querySelectorAll('.card').forEach(c=>c.classList.toggle('active',c.dataset.id===_id));refreshLayerButtons();}
+  document.querySelectorAll('.card').forEach(c=>c.classList.toggle('active',c.dataset.id===_id));
+  document.querySelectorAll('.xleaf').forEach(c=>c.classList.toggle('on',c.dataset.id===_id));
+  refreshLayerButtons();}
 /* SHELL_NOW consumers #1+#3 wiring (SHELL-SPEC §2.6, slice 4). On track change only -- 'sasa:now'
    arrives at 1 Hz, and re-fetching /progress.json that often would be its own kind of rot. The
    shelf refresh is a RE-FETCH, never a local PROG mutation: there stays exactly one writer. */
@@ -2575,6 +2845,7 @@ function syncMediaSession(w){
 // rewind ladder for smart-resume: the longer you were away, the more context you've likely lost.
 function _resumeRewind(awaySec){return awaySec<300?3:awaySec<3600?15:60;}
 function playWork(w){if(!w)return;
+  if(w.emptyFile){toast('This file is empty. Replace it to enable playback.');return;}
   if(!localPlayable(w)){openSource(w);return;}
   if(window.SASA_EMBEDDED){   // loaded inside app.html's persistent shell -- let it own playback
     // The work's row goes along so the shell can start the audio inside this tap even when its own
@@ -2794,19 +3065,20 @@ function loadSubs(w){
   const revision=++subsRevision;if(subsAbort)subsAbort.abort();subsAbort=new AbortController();
   CUES=[];curCue=-1;transcriptView.reset();window.SasaTools?.resetTranscript();
   CUELOOP=null;if($('fploop'))$('fploop').classList.remove('on');
-  $('trttl').textContent=titleOf(w);$('trlang').textContent='';
+  $('trttl').textContent=titleOf(w);$('trlang').textContent='';$('trgap').textContent='';
   fetch('/subs?id='+encodeURIComponent(w.id),{signal:subsAbort.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{
     if(revision!==subsRevision||w.id!==curId)return;
-    CUES=Array.isArray(d.cues)?d.cues:[];$('trlang').textContent=d.lang||'';
+    CUES=Array.isArray(d.cues)?d.cues:[];$('trlang').textContent=Object.entries(d.src||{}).map(([lane,source])=>lane.toUpperCase()+' '+source).join(' · ');
+    $('trgap').textContent=SasaTranscriptWindow.coverageGap(CUES);
     // Resume at a sentence boundary only while playback is still near the pending target.
     if(window._resumeSnapTarget!=null&&CUES.length){const i=cueIndexAt(window._resumeSnapTarget);
       if(i>=0&&Math.abs(au.currentTime-window._resumeSnapTarget)<5)try{au.currentTime=CUES[i].t0;}catch(e){}
       window._resumeSnapTarget=null;
     }
-    transcriptView.message('No subtitles for this work yet');syncCue();window.SasaTools?.applySearch(false);
+    transcriptView.message(d.why||'Not subtitled yet');syncCue();window.SasaTools?.applySearch(false);
   }).catch(error=>{if(revision===subsRevision&&w.id===curId&&error.name!=='AbortError')transcriptView.message('Could not load subtitles');});
 }
-function syncCue(){const idx=cueIndexAt(au.currentTime);if(idx===curCue)return;curCue=idx;transcriptView.setCurrent(idx);}
+function syncCue(){const idx=SasaTranscriptWindow.activeCueAt(CUES,au.currentTime);if(idx===curCue)return;curCue=idx;transcriptView.setCurrent(idx);}
 function toggleCC(){ccOpen=!ccOpen;$('transcript').classList.toggle('up',ccOpen);$('ccbtn').classList.toggle('on',ccOpen);
   
   document.body.classList.toggle('tr-open',ccOpen);transcriptView.setOpen(ccOpen);
@@ -3299,9 +3571,15 @@ $('fpcc2').addEventListener('click',()=>toggleCC());
 })();
 $('fptracks').addEventListener('click',()=>{tdOpen?closeDrawer():openDrawer();$('fptracks').classList.toggle('on',tdOpen);});
 $('tdclose').addEventListener('click',()=>{closeDrawer();$('fptracks').classList.remove('on');});
-$('fpcr2').addEventListener('click',()=>{const w=QUEUE.find(x=>x.id===curId);if(w)window.sasaNavigate('/wiki#'+encodeURIComponent(w.creator));});
-// mini-player: tapping the cover or the title/creator meta expands to the full player
-$('pcov').addEventListener('click',openFull);$('pti').addEventListener('click',openFull);$('pcr').addEventListener('click',openFull);
+$('pcov').addEventListener('click',openFull);$('pti').addEventListener('click',openFull);
+function showPlayingCreator(){
+  const creator=$('pcr').textContent;
+  if(!creator)return;
+  if(fpOpen)closeFull();
+  showOnlyCreator(creator);
+  window.scrollTo(0,0);
+}
+for(const id of ['pcr','fpcr2'])$(id).addEventListener('click',showPlayingCreator);
 /* ---- Kasane (重ね) audio engine ---------------------------------------------------------------
    ONE AudioContext for the whole page. createMediaElementSource() is ONE-SHOT and irreversible per
    element, so every capture is isolated behind an idempotent ensure*() and nothing is built outside
@@ -3838,7 +4116,7 @@ $('tdgallery').addEventListener('click',()=>{const product=dlsiteProductFor(work
     .shcut-x{margin-left:auto;background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer}
     .shcut-x:hover{color:var(--txt)}
     .shcut-grid{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;padding:16px 18px}
-    .shcut-k{font:700 11px var(--mono);color:var(--pk2);background:var(--pk3);border-radius:6px;padding:3px 8px;white-space:nowrap;justify-self:start}
+    .shcut-k{font:700 11px var(--data);color:var(--pk2);background:var(--pk3);border-radius:6px;padding:3px 8px;white-space:nowrap;justify-self:start}
     .shcut-d{font:12.5px var(--body);color:var(--muted);align-self:center}
     .trbody.blurEN .tce{filter:blur(5px);transition:filter .15s;cursor:pointer}
     .trbody.blurEN .tce:hover{filter:none}`;
@@ -3869,15 +4147,24 @@ function modal(id,on){document.getElementById(id).classList.toggle('show',on);}
 function fillDetail(w){DETW=w;
   let layer=$('dlayer');if(!layer){layer=layerButton(w);layer.id='dlayer';$('dplay').after(layer);}
   layer.dataset.layerId=w.id;layer.onclick=e=>{e.preventDefault();e.stopPropagation();kasStart(DETW);};updateLayerButton(layer,w);
-  $('dplay').textContent=localPlayable(w)?'▶ Play':'Open source ↗';
-  $('dcr').innerHTML='<a class="dcrlink" href="/wiki#'+encodeURIComponent(w.creator)+'">'+esc(w.creator)+'</a>';
+  layer.hidden=!!w.emptyFile;
+  $('dplay').disabled=!!w.emptyFile;
+  $('dplay').textContent=w.emptyFile?'Empty file':localPlayable(w)?'▶ Play':'Open source ↗';
+  const dprofHref=window.realmUrl?window.realmUrl('/wiki#'+encodeURIComponent(w.creator)):'/wiki#'+encodeURIComponent(w.creator);
+  $('dcr').innerHTML='<a class="dcrlink" href="'+esc(creatorFilterLink(w.creator))+'" title="filter to '+esc(w.creator)+'\'s works">'+esc(w.creator)+'</a>'
+    +'<button class="dinfo-btn" type="button" title="creator info" aria-label="creator info">◌</button>'
+    +'<a class="dprof" href="'+esc(dprofHref)+'" title="open wiki profile">Profile →</a>';
+  $('dcr').querySelector('.dcrlink').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setCreatorFilter(w.creator);modal('detail',false);window.scrollTo({top:0,behavior:'smooth'});});
+  $('dcr').querySelector('.dcrlink').addEventListener('auxclick',e=>e.stopPropagation());
+  $('dcr').querySelector('.dinfo-btn').addEventListener('click',e=>{e.stopPropagation();window.openCreatorBox(w,e.currentTarget);});
+  $('dcr').querySelector('.dprof').addEventListener('click',e=>{e.stopPropagation();if(typeof window.sasaNavigate==='function'){e.preventDefault();window.sasaNavigate(dprofHref);}});
   $('dti').textContent=titleOf(w);
   $('dja').textContent=(w.ja&&w.ja!==titleOf(w))?w.ja:'';
   $('ddesc').textContent=txDesc(w);renderRadar(w);
   if(w.rating){$('drating').style.display='flex';$('dstars').textContent=stars(w.rating);$('drval').textContent=w.rating.toFixed(1);$('drdl').textContent=w.dlCount?(w.dlCount>=1000?(w.dlCount/1000).toFixed(1)+'k dl':''):'';}
   else{$('drating').style.display='none';}
-  $('dtags').innerHTML=(w.tags||[]).map(t=>`<span class="ctag ${tagCls(t)}" data-tag="${esc(t)}">${esc(txTag(t))}</span>`).join('');
-  $('dtags').querySelectorAll('.ctag').forEach(t=>t.onclick=()=>{setTag(t.getAttribute('data-tag'));modal('detail',false);window.scrollTo({top:0,behavior:'smooth'});});
+  $('dtags').innerHTML=(w.dur?`<span class="dur-badge">${fmtDur(w.dur)}</span>`:'')+libraryCardTagsHtml(w,true);
+  $('dtags').querySelectorAll('[data-tag]').forEach(t=>t.onclick=()=>{setTag(t.dataset.tag);modal('detail',false);window.scrollTo({top:0,behavior:'smooth'});});
   {const di=$('dcovimg');di.classList.remove('on');cover($('dcov'),w);   // repaint the placeholder for THIS creator first -- the canvas otherwise keeps the previous work's art until the new thumb lands
    if(w.thumb){di.onload=()=>di.classList.add('on');di.onerror=null;di.src=w.thumb;}else{di.onload=null;di.removeAttribute('src');}}
   $('dwiki').href='/wiki#'+encodeURIComponent(w.creator)+'/'+encodeURIComponent(w.base);
@@ -4071,6 +4358,7 @@ const SPL_FIELDS=[
   {k:'creator',label:'Creator',ops:['eq','contains'],val:'text'},
   {k:'source',label:'Source',ops:['eq'],val:'select',opts:['dlsite','youtube','twitcasting','openrec','ci-en','fanbox','mellow-fan']},
   {k:'tag',label:'Tag / genre',ops:['has','nothas'],val:'text'},
+  {k:'sub',label:'Subtitles',ops:['has','nothas'],val:'select',opts:[...SUB_LANGS,'none']},
   {k:'duration',label:'Duration (min)',ops:['lt','lte','gt','gte'],val:'number',mul:60},
   {k:'rating',label:'My rating (★)',ops:['eq','gte','lte'],val:'number'},
   {k:'liked',label:'Liked',ops:['eq'],val:'select',opts:['true','false']},
@@ -4085,6 +4373,7 @@ function splFieldValue(w,field,ledger){
     case'creator':return w.creator||'';
     case'source':return platOf(w);
     case'tag':return w.tags||[];
+    case'sub':return w.subs?.length?w.subs:['none'];
     case'duration':return(w.dur==null||w.dur===0)?null:w.dur;   // null (not 0) for unknown -- 305/1672 works have no computed duration yet, and treating "unknown" as "0 seconds" made them dominate every "under N min" filter and sort first ascending
     case'rating':return rev.stars||0;
     case'liked':return!!rev.liked;
@@ -4244,12 +4533,6 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
    a creator picked from a card menu, a hot box, or the sidebar behaves identically everywhere. ---- */
 (function(){
   const st=document.createElement('style');st.textContent=`
-    .cdots{position:absolute;top:8px;right:8px;z-index:5;width:30px;height:30px;border-radius:7px;
-      border:none;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;
-      cursor:pointer;opacity:.75;transition:.15s var(--ease);padding:0}
-    .cdots svg{width:14px;height:14px}
-    .cdots:hover{opacity:1;background:var(--pk)}
-    body.manage .cdots{display:none}
     .cardmenu,.creatorbox{position:fixed;z-index:250;background:var(--surf);border:1px solid var(--line2);
       border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.5);padding:8px;display:none;
       max-height:min(70vh,480px);overflow:auto}
@@ -4275,7 +4558,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
     .cbxbio{font:13px/1.55 var(--body);color:var(--muted);padding:0 0 12px}
     .cbxbio.empty{font-style:italic;color:var(--dim)}
     .cbxact{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .cbxfilter{font:600 11px var(--mono);padding:8px 13px;border-radius:9px;border:1px solid var(--line2);
+    .cbxfilter{font:600 11px var(--play);padding:8px 13px;border-radius:9px;border:1px solid var(--line2);
       background:transparent;color:var(--txt);cursor:pointer;transition:.15s}
     .cbxfilter:hover{border-color:var(--pk);color:var(--pk2)}
     .cbxfilter.on{background:var(--pk);border-color:var(--pk);color:#fff}
@@ -4292,6 +4575,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
       background:var(--surf);border-right:1px solid var(--line2);box-shadow:0 0 44px rgba(0,0,0,.5);
       transform:translateX(-100%);transition:transform .28s var(--ease);display:flex;flex-direction:column}
     .fsidebar.show{transform:translateX(0)}
+    .fsidebar:not(.show){box-shadow:none}
     .fsidehead{display:flex;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line);
       font:700 14px var(--disp);color:var(--txt);flex:none}
     .fsidex{margin-left:auto;background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer}
@@ -4310,7 +4594,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
     .fsrow.exc .fsdot{background:var(--blue);border-color:var(--blue)}
     .fsrow.exc .fsdot::after{content:'';position:absolute;left:2px;right:2px;top:5px;height:1.5px;background:#fff}
     .fslabel{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .fscount{font:10px var(--mono);color:var(--dim)}
+    .fscount{font:10px var(--data);color:var(--dim)}
     .fsrow.on .fscount{color:var(--pk2)}
     .fsrow.exc .fscount{color:var(--blue)}
     .fsrow.zero{opacity:.4}
@@ -4327,7 +4611,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
     .fssaved{padding:12px 14px;border-bottom:1px solid var(--line);flex:none}
     .sfchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
     .sfchip{display:inline-flex;align-items:center;gap:5px;background:var(--pk3);color:var(--pk2);
-      border-radius:14px;padding:4px 6px 4px 11px;font:11px var(--mono);cursor:pointer}
+      border-radius:14px;padding:4px 6px 4px 11px;font:11px var(--play);cursor:pointer}
     .sfchip b{font-weight:400;opacity:.7;padding:0 3px}
     .sfchip b:hover{opacity:1}
     .sfsave{background:transparent;border:1px dashed var(--line2);border-radius:6px;color:var(--muted);
@@ -4354,12 +4638,9 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
 
   /* ---- creator hot box: bio pulled from the same wiki data the /wiki page already writes,
      excerpted to a single paragraph -- no new backend, no duplicated research pipeline. ---- */
-  let WIKIROSTER=null;
-  fetch('/wiki.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
-    WIKIROSTER={};
-    (Array.isArray(d)?d:[]).forEach(c=>{if(c&&c.creator)WIKIROSTER[c.creator]={profile:!!c.profile};});
-  }).catch(()=>{WIKIROSTER=WIKIROSTER||{};});
-  const WBIO={};
+  const wikiProfiles=fetch('/wiki.json',{cache:'no-store'}).then(r=>r.json())
+    .then(d=>new Set((Array.isArray(d)?d:[]).filter(c=>c?.profile).map(c=>c.creator))).catch(()=>new Set());
+  const bios=new Map();
   function bioExcerpt(md){
     if(!md)return'';
     // NOT fence-aware on purpose: the local AI's profiles routinely leave the ```markdown fence around
@@ -4384,12 +4665,12 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
     if(para.length>230)para=para.slice(0,228).replace(/\s+\S*$/,'')+'…';
     return para;
   }
-  function loadCreatorBio(name){
-    if(name in WBIO)return Promise.resolve(WBIO[name]);
-    if(!(WIKIROSTER&&WIKIROSTER[name]&&WIKIROSTER[name].profile)){WBIO[name]=null;return Promise.resolve(null);}
-    return fetch('/wikinote?id='+encodeURIComponent(name+'/_profile.md')).then(r=>r.ok?r.text():null)
-      .then(t=>{const ex=t?bioExcerpt(t):null;WBIO[name]=ex;return ex;}).catch(()=>{WBIO[name]=null;return null;});
-  }
+  window.loadCreatorBio=async function(name){
+    if(!(await wikiProfiles).has(name))return null;
+    if(!bios.has(name))bios.set(name,fetch('/wikinote?id='+encodeURIComponent(name+'/_profile.md'))
+      .then(r=>r.ok?r.text():null).then(bioExcerpt).catch(()=>null));
+    return bios.get(name);
+  };
   const cbox=document.createElement('div');cbox.className='creatorbox';document.body.appendChild(cbox);
   function closeCreatorBox(){cbox.classList.remove('show');}
   window.openCreatorBox=function(w,anchor){
@@ -4433,7 +4714,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
     const canLayer=layerEligible
       && (!window.SASA_EMBEDDED || (window.SASA_SHELL && SASA_SHELL.has('kasane')));
     const layerState=layerAction(w);
-    cmenu.innerHTML=`${localPlayable(w)?'<button data-act="next">▶ Play next</button><button data-act="last">＋ Add to queue <small>(play last)</small></button>':'<button data-act="source">Open source ↗</button>'}
+    cmenu.innerHTML=`${localPlayable(w)?'<button data-act="next">▶ Play next</button><button data-act="last">＋ Add to queue <small>(play last)</small></button>':w.emptyFile?'':'<button data-act="source">Open source ↗</button>'}
       <button data-act="addpl">＋ Add to playlist</button>
       ${localPlayable(w)?'<button data-act="radio">📻 '+'Start vibe radio'+'</button>':''}
       ${layerEligible?(canLayer?'<button data-act="layer" '+(layerState.disabled?'disabled':'')+'>'+esc(layerState.label==='Add layer'?'Add as layer':layerState.label==='Replace B'?'Replace Layer B':layerState.label)+'</button>'
@@ -4441,6 +4722,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
       <button data-act="rate">★ Rate…</button>
       <button data-act="replay"${st==='replay'?' class="on"':''}>🔁 ${st==='replay'?'Unmark replay':'Mark for replay'}</button>
       <button data-act="postpone"${st==='postponed'?' class="on"':''}>⏸ ${st==='postponed'?'Unpostpone':'Postpone'}</button>
+      <button data-act="like">${REV[w.id]?.liked?'Unlike':'Like'}</button>
       <button data-act="filter">⌗ Filter to ${esc(w.creator)}</button>
       <button data-act="aioutputs">◇ Compare AI outputs</button>
       <button data-act="wiki">📖 Open wiki page</button>
@@ -4458,6 +4740,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
       else if(act==='rate')cardMenuRateSub(w);
       else if(act==='replay'){saveReview(w.id,{state:st==='replay'?'':'replay'});closeCardMenu();}
       else if(act==='postpone'){saveReview(w.id,{state:st==='postponed'?'':'postponed'});closeCardMenu();}
+      else if(act==='like'){saveReview(w.id,{liked:!REV[w.id]?.liked});closeCardMenu(true);}
       else if(act==='filter'){setCreatorFilter(w.creator);closeCardMenu();window.scrollTo({top:0,behavior:'smooth'});}
       else if(act==='trash'){closeCardMenu();window.trashLibraryWorks([w.id]);}
       else if(act==='hidebookmark'){closeCardMenu();window.hideLibraryBookmark(w);}
@@ -4495,7 +4778,7 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cmenu.classList.contains('show')){e.preventDefault();closeCardMenu(true);}});
 
   document.addEventListener('click',e=>{
-    if(cbox.classList.contains('show')&&!cbox.contains(e.target)&&!e.target.closest('.ccreator'))closeCreatorBox();
+    if(cbox.classList.contains('show')&&!cbox.contains(e.target)&&!e.target.closest('.ccreator,.fhbox,.dinfo-btn'))closeCreatorBox();
     if(cmenu.classList.contains('show')&&!cmenu.contains(e.target)&&!e.target.closest('.cdots'))closeCardMenu();
   });
 
@@ -4505,14 +4788,14 @@ $('splNewBtn').onclick=()=>splOpenBuilder(null);
      every other active filter, not a static library-wide tally. ---- */
   const filterctl=document.querySelector('.filterctl');
   const ftoggle=document.createElement('button');
-  ftoggle.className='tagtoggle';ftoggle.type='button';ftoggle.innerHTML='▤ Filters <b>▾</b>';
+  ftoggle.className='tagtoggle';ftoggle.type='button';ftoggle.innerHTML='Filters <b>▾</b>';
   if(filterctl)filterctl.insertBefore(ftoggle,filterctl.firstChild);
 
   // vibe radio: starts an endless station from whatever's currently in view (QUEUE, the same list
   // render() just filtered/sorted); a second click stops it. .on styling mirrors .fsrow/.tdrow.on.
   const rtoggle=document.createElement('button');
   rtoggle.className='tagtoggle radio-badge';rtoggle.type='button';rtoggle.title='start an endless vibe-similar station from the current view';
-  rtoggle.innerHTML='📻 Radio';
+  rtoggle.textContent='Radio';
   rtoggle.addEventListener('click',()=>toggleVibeRadioFromFilter());
   // Keep radio discoverable while its engine remains in the classic player.
   rtoggle.title='Start or stop vibe radio';
@@ -4688,6 +4971,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){modal('detail',fals
   const select=bar.querySelector('select'),note=bar.querySelector('#sourcePlaylistNote');
   function info(){const p=SOURCE_PLAYLISTS.find(p=>p.id===SOURCE_PLAYLIST);note.textContent=p?'Saved metadata · '+(p.status||'saved'):(SOURCE_PLAYLIST?'Saved playlist not found. Choose another collection.':'');bar.querySelector('#sourcePlaylistOrder').disabled=!SOURCE_PLAYLIST;}
   select.onchange=()=>{SOURCE_PLAYLIST=select.value;SORT=SOURCE_PLAYLIST?'playlist':'new';info();render();syncURL(true);};
+  select.addEventListener('playlist-sync',info);
   bar.querySelector('#sourcePlaylistOrder').onclick=()=>{SORT='playlist';render();};
   fetch('/sandbox/playlists.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(data=>{
     const rows=Array.isArray(data)?data:(data.playlists||[]);SOURCE_PLAYLISTS=Array.isArray(rows)?rows:Object.values(rows);
@@ -4697,7 +4981,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){modal('detail',fals
 })();
 
 /* Standalone recovery uses the same tools UI; embedded pages never mount a second owner. */
-if(!window.SASA_EMBEDDED){window.SasaTools=SasaPlayerTools.mount({audio:au,work:()=>workById(curId),cues:()=>CUES,transcript:transcriptView,title:titleOf,format:hhmmss,notice:toast,
+if(!window.SASA_EMBEDDED){window.SasaTools=SasaPlayerTools.mount({audio:au,openPage:path=>{if(!window.open(path.replace('/gallery','/gallery?shell=0'),'_blank'))toast('The browser blocked the new tab. The pictures are under Gallery in the menu.');},work:()=>workById(curId),cues:()=>CUES,transcript:transcriptView,title:titleOf,format:hhmmss,notice:toast,
  seek:t=>{if(Number.isFinite(au.duration))au.currentTime=Math.max(0,Math.min(au.duration,t));},toggle:()=>$('pp').click(),openTranscript:()=>{if(!ccOpen)toggleCC();},
  loopChanged:state=>{CUELOOP=state;},eqPresets:EQ_PRESETS,getEQ:()=>eqName,setEQ:name=>{applyEq(name);return name==='Standard'||!!EQF;},
  radioState:()=>RADIO,startRadio:startVibeRadio,stopRadio:()=>stopVibeRadio(true),

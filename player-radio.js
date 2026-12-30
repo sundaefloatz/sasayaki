@@ -24,6 +24,11 @@
       const valid=ids.filter(id=>works.some(w=>w.id===id&&playable(w)));
       manual=manual.filter(id=>!valid.includes(id));manual=front?[...valid,...manual]:[...manual,...valid];changed();
     }
+    function replaceQueue(ids){
+      if(!state)return;
+      const available=new Set(options.works().filter(playable).map(w=>w.id));
+      manual=ids.filter(id=>available.has(id));changed();
+    }
     function next(){
       if(!state)return null;
       let next=null;
@@ -36,7 +41,7 @@
       if(!next){stop();return null;}
       state.anchorKey=key(next);state.playedIds.push(next.id);state.playedIds=state.playedIds.slice(-40);changed();return next;
     }
-    return {start,stop,next,queue,snapshot,hasCandidates:work=>!!(work&&candidates(key(work)).length)};
+    return {start,stop,next,queue,replaceQueue,snapshot,hasCandidates:work=>!!(work&&candidates(key(work)).length)};
   }
   if(typeof module!=='undefined'&&module.exports)module.exports={create};else root.SasaRadio={create};
 })(typeof window==='undefined'?globalThis:window);

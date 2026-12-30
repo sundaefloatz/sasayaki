@@ -372,6 +372,7 @@ function Render-Html($s, $roll, $eta) {
 }
 
 # ---------- live server mode (-Serve): no page reload, smooth in-place updates ----------
+# The ops dashboard: was served at "/" until 2026-12-08 (root -> home); kept at /dashboard, in the TECHNICAL nav group.
 $ServeShell = @'
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1970,7 +1971,7 @@ function Get-Library {
     $now = [Environment]::TickCount64
     $generation = Get-CatalogGeneration
     $signature = Get-CatalogSignature -Generation $generation
-    if ($script:LibCache -and $script:LibAt -and $signature -eq $script:LibSignature -and [math]::Abs($now - $script:LibAt) -lt 300000) { return $script:LibCache }
+    if ($script:LibCache -and $script:LibAt -and $signature -eq $script:LibSignature -and [math]::Abs($now - $script:LibAt) -lt 360000) { return $script:LibCache }
     $wiki = Get-AppWikiRoot
     $aip = Join-Path $wiki 'audio_index.json'; $ttp = Join-Path $wiki 'title_translations.json'
     $ai = $null; $tt = $null
@@ -2004,6 +2005,10 @@ function Get-Library {
         throw 'Library inventory unavailable'
     }
     $works = [System.Collections.Generic.List[object]]::new()
+    # LIB-6: container ("scratch") folders named in settings.json are collections, not creators.
+    # Resolve the real creator inside them (shared resolver; see catalog_cache.ps1). Only the
+    # displayed/grouped creator changes -- ids/derived keys/subs stay keyed to the real folder.
+    $containers = @(Get-ContainerList)
     if ($ai) {
         foreach ($p in $ai.PSObject.Properties) {
             $v = $p.Value
@@ -2027,7 +2032,8 @@ function Get-Library {
             # for 1117 of 1124 dated works, i.e. it really is arrival time here, not the upload date.
             $addedTs = $null
             if ($v._sig -and "$($v._sig)" -match ':(\d+)$') { $addedTs = [long]$Matches[1] }
-            $row = [ordered]@{ id = $p.Name; creator = $v.creator; base = $base; ja = $base
+            $cid = Resolve-WorkCreator -Id "$($p.Name)" -Containers $containers -Meta $v
+            $row = [ordered]@{ id = $p.Name; creator = $cid.creator; creatorSrc = $cid.creatorSrc; base = $base; ja = $base
                     title = $(if ($en) { $en } else { $base }); tags = $wtags
                     rms = $v.rmsDb; width = $v.stereoWidthDb; silence = $v.silenceRatio; dur = $v.durationSec
                     lrbal = $v.lrBalanceDb; ch = $v.channels; added = $addedTs
@@ -2051,29 +2057,94 @@ function Get-Library {
     # and pending format twins use the same representative selection below.
     $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($w in $works) { [void]$seen.Add("$($w.id)".Replace('\', '/')) }
+    # Reuse library_stats.py's versioned ffprobe cache for pending works, including
+    # album members that browsers can't probe. Never probe media in the HTTP handler.
+    # Python file stamps are nanoseconds. FileInfo stores ticks of 100 ns.
+    $durations = [System.Collections.Generic.Dictionary[string,double]]::new([StringComparer]::Ordinal)
+    $durationPath = Join-Path $wiki '.durations.json'
+    if (Test-Path -LiteralPath $durationPath) {
+        try {
+            $cache = Get-Content -LiteralPath $durationPath -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+            foreach ($item in $cache.GetEnumerator()) {
+                if ($item.Key -notmatch '^(.+\|\d+)\|(\d+)\d{2}$') { continue }
+                $key = $Matches[1].Replace('\','/') + '|' + $Matches[2]
+                if (($item.Value -is [double] -or $item.Value -is [long]) -and $item.Value -gt 0 -and [double]::IsFinite($item.Value)) {
+                    $durations[$key] = $item.Value
+                }
+            }
+        } catch { $durations.Clear() }
+    }
     foreach ($entry in $coreInventory.GetEnumerator()) {
         $rel = $entry.Key; $f = $entry.Value
         if (-not $seen.Add($rel)) { continue }
         $b = [IO.Path]::GetFileNameWithoutExtension($f.Name)
-        $creator = ($rel -split '/')[0]
-        $row = [ordered]@{ id = $rel; creator = $creator; base = $b; ja = $b; title = $b
-                tags = @(); pending = $true
+        $cid = Resolve-WorkCreator -Id $rel -Containers $containers
+        # Pending rows have no audio-index _sig to read `added` from, so derive it from the file's
+        # own LastWriteTimeUtc (epoch seconds) -- same basis as analyze_audio.py's "<size>:<mtime>"
+        # _sig (os.path.getmtime = UTC). Snapshot-inventory values are plain {Name,Extension,
+        # FullName} objects (stat FullName); walk-path values are FileInfo (LastWriteTimeUtc already
+        # stat'd). No stamp when neither is present -> the row stays undated and sorts last.
+        $info = if ($f -is [IO.FileInfo]) { $f } else { [IO.FileInfo]::new($f.FullName) }
+        $addedTs = if ($info.Exists) { [DateTimeOffset]::new($info.LastWriteTimeUtc).ToUnixTimeSeconds() }
+        $row = [ordered]@{ id = $rel; creator = $cid.creator; creatorSrc = $cid.creatorSrc; base = $b; ja = $b; title = $b
+                tags = @(); pending = $true; added = $addedTs
                 kind = $(if ($script:VidExt -contains $f.Extension.ToLower()) { 'video' } else { 'audio' })
                 thumb = '/thumb?id=' + [uri]::EscapeDataString($rel) }
+        if ($info.Exists) {
+            $ticks = $info.LastWriteTimeUtc.Ticks - [DateTime]::UnixEpoch.Ticks
+            $key = "$($info.FullName.Replace('\','/'))|$($info.Length)|$ticks"
+            if ($info.Length -eq 0) { $row.emptyFile = $true; $row.canPlay = $false }
+            elseif ($durations.ContainsKey($key)) { $row.dur = $durations[$key] }
+        }
         if (Test-DLsiteAudioId $rel) { $row.platform = 'dlsite' }
         $works.Add($row)
     }
     # --- DLsite lossy/lossless dedupe: a product usually ships the SAME tracks as mp3 + wav
     # (SEありmp3/SEありwav, 【mp3】X/【wav】X, MP3\01_x/wav\01_x ...). Treat each such pair as ONE
     # track: group by product + variant path with format tokens/punctuation stripped + basename, and keep
-    # the variant that HAS derived subs (that's where the pipeline transcribed), tiebreak mp3.
+    # the variant that has subtitles, tiebreak mp3.
     # SEあり/SEなし, 音声のみ, 左右反転, language dirs (English/Chinese) survive normalization as
     # distinct groups — those are different content, not format dupes. Nothing is deleted on disk.
     if ($works.Count) {
         $derivedRoot = Join-Path (Get-AppDataRoot) 'derived'
+        $langsByKey = @{}
+        $tierStems = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $derivedPattern = '^(?:(official|claude|rseg)\.)?(ja|en|zh|ko)\.srt$'
+        $siblingPattern = '^(.+)\.(ja|en|zh|ko)\.srt$'
+        $rootIsDLsite = $Root.Contains('DLsite')
+        function Get-SiblingMediaStems($stem) {
+            $stem  # Plain sidecar for this exact stem, even if it ends in a tier.
+            if ($stem -match '^(.+)\.(official|claude|rseg)$' -and
+                ($Matches[2] -eq 'official' -or (-not $rootIsDLsite -and -not $stem.Contains('DLsite')))) {
+                $Matches[1]
+            }
+        }
+        function Add-SubtitleLanguage($key, $lang) {
+            if (-not $langsByKey.ContainsKey($key)) { $langsByKey[$key] = [System.Collections.Generic.HashSet[string]]::new() }
+            [void]$langsByKey[$key].Add($lang.ToLowerInvariant())
+        }
+        function Get-WorkSubtitleLanguages($w) {
+            $derivedKey = Get-DerivedKey $w.id
+            $mediaKey = [IO.Path]::ChangeExtension($w.id.Replace('\', '/'), [NullString]::Value)
+            if ($snapshot) {
+                if ($derived = $langsByKey["derived:$derivedKey"]) { $derived }
+                if ($shipped = $langsByKey["media:$mediaKey"]) { $shipped }
+            } else {
+                foreach ($srt in Get-ChildItem -LiteralPath (Join-Path $derivedRoot $derivedKey) -File -Filter '*.srt' -ErrorAction SilentlyContinue) {
+                    if ($srt.Name -match $derivedPattern) { $Matches[2].ToLowerInvariant() }
+                }
+                $prefix = $mediaKey.Substring(0, $mediaKey.LastIndexOf('/') + 1)
+                foreach ($srt in Get-ChildItem -LiteralPath (Join-Path $Root $prefix) -File -Filter '*.srt' -ErrorAction SilentlyContinue) {
+                    if ($srt.Name -match $siblingPattern -and $mediaKey -in (Get-SiblingMediaStems "$prefix$($Matches[1])")) { $Matches[2].ToLowerInvariant() }
+                }
+            }
+        }
         $groups = [ordered]@{}
         $keep = [System.Collections.Generic.List[object]]::new()
         foreach ($w in $works) {
+            if ($snapshot -and $w.base -in 'official','claude','rseg') {
+                [void]$tierStems.Add([IO.Path]::ChangeExtension($w.id.Replace('\', '/'), [NullString]::Value))
+            }
             if (Test-DLsiteAudioId $w.id) {
                 # DLsite ships the same tracks as mp3+wav under format-named folders (【mp3】X/【wav】X, MP3\/wav\...);
                 # normalize the dir (strip format tokens + digits/punct) so those collapse.
@@ -2099,21 +2170,45 @@ function Get-Library {
             if (-not $groups.Contains($gk)) { $groups[$gk] = [System.Collections.Generic.List[object]]::new() }
             $groups[$gk].Add($w)
         }
+        foreach ($rel in $snapshot.subtitles) {
+            $path = $rel.Replace('\', '/')
+            $slash = $path.LastIndexOf('/')
+            if ($slash -lt 0) { continue }
+            $dir = $path.Substring(0, $slash)
+            $name = [IO.Path]::GetFileName($path)
+            if ($name -match $derivedPattern) {
+                $tier = $Matches[1]; $lang = $Matches[2]
+                # A track literally named "official" can ship an identically named sidecar.
+                # Only that ambiguous case needs a filesystem lookup in the snapshot path.
+                if ($tier -and $tierStems.Contains("$dir/$tier") -and [IO.File]::Exists((Join-Path $Root $path))) {
+                    Add-SubtitleLanguage "media:$dir/$tier" $lang
+                    if (-not [IO.File]::Exists((Join-Path $derivedRoot $path))) { continue }
+                }
+                Add-SubtitleLanguage "derived:$dir" $lang
+            } elseif ($name -match $siblingPattern) {
+                $lang = $Matches[2]
+                foreach ($stem in (Get-SiblingMediaStems "$dir/$($Matches[1])")) {
+                    Add-SubtitleLanguage "media:$stem" $lang
+                }
+            }
+        }
         foreach ($g in $groups.Values) {
-            if ($g.Count -eq 1) { $keep.Add($g[0]); continue }
-            $best = $null
+            if ($g.Count -eq 1 -and $g[0].pending) { $keep.Add($g[0]); continue }
             # Preserve analyzed metadata when a newly imported format twin has no
             # subtitles. Within the same analysis tier, mp3 stays the stable default.
-            $ordered = @($g | Sort-Object @{ Expression = { [int][bool]$_.pending } }, @{ Expression = { if ($_.id -match '(?i)\.mp3$') { 0 } else { 1 } } }, @{ Expression = { "$($_.id)" } })
-            foreach ($w in $ordered) {   # prefer the variant with derived subs
-                $segs = Split-WorkId $w.id
-                $derivedKey = ($segs[0..($segs.Count - 2)] -join '/') + '/' + $w.base
-                $dd = Join-Path $derivedRoot $derivedKey
-                $hasSubs = if ($snapshot) { $snapshot.subtitles.Contains($derivedKey + '/ja.srt') -or $snapshot.subtitles.Contains($derivedKey + '/en.srt') }
-                           else { (Test-Path -LiteralPath (Join-Path $dd 'ja.srt')) -or (Test-Path -LiteralPath (Join-Path $dd 'en.srt')) }
-                if ($hasSubs) { $best = $w; break }
+            $ordered = $g
+            if ($g.Count -gt 1) {
+                $ordered = @($g | Sort-Object @{ Expression = { [int][bool]$_.pending } }, @{ Expression = { if ($_.id -match '(?i)\.mp3$') { 0 } else { 1 } } }, @{ Expression = { "$($_.id)" } })
             }
-            if (-not $best) { $best = $ordered[0] }
+            $best = $ordered[0]
+            foreach ($w in $ordered) {
+                $langs = @(Get-WorkSubtitleLanguages $w | Sort-Object -Unique)
+                if ($langs.Count) {
+                    $best = $w
+                    if (-not $w.pending) { $w.subs = $langs }
+                    break
+                }
+            }
             $keep.Add($best)
         }
         $works = $keep
@@ -2258,21 +2353,24 @@ function Get-SandboxLibrary {
             $srt = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
             $ensrt = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
             $picks = [ordered]@{}   # base -> audio file
+            $mtime = @{}            # base -> LastWriteTimeUtc, arrival stamp for the `added` sort
             foreach ($f in (Get-ChildItem -LiteralPath $ch.FullName -File -ErrorAction Stop)) {
                 $n = $f.Name
                 if ($n -like '*.ja.srt') { [void]$srt.Add($n.Substring(0, $n.Length - 7)); continue }
                 if ($n -like '*.en.srt') { [void]$ensrt.Add($n.Substring(0, $n.Length - 7)); continue }
                 if ($audio -contains $f.Extension.ToLower()) {
                     $b = [IO.Path]::GetFileNameWithoutExtension($n)
-                    if (-not $picks.Contains($b)) { $picks[$b] = $f.Name }   # first audio wins per basename
+                    if (-not $picks.Contains($b)) { $picks[$b] = $f.Name; $mtime[$b] = $f.LastWriteTimeUtc }   # first audio wins per basename
                 }
             }
             foreach ($b in $picks.Keys) {
                 $rel = '_data/' + $rt.leaf + '/' + $ch.Name + '/' + $picks[$b]
                 $dm = [regex]::Match([string]$b, '^\s*(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})')
                 $dt = $(if ($dm.Success) { "$($dm.Groups[1].Value)-$($dm.Groups[2].Value)-$($dm.Groups[3].Value)" } else { $null })
+                $addedTs = $(if ($mtime.ContainsKey($b)) { [long][DateTimeOffset]::new([DateTime]$mtime[$b]).ToUnixTimeSeconds() } else { $null })
                 $works.Add([ordered]@{ id = $rel; creator = $ch.Name; base = $b; ja = $b
                         title = $b; tags = @($(if ($sbxTags.ContainsKey($rel)) { $sbxTags[$rel] } else { @() })); sandbox = $true; date = $dt; platform = $rt.plat
+                        added = $addedTs
                         kind = $(if ($script:VidExt -contains [IO.Path]::GetExtension($picks[$b]).ToLower()) { 'video' } else { 'audio' })
                         hasJa = $srt.Contains($b); hasEn = $ensrt.Contains($b)
                         thumb = '/thumb?id=' + [uri]::EscapeDataString($rel) })
@@ -2851,7 +2949,7 @@ function Send-AudioFile {
         $buf = New-Object byte[] 131072
         $remaining = $count; $out = $res.OutputStream
         while ($remaining -gt 0) {
-            $n = $fs.Read($buf, 0, [int][math]::Min($buf.Length, $remaining))
+            $n = $fs.Read($buf, 0, [int][math]::Min([int64]$buf.Length, $remaining))
             if ($n -le 0) { break }
             $out.Write($buf, 0, $n)       # may throw if the client seeks/aborts — caught below
             $remaining -= $n
@@ -3238,6 +3336,7 @@ $script:SettingsDefaults = [ordered]@{
     languages     = 'ja,en,zh,ko'   # core lanes; unknown audio languages quarantine (task #61)
     navLayout     = 'topbar'        # 'topbar' | 'sidebar' -- read by realm.js once nav unification (#102) lands
     watchPlaylistUrl = ''           # owner-curated YouTube playlist relayed into the sandbox (playlist_relay.py); blank = disabled
+    containers    = @()             # LIB-6: top-level folder names that are collections, not creators (e.g. "Sample Collection")
 }
 
 . (Join-Path $PSScriptRoot 'model_discovery.ps1')
@@ -3257,7 +3356,10 @@ function Get-SettingsJson {
     @{ settings = $merged
        defaults = $script:SettingsDefaults
        facts    = [ordered]@{ libraryRoot = $root; dataRoot = (Get-AppDataRoot)
-                              settingsFile = (Get-SettingsPath); ollamaModels = $models } } | ConvertTo-Json -Depth 5
+                              settingsFile = (Get-SettingsPath); ollamaModels = $models
+                              # LIB-6: folders that look like collections ("treat as container?").
+                              # Advisory only -- Settings shows them; nothing is applied silently.
+                              containerSuggestions = @(Get-ContainerSuggestions) } } | ConvertTo-Json -Depth 5
 }
 
 function Save-Settings($o) {
@@ -3279,9 +3381,17 @@ function Save-Settings($o) {
                 $v = ([string]$v).Trim()
                 if ($v -and ($v -notmatch '^https?://' -or $v -notmatch 'youtu')) { continue }
             }
+            'containers' {
+                # LIB-6: an ARRAY of top-level folder names (the only non-string setting). Blank
+                # entries and path separators are dropped so it stays a plain folder-name list.
+                $list = @()
+                if ($v -is [array]) { $list = @($v | ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -notmatch '[\\/]' }) }
+                $v = @($list | Select-Object -Unique)
+            }
             default         { $v = ([string]$v).Trim(); if (-not $v) { continue } }
         }
-        if (-not $saved.ContainsKey($p.Name) -or "$($saved[$p.Name])" -ne "$v") { $changed += $p.Name }
+        $unchanged = $saved.ContainsKey($p.Name) -and ((@($saved[$p.Name]) -join '|') -eq (@($v) -join '|'))
+        if (-not $unchanged) { $changed += $p.Name }
         $saved[$p.Name] = $v
     }
     try {
@@ -3973,11 +4083,21 @@ function Start-Server {
                 elseif ($path -eq '/library') { $body = Get-CachedHtml 'library.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/home') { $body = Get-CachedHtml 'home.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/app') { $body = Get-CachedHtml 'app.html'; $res.ContentType = 'text/html; charset=utf-8' }
-                elseif ($path -in @('/player-engine.js','/player-shell.js','/shell-navigation.js','/player.css','/player-tools.js','/player-tools.css','/player-radio.js','/creator-art-cache.js','/transcript-window.js','/search-suggestions.js','/ai-outputs.js','/ai-outputs.css','/comparison-profiles.js','/catalog-refresh.js')) {
+                elseif ($path -in @('/player-engine.js','/player-shell.js','/shell-navigation.js','/player.css','/player-tools.js','/player-tools.css','/player-radio.js','/player-queue.js','/player-queue.css','/creator-art-cache.js','/transcript-window.js','/search-suggestions.js','/ai-outputs.js','/ai-outputs.css','/sasa-theme.css','/comparison-profiles.js','/catalog-refresh.js')) {
                     $asset = Join-Path $PSScriptRoot $path.TrimStart('/')
                     if (Test-Path -LiteralPath $asset) { $body = Get-Content -LiteralPath $asset -Raw }
                     else { $res.StatusCode = 404; $body = '' }
                     $res.ContentType = if ($path.EndsWith('.css')) { 'text/css; charset=utf-8' } else { 'text/javascript; charset=utf-8' }
+                }
+                elseif ($path -match '^/fonts/([A-Za-z0-9][A-Za-z0-9_-]*\.(ttf|otf|woff2?))$') {
+                    # self-hosted webfonts for sasa-theme.css: a bare file name from the app's fonts folder only
+                    $fontName = $Matches[1]; $fontExt = $Matches[2].ToLower()
+                    $fontFile = Join-Path (Join-Path $PSScriptRoot 'fonts') $fontName
+                    if (Test-Path -LiteralPath $fontFile -PathType Leaf) {
+                        $ct = switch ($fontExt) { 'ttf' { 'font/ttf' }; 'otf' { 'font/otf' }; 'woff' { 'font/woff' }; default { 'font/woff2' } }
+                        try { $b = [IO.File]::ReadAllBytes($fontFile); $res.ContentType = $ct; $res.Headers.Add('Cache-Control', 'max-age=604800'); $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length) } catch {}
+                    } else { $res.StatusCode = 404 }
+                    $handled = $true
                 }
                 elseif ($path -eq '/wiki.json') { $body = $(if ($ctx.Request.QueryString['realm'] -eq 'sandbox') { Get-SandboxWikiIndex } else { Get-WikiIndex }); $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/wikinote') { $body = Get-WikiNote $ctx.Request.QueryString['id']; if ($null -eq $body) { $res.StatusCode = 404; $body = '# not found' } else { $keepCache = $true }; $res.ContentType = 'text/markdown; charset=utf-8' }
@@ -4034,8 +4154,36 @@ function Start-Server {
                     } else { $res.StatusCode = 404 }
                     $handled = $true
                 }
+                elseif ($path -eq '/gallery.json' -or $path -eq '/galimg') {
+                    # pictures that came with the works (built by gallery_build.py into _wiki\<creator>\): /gallery.json = everything, for
+                    # the /gallery page, and it starts a look for new pictures; /gallery.json?creator= = that creator's manifest,
+                    # /galimg = one preview (_t) or web-sized (_v) picture. The creator is ONE folder name and the picture a 12-hex
+                    # id plus _t|_v, so nothing a caller sends can name another path; the library's full-size originals are never served.
+                    $cn = "$($ctx.Request.QueryString['creator'])"
+                    $gdir = $null
+                    if ($cn -and $cn -notmatch '[\\/:]|\.\.' -and $cn -notmatch '^[._]') { $gdir = Join-Path (Get-AppWikiRoot) $cn }
+                    if ($path -eq '/gallery.json' -and -not $cn) {
+                        $building = Start-GalleryBuild
+                        $gi = Join-Path (Get-AppWikiRoot) '_gallery_index.json'
+                        $gj = if (Test-Path -LiteralPath $gi -PathType Leaf) { Get-Content -LiteralPath $gi -Raw } else { 'null' }
+                        $body = '{"building":' + $(if ($building) { 'true' } else { 'false' }) + ',"index":' + $gj + '}'
+                        $res.ContentType = 'application/json; charset=utf-8'
+                    } elseif ($path -eq '/gallery.json') {
+                        $gm = if ($gdir) { Join-Path $gdir '_gallery.json' } else { $null }
+                        $body = if ($gm -and (Test-Path -LiteralPath $gm -PathType Leaf)) { Get-Content -LiteralPath $gm -Raw } else { '{"albums":[],"count":0}' }
+                        $res.ContentType = 'application/json; charset=utf-8'
+                    } else {
+                        $gf = "$($ctx.Request.QueryString['f'])"
+                        $gp = if ($gdir -and $gf -cmatch '^[0-9a-f]{12}_[tv]\.jpg$') { Join-Path $gdir "_gallery/$gf" } else { $null }
+                        if ($gp -and (Test-Path -LiteralPath $gp -PathType Leaf)) {
+                            try { $b = [IO.File]::ReadAllBytes($gp); $res.ContentType = 'image/jpeg'; $res.Headers.Add('Cache-Control', 'max-age=86400'); $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length) } catch { $res.StatusCode = 500 }
+                        } else { $res.StatusCode = 404 }
+                        $handled = $true
+                    }
+                }
                 elseif ($path -eq '/wiki') { $body = Get-CachedHtml 'wiki.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/discover') { $body = Get-CachedHtml 'discover.html'; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -eq '/gallery') { $body = Get-CachedHtml 'gallery.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/import') { $body = Get-CachedHtml 'import.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/secrets.json') { $body = Get-SecretsJson; $res.ContentType = 'application/json; charset=utf-8' }
                 elseif ($path -eq '/secrets/save' -and $ctx.Request.HttpMethod -eq 'POST') {
@@ -4111,6 +4259,7 @@ function Start-Server {
                 }
                 elseif ($path -eq '/metrics') { $body = Get-CachedHtml 'metrics.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/stats') { $body = Get-CachedHtml 'stats.html'; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -eq '/dashboard') { $body = $ServeShell; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/health') { $body = Get-CachedHtml 'health.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 elseif ($path -eq '/health/nest.json') {
                     # DLsite Nest interop (task 38): cross-reference its download-tracking DB against
@@ -4240,7 +4389,7 @@ function Start-Server {
                         Where-Object { try { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction Stop).CommandLine -like '*playlist_relay.py*' } catch { $false } })
                     $body = ($out | ConvertTo-Json -Compress); $res.ContentType = 'application/json; charset=utf-8'
                 }
-                elseif ($path -eq '/' -or $path -eq '/index.html') { $body = $ServeShell; $res.ContentType = 'text/html; charset=utf-8' }
+                elseif ($path -eq '/' -or $path -eq '/index.html') { $body = Get-CachedHtml 'home.html'; $res.ContentType = 'text/html; charset=utf-8' }
                 else { $res.StatusCode = 404; $body = 'not found' }
                 if (-not $handled) {
                     $res.Headers.Add('Cache-Control', $(if ($keepCache) { 'max-age=120' } else { 'no-store' }))

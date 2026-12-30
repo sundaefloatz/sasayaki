@@ -7,8 +7,139 @@ function Test-CatalogCreatorName([string]$Name, [switch]$IncludeDLsite) {
     return $true
 }
 
+# --- container ("scratch") folder resolution (LIB-6) -------------------------------------------
+# Mirrors paths.resolve_creator() / suggest_containers() so the dashboard and the Python catalog
+# agree on the DISPLAYED creator for works inside a collection folder. Only the displayed creator
+# changes: ids, derived keys (Get-DerivedKey -> creator folder = container) and subs stay keyed to
+# the real folder path, so nothing is renamed, moved or re-ingested.
+
+function Get-ContainerList {
+    # Configured collection folder names from _data/settings.json (`containers` array). Empty until
+    # Add entries in Settings (seeded empty).
+    $p = Join-Path (Get-AppDataRoot) 'settings.json'
+    if (-not (Test-Path -LiteralPath $p)) { return @() }
+    try {
+        $o = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json
+        if ($o -and $o.PSObject.Properties['containers'] -and $o.containers -is [array]) {
+            return @($o.containers | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+        }
+    } catch {}
+    return @()
+}
+
+function Test-CreatorNameMention([string]$Filename, [string]$Name) {
+    # Mirror paths._container_mentions: the name must appear as a delimited token (case-insensitive;
+    # CJK/kana, letters and digits are name characters, so a boundary is any non-name char).
+    if ([string]::IsNullOrWhiteSpace($Name) -or [string]::IsNullOrWhiteSpace($Filename)) { return $false }
+    $fn = $Filename.ToLowerInvariant(); $nm = $Name.ToLowerInvariant()
+    $i = $fn.IndexOf($nm)
+    while ($i -ge 0) {
+        $before = if ($i -gt 0) { [char]$fn[$i-1] } else { [char]' ' }
+        $after = if ($i + $nm.Length -lt $fn.Length) { [char]$fn[$i + $nm.Length] } else { [char]' ' }
+        $bIsName = [char]::IsLetterOrDigit($before) -or $before -eq '_' -or $before -eq '-'
+        $aIsName = [char]::IsLetterOrDigit($after) -or $after -eq '_' -or $after -eq '-'
+        if (-not $bIsName -and -not $aIsName) { return $true }
+        $i = $fn.IndexOf($nm, $i + 1)
+    }
+    return $false
+}
+
+function Get-CreatorFromFilename([string]$Name) {
+    # Mirror paths._parse_container_filename: 【名前】/[名前]/〔名前〕 bracket, then a CV:/CV:/CV.
+    # credit, then a date-prefixed name token (CJK/kana whole token, else leading Capitalized ASCII
+    # words). $null when nothing names a real creator.
+    if ([string]::IsNullOrWhiteSpace($Name)) { return $null }
+    $m = [regex]::Match($Name, '[【\[〔]([^】\]〕]+)[】\]〕]')
+    if ($m.Success) { return $m.Groups[1].Value.Trim() }
+    $m = [regex]::Match($Name, '(?i)\bCV\s*[:：.・]\s*([0-9A-Za-z぀-ヿ㐀-鿿]+)')
+    if ($m.Success) { return $m.Groups[1].Value.Trim() }
+    $rest = ([regex]::Replace($Name, '^\s*(?:\d{2,4}[-./]){2}\d{2,4}\s*', '')).Trim()
+    if (-not $rest) { return $null }
+    $words = @($rest -split '\s+' | Where-Object { $_ })
+    if ($words[0] -match '[぀-ヿ㐀-鿿]') { return $words[0] }
+    $tokens = @()
+    foreach ($w in $words) {
+        if ($w -cmatch '^[A-Z][a-z]+$') { $tokens += $w } else { break }
+    }
+    if ($tokens.Count) { return ($tokens -join ' ') }
+    return $null
+}
+
+function Resolve-WorkCreator {
+    # The DISPLAYED creator for one ROOT-relative work id (either separator). Returns an object with
+    # `creator` and `creatorSrc` (which rule fired: top | folder | filename | tags | unsorted).
+    param(
+        [Parameter(Mandatory = $true)][string]$Id,
+        [string[]]$Containers = @(),
+        $Meta = $null
+    )
+    $parts = @(("$Id" -replace '\\', '/') -split '/' | Where-Object { $_ })
+    if ($parts.Count -eq 0) { return [pscustomobject]@{ creator = 'Unsorted'; creatorSrc = 'unsorted' } }
+    $top = $parts[0]
+    $isContainer = $false
+    foreach ($c in $Containers) {
+        if ([string]::Equals("$c", $top, [StringComparison]::OrdinalIgnoreCase)) { $isContainer = $true; break }
+    }
+    if (-not $isContainer) { return [pscustomobject]@{ creator = $top; creatorSrc = 'top' } }
+    $name = [IO.Path]::GetFileNameWithoutExtension($parts[-1])
+    # (a)+(b): the folder that directly holds the audio is the file's immediate parent (every folder
+    # between the container and that parent only holds folders); it counts when the filename
+    # corroborates its name.
+    if ($parts.Count -ge 3 -and (Test-CreatorNameMention -Filename $name -Name $parts[-2])) {
+        return [pscustomobject]@{ creator = $parts[-2]; creatorSrc = 'folder' }
+    }
+    # (c): audio directly in the container, or an unconfirmed folder -> parse the filename.
+    $parsed = Get-CreatorFromFilename -Name $name
+    if ($parsed) { return [pscustomobject]@{ creator = $parsed; creatorSrc = 'filename' } }
+    if ($Meta) {
+        $tag = $null
+        if ($Meta.PSObject.Properties['artist'] -and "$($Meta.artist)".Trim()) { $tag = "$($Meta.artist)".Trim() }
+        elseif ($Meta.PSObject.Properties['albumArtist'] -and "$($Meta.albumArtist)".Trim()) { $tag = "$($Meta.albumArtist)".Trim() }
+        if ($tag) { return [pscustomobject]@{ creator = $tag; creatorSrc = 'tags' } }
+    }
+    return [pscustomobject]@{ creator = "Unsorted ($top)"; creatorSrc = 'unsorted' }
+}
+
+function Test-ContainerMedia([string]$Path, [int]$Depth = 0) {
+    # Any media file in this subtree (mirror of paths._holds_container_media).
+    if ($Depth -gt 8) { return $false }
+    foreach ($entry in (Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue)) {
+        if ($entry.Name.StartsWith('.')) { continue }
+        if (-not $entry.PSIsContainer -and $script:ContainerMediaExt -contains $entry.Extension.ToLowerInvariant()) { return $true }
+        if ($entry.PSIsContainer -and (Test-ContainerMedia -Path $entry.FullName -Depth ($Depth + 1))) { return $true }
+    }
+    return $false
+}
+
+function Get-ContainerSuggestions {
+    # Mirror paths.suggest_containers: top-level folders that LOOK like collections but are NOT
+    # configured containers (no media directly inside AND >= 5 direct subfolders each holding media
+    # somewhere below). Advisory only -- the settings page shows these, it never applies them silently.
+    if (-not $script:ContainerMediaExt) { $script:ContainerMediaExt = @('.m4a','.mp3','.wav','.flac','.opus','.ogg','.mp4','.mkv','.webm','.aac','.wma','.mov','.avi','.m4v','.ts') }
+    $configured = @{}; foreach ($c in (Get-ContainerList)) { $configured[$c.ToLowerInvariant()] = $true }
+    $out = @()
+    foreach ($top in (Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue)) {
+        if (-not (Test-CatalogCreatorName $top.Name)) { continue }
+        if ($configured.ContainsKey($top.Name.ToLowerInvariant())) { continue }
+        $direct = $false; $subdirs = @()
+        foreach ($item in (Get-ChildItem -LiteralPath $top.FullName -Force -ErrorAction SilentlyContinue)) {
+            if ($item.Name.StartsWith('.')) { continue }
+            if ($item.PSIsContainer) { $subdirs += $item.Name }
+            elseif ($script:ContainerMediaExt -contains $item.Extension.ToLowerInvariant()) { $direct = $true }
+        }
+        if ($direct -or $subdirs.Count -lt 5) { continue }
+        $holders = 0
+        foreach ($sd in $subdirs) {
+            if (Test-ContainerMedia -Path (Join-Path $top.FullName $sd)) { $holders++ }
+        }
+        if ($holders -ge 5) { $out += $top.Name }
+    }
+    return @($out | Sort-Object)
+}
+
 function Get-CatalogFileSignature([string]$Path) {
-    $file = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+    # PowerShell on Linux treats the stats cache (.durations.json) as hidden.
+    $file = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
     if ($file) { return "$($file.Length):$($file.LastWriteTimeUtc.Ticks)" }
     return 'missing'
 }
@@ -73,9 +204,11 @@ function Get-CatalogSnapshot([string]$Generation = '') {
 function Get-CatalogSignature([string]$Generation = '') {
     $wiki = Get-AppWikiRoot; $data = Get-AppDataRoot
     $values = foreach ($path in @(
-        (Join-Path $wiki 'audio_index.json'), (Join-Path $wiki 'title_translations.json'),
+        (Join-Path $wiki 'audio_index.json'), (Join-Path $wiki '.durations.json'),
+        (Join-Path $wiki 'title_translations.json'),
         (Join-Path $wiki 'tags.json'), (Join-Path $wiki 'DLsite/_products.json'),
-        (Join-Path $data 'library_state.json'), (Join-Path $data 'title_overrides.json'))) {
+        (Join-Path $data 'library_state.json'), (Join-Path $data 'title_overrides.json'),
+        (Join-Path $data 'settings.json'))) {   # settings.json: the LIB-6 container list changes the displayed creator
         Get-CatalogFileSignature $path
     }
     if (-not $Generation) { $Generation = Get-CatalogGeneration }

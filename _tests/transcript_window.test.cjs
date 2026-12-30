@@ -15,23 +15,82 @@ test('every cue in a 10,000-cue transcript is reachable, searchable, and looked 
   assert.deepEqual(visited,Array.from({length:10000},(_,i)=>i));assert.equal(api.windowRange(10000,999).page,100);
 });
 
+test('search finds a Chinese phrase in the original transcript',()=>{
+  assert.deepEqual(Array.from(api.findMatches([{en:'rain'},{zh:'听雨声'}],'雨声')),[1]);
+});
+
+test('the drawer warns when English stops at 38:10 and Japanese continues to 60:40',()=>{
+  assert.equal(api.coverageGap([{t0:2285,t1:2290,en:'rain',ja:'雨'},{t0:3630,t1:3640,ja:'雨',en:'*…*'}]),
+    'English ends at 38:10 · Japanese continues to 60:40');
+});
+
+test('no warning unless the source exceeds English by both two minutes and ten percent',()=>{
+  for(const [en,ja] of [[3540,3640],[600,720],[1800,1980]]){
+    assert.equal(api.coverageGap([{t0:0,t1:en,en:'rain'},{t0:en,t1:ja,ja:'雨'}]),'');
+  }
+});
+
+test('a single transcript lane cannot produce an English coverage warning',()=>{
+  for(const lane of ['ja','en'])assert.equal(api.coverageGap([{t0:3600,t1:3640,[lane]:'rain'}]),'');
+});
+
+test('the warning names Chinese when Japanese is absent, but prefers Japanese when both exist',()=>{
+  const chinese=[{t0:2285,t1:2290,en:'rain',zh:'雨'},{t0:3630,t1:3640,zh:'雨'}];
+  assert.equal(api.coverageGap(chinese),'English ends at 38:10 · Chinese continues to 60:40');
+  assert.equal(api.coverageGap([{...chinese[0],ja:'雨'},chinese[1]]),'');
+});
+
 for(const name of ['app.html','library.html'])test(name+' ignores old subtitle responses and errors, including a repeated same-track request',async()=>{
   const source=fs.readFileSync(path.join(base,name),'utf8'),start=source.indexOf('function loadSubs(w)'),end=source.indexOf('function syncCue()',start);
   const pending=[],messages=[],elements=new Map();
   const ctx=vm.createContext({AbortController,Error,Array,Math,Number,Promise,
-    CUES:[],curCue:-1,curId:'A',subsRevision:0,subsAbort:null,CUELOOP:null,au:{currentTime:0},
+    SasaTranscriptWindow:api,CUES:[],curCue:-1,curId:'A',subsRevision:0,subsAbort:null,CUELOOP:null,au:{currentTime:0},
     $:id=>{if(!elements.has(id))elements.set(id,{textContent:'',classList:{remove(){}}});return elements.get(id);},
     titleOf:w=>w.id,window:{SasaTools:{resetTranscript(){},applySearch(){}}},cueIndexAt:()=>0,syncCue(){},
     transcriptView:{reset(){},message:s=>messages.push(s)},fetch:(url,options)=>new Promise((resolve,reject)=>pending.push({url,options,resolve,reject}))});
   vm.runInContext(source.slice(start,end),ctx);
   ctx.loadSubs({id:'A'});ctx.loadSubs({id:'A'});assert.equal(pending[0].options.signal.aborted,true);
-  pending[1].resolve({ok:true,json:async()=>({cues:[{t0:2,en:'new'}],lang:'en'})});await new Promise(setImmediate);
+  pending[1].resolve({ok:true,json:async()=>({cues:[{t0:2,t1:2290,en:'new'},{t0:3630,t1:3640,ja:'雨'}],src:{ja:'creator',en:'machine'}})});await new Promise(setImmediate);
   pending[0].resolve({ok:true,json:async()=>({cues:[{t0:0,en:'stale'}],lang:'ja'})});await new Promise(setImmediate);
-  assert.equal(ctx.CUES[0].en,'new');assert.equal(elements.get('trlang').textContent,'en');
+  assert.equal(ctx.CUES[0].en,'new');assert.equal(elements.get('trlang').textContent,'JA creator · EN machine');
+  assert.equal(elements.get('trgap').textContent,'English ends at 38:10 · Japanese continues to 60:40');
   ctx.loadSubs({id:'A'});ctx.curId='B';ctx.loadSubs({id:'B'});
-  pending[3].resolve({ok:true,json:async()=>({cues:[{t0:3,en:'current B'}]})});await new Promise(setImmediate);
+  assert.equal(elements.get('trgap').textContent,'');
+  pending[3].resolve({ok:true,json:async()=>({cues:[],src:{},why:'No talking in this work'})});await new Promise(setImmediate);
   const before=messages.length;pending[2].reject(Error('late A failure'));await new Promise(setImmediate);
-  assert.equal(ctx.CUES[0].en,'current B');assert.equal(messages.length,before);
+  assert.equal(ctx.CUES.length,0);assert.equal(messages.at(-1),'No talking in this work');assert.equal(messages.length,before);
+});
+
+test('an untranslated English cue displays a dimmed explanation instead of the marker',async()=>{
+  const {chromium}=require('playwright');
+  const browser=await chromium.launch({headless:true,executablePath:process.env.SASA_BROWSER||'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'});
+  try{
+    const page=await browser.newPage();
+    await page.setContent('<div id="body"></div>');
+    await page.addScriptTag({path:path.join(base,'transcript-window.js')});
+    await page.evaluate(()=>SasaTranscriptWindow.mount({body:document.getElementById('body'),format:String,
+      cues:()=>[{t0:0,en:'*…*'},{t0:1,en:'ordinary line'}]}).setOpen(true));
+    const lines=page.locator('.trcue .tce');
+    assert.deepEqual(await lines.allTextContents(),['line not translated','ordinary line']);
+    const [marker,ordinary]=await lines.evaluateAll(nodes=>nodes.map(el=>Number(getComputedStyle(el).opacity)));
+    assert.ok(marker>0&&marker<ordinary);
+  }finally{await browser.close();}
+});
+
+test('Chinese uses the source slot once, or a separate slot after English when Japanese is present',async()=>{
+  const {chromium}=require('playwright');
+  const browser=await chromium.launch({headless:true,executablePath:process.env.SASA_BROWSER||'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'});
+  try{
+    const page=await browser.newPage();
+    await page.setContent('<div id="body"></div>');
+    await page.addScriptTag({path:path.join(base,'transcript-window.js')});
+    await page.evaluate(()=>SasaTranscriptWindow.mount({body:document.getElementById('body'),format:String,
+      cues:()=>[{t0:0,zh:'听雨声'},{t0:1,ja:'雨の音',en:'rain',zh:'雨声'}]}).setOpen(true));
+    const rows=page.locator('.trcue');
+    const slots=row=>row.locator('.tcb > div').evaluateAll(nodes=>nodes.map(el=>[el.className,el.textContent]));
+    assert.deepEqual(await slots(rows.nth(0)),[['tcj','听雨声']]);
+    assert.deepEqual(await slots(rows.nth(1)),[['tcj','雨の音'],['tce','rain'],['tcz','雨声']]);
+  }finally{await browser.close();}
 });
 
 test('10,000-cue browser: lazy rows, remote search, paging/follow, seek, loop extension, triggers, reading, and disposal',async()=>{
@@ -83,4 +142,10 @@ test('10,000-cue browser: lazy rows, remote search, paging/follow, seek, loop ex
     assert.match(await page.locator('#sasa-reading-lines').innerText(),/Late subtitle while paused/);
     await page.evaluate(()=>{view.dispose();tools.disposeTranscript();});assert.equal(await page.locator('.trwindow').count(),0);assert.deepEqual(errors,[]);
   }finally{await browser.close();}
+});
+
+test('a line stops being current once its time is over, so a stuck cue does not stay lit',()=>{
+  const list=[{t0:0,t1:20},{t0:2325.7,t1:2330}];
+  assert.deepEqual([-1,10,20.5,100,2326].map(t=>api.activeCueAt(list,t)),[-1,0,0,-1,1]);
+  assert.equal(api.activeCueAt([{t0:0}],100),0);
 });

@@ -31,6 +31,21 @@ function Start-ArtworkWorker {
     } catch { $script:ArtworkWorker = $null }
 }
 
+# The gallery's pictures are collected by gallery_build.py. Opening the gallery starts a look for new ones: one run at a
+# time, and not again within two minutes of the last start. Answers whether a run is working right now.
+function Start-GalleryBuild {
+    try {
+        if ($script:GalleryWorker) {
+            if (-not $script:GalleryWorker.HasExited) { return $true }
+            if ([Environment]::TickCount64 - $script:GalleryStarted -lt 120000) { return $false }
+            $script:GalleryWorker.Dispose()
+        }
+        $script:GalleryStarted = [Environment]::TickCount64
+        $script:GalleryWorker = Start-AppProcess -FilePath (Get-AppPython) -Arguments @((Join-Path $PSScriptRoot 'gallery_build.py'), '--all', '--workers', '2')
+        return $true
+    } catch { $script:GalleryWorker = $null; return $false }
+}
+
 function Get-CachedWorkThumb([string]$Id) {
     $script:ArtworkReply = @{ status = 'missing'; retryAfter = 600 }
     $key = Get-ArtworkKey $Id
@@ -46,6 +61,12 @@ function Get-CachedWorkThumb([string]$Id) {
     foreach ($directory in $directories) {
         $info = Get-Item -LiteralPath $directory -ErrorAction SilentlyContinue
         $signatureParts.Add("$($info.LastWriteTimeUtc.Ticks)")
+        # an album's picture folder (<pack>/artworks): the WORKER makes the cover from it, so it is only part of the
+        # signature here (adding or changing a picture re-queues the work); never returned, it holds full-size originals
+        foreach ($art in @('artworks', 'artwork', 'illustrations')) {
+            $artInfo = Get-Item -LiteralPath (Join-Path $directory $art) -ErrorAction SilentlyContinue
+            if ($artInfo) { $signatureParts.Add("$art=$($artInfo.LastWriteTimeUtc.Ticks)") }
+        }
         foreach ($name in @($base, "${base}_cover", 'cover', 'folder')) {   # "<work>_cover.jpg" is how FANBOX-style packs name it
             foreach ($ext in @('webp','jpg','jpeg','png')) {
                 $candidate = Join-Path $directory "$name.$ext"

@@ -21,7 +21,9 @@ Config via env (defaults preserve today's behavior):
 
 Read-only sanity report:  python paths.py
 """
+import json
 import os
+import re
 
 ROOT = os.environ.get("SASAYAKI_ROOT", r"D:\Resources\Media\Music\Asmr")
 
@@ -121,6 +123,194 @@ def creator_of(audio):
 
 def stem_of(audio):
     return os.path.splitext(os.path.basename(audio))[0]
+
+
+# --- container ("scratch") folder resolution (LIB-6) ------------------------------------------
+# A top-level folder listed in _data/settings.json's `containers` array is a collection, NOT a
+# creator (the real shape: "<Root>/Sample Collection/<Archive>/<Creator>/<yy-mm-dd> <Creator> <title>").
+# Before this, creator_of()/the catalog attributed every work inside it to the one fake creator
+# "Sample Collection". resolve_creator() surfaces the real creator from the folder that holds the audio
+# (filename-corroborated), the filename itself, or embedded tags; else an honest "Unsorted (<c>)".
+# It changes ONLY the displayed/grouped creator -- ids, derived paths (art/find_sub) and subs stay
+# keyed to the real folder path (creator_of() above), so nothing is renamed, moved or re-ingested.
+
+_CONTAINER_MEDIA = tuple(set(AUD) | {".aac", ".wma", ".mov", ".avi", ".m4v", ".ts"})
+
+_CONTAINER_DATE = re.compile(r"^\s*(?:\d{2,4}[-./]){2}\d{2,4}\s*")
+_CONTAINER_BRACKET = re.compile(r"[【\[〔]([^】\]〕]+)[】\]〕]")
+_CONTAINER_CV = re.compile(r"(?i)\bCV\s*[:：.・]\s*([0-9A-Za-z㐀-鿿぀-ヿ]+)")
+_CONTAINER_ASCII_NAME = re.compile(r"^[A-Z][a-z]+$")
+_CONTAINER_CJK = re.compile(r"[぀-ヿ㐀-鿿]")
+
+
+def _container_mentions(filename, name):
+    """True when `name` appears in `filename` as a delimited token (case-insensitive; CJK/kana,
+    letters and digits are name characters, so a boundary is any non-name char). A folder counts as
+    a creator only when the filename corroborates it -- 'Aki Test' must not match folder
+    'Aki Test2', nor 'whisper' match folder 'Whisperbox'."""
+    if not name or not filename:
+        return False
+    fn, nm = filename.casefold(), name.casefold()
+    start = fn.find(nm)
+    while start != -1:
+        before = fn[start - 1] if start else " "
+        after = fn[start + len(nm)] if start + len(nm) < len(fn) else " "
+        if not (before.isalnum() or before in "_-") and not (after.isalnum() or after in "_-"):
+            return True
+        start = fn.find(nm, start + 1)
+    return False
+
+
+def _parse_container_filename(filename):
+    """Best-effort creator from a filename alone: a 【名前】/[名前]/〔名前〕 bracket, then a
+    CV:/CV:/CV. credit, then a date-prefixed name token (CJK/kana whole token, else leading
+    Capitalized ASCII words). None when nothing names a real creator."""
+    if not filename:
+        return None
+    m = _CONTAINER_BRACKET.search(filename)
+    if m:
+        return m.group(1).strip()
+    m = _CONTAINER_CV.search(filename)
+    if m:
+        return m.group(1).strip()
+    rest = _CONTAINER_DATE.sub("", filename).strip()
+    if not rest:
+        return None
+    words = rest.split()
+    if _CONTAINER_CJK.search(words[0]):
+        return words[0]
+    tokens = []
+    for word in words:
+        if _CONTAINER_ASCII_NAME.match(word):
+            tokens.append(word)
+        else:
+            break
+    return " ".join(tokens) if tokens else None
+
+
+def load_containers(data_dir=None):
+    """The configured container folder names from <data>/settings.json (`containers` array),
+    case-normalized for matching. Empty until Add entries in Settings (seeded empty)."""
+    path = os.path.join(data_dir or DATA, "settings.json")
+    try:
+        with open(path, encoding="utf-8") as source:
+            raw = json.load(source)
+    except (FileNotFoundError, ValueError, OSError):
+        return ()
+    value = raw.get("containers") if isinstance(raw, dict) else None
+    if not isinstance(value, list):
+        return ()
+    return tuple(str(item).strip().casefold() for item in value if str(item).strip())
+
+
+def resolve_creator(rel, containers=None, filename=None, meta=None):
+    """Resolve the DISPLAYED creator for one ROOT-relative work path (either separator).
+
+    containers -- iterable of top-level folder names treated as collections (settings.json);
+    filename -- the work stem when a caller already holds it separately; meta -- optional audio
+    tags dict ({'artist':..., 'albumArtist':...}) for the embedded-tags fallback (inert today: the
+    audio index records no artist/albumArtist fields).
+
+    Returns (creator, creatorSrc) where creatorSrc records which rule fired:
+      top      -- the top-level folder IS the creator (not a container): unchanged behavior.
+      folder   -- the folder that directly holds the audio, its name confirmed by the filename.
+      filename -- parsed from the filename (bracket / CV credit / date-prefixed name).
+      tags     -- embedded artist / album-artist tags.
+      unsorted -- nothing found: "Unsorted (<container>)" so it stays honest, not a fake creator.
+    """
+    parts = [p for p in str(rel).replace("\\", "/").split("/") if p]
+    if not parts:
+        return (os.path.basename(str(rel)) or "Unsorted", "unsorted")
+    top = parts[0]
+    if top.casefold() not in {str(c).strip().casefold() for c in (containers or ())}:
+        return (top, "top")
+    name = filename or stem_of(parts[-1])
+    # (a)+(b): the folder that directly holds the audio is the file's immediate parent (every
+    # folder between the container and that parent only holds folders); it counts when the
+    # filename corroborates its name.
+    if len(parts) >= 3 and _container_mentions(name, parts[-2]):
+        return (parts[-2], "folder")
+    # (c): audio directly in the container, or an unconfirmed folder -> parse the filename.
+    parsed = _parse_container_filename(name)
+    if parsed:
+        return (parsed, "filename")
+    if isinstance(meta, dict):
+        tag = meta.get("artist") or meta.get("albumArtist")
+        if tag and str(tag).strip():
+            return (str(tag).strip(), "tags")
+    return (f"Unsorted ({top})", "unsorted")
+
+
+def _holds_container_media(directory, depth=0):
+    if depth > 8:
+        return False
+    try:
+        entries = os.scandir(directory)
+    except OSError:
+        return False
+    with entries:
+        for entry in entries:
+            if entry.name.startswith("."):
+                continue
+            try:
+                if entry.is_file(follow_symlinks=False) and \
+                        os.path.splitext(entry.name)[1].lower() in _CONTAINER_MEDIA:
+                    return True
+                if entry.is_dir(follow_symlinks=False) and \
+                        _holds_container_media(entry.path, depth + 1):
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def suggest_containers(root=None, data_dir=None):
+    """Top-level folders that LOOK like collections but are NOT configured containers: no media
+    directly inside AND >= 5 direct subfolders each holding media somewhere below. Advisory only --
+    the settings page shows these ("looks like a collection folder -- treat as container?"), it
+    never applies them silently."""
+    root = root or ROOT
+    configured = set(load_containers(data_dir))
+    try:
+        tops = os.scandir(root)
+    except OSError:
+        return []
+    candidates = []
+    with tops:
+        for entry in tops:
+            if _is_skip_root_dir(entry.name) or entry.name.casefold() in configured:
+                continue
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    candidates.append(entry.name)
+            except OSError:
+                continue
+    out = []
+    for name in candidates:
+        directory = os.path.join(root, name)
+        subdirs, direct = [], False
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.name.startswith("."):
+                        continue
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            subdirs.append(entry.name)
+                        elif entry.is_file(follow_symlinks=False) and \
+                                os.path.splitext(entry.name)[1].lower() in _CONTAINER_MEDIA:
+                            direct = True
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+        if direct or len(subdirs) < 5:
+            continue
+        holders = sum(1 for sub in subdirs
+                      if _holds_container_media(os.path.join(directory, sub)))
+        if holders >= 5:
+            out.append(name)
+    return sorted(out)
 
 
 # Per-CREATOR app-generated sidecars (2026-09-10 library cleanup). These used to be written straight
@@ -258,6 +448,23 @@ def resolve_tier(audio, lang):
         if p:
             return p
     return None
+
+
+def tier_of(sub_path, lang, audio):
+    """Classify a resolved mirror or legacy subtitle, not tier-like words in the work's stem."""
+    if not sub_path:
+        return None
+    base = os.path.basename(sub_path)
+    legacy = os.path.dirname(sub_path) == os.path.dirname(audio)
+    if legacy:
+        base = base.removeprefix(stem_of(audio) + ".")
+    if base == f"{lang}.srt":
+        return "legacy" if legacy else "plain"
+    suffix = f".{lang}.srt"
+    if base.endswith(suffix):
+        prefix = base[:-len(suffix)]
+        return prefix if prefix in ("official", "claude", "rseg") else "legacy"
+    return "other"
 
 
 def find_sub(audio, kind):

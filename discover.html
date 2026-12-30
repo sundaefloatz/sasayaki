@@ -3,84 +3,55 @@
 <title>Sasayaki 囁き // discover</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/sasa-theme.css">
 <style>
-:root{color-scheme:dark;
-  --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--card:#202223;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.12);
-  --txt:#e8e6e3;--muted:#9b958f;--dim:#5d5852;
-  --pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);
-  --amber:#f1c453;--teal:#38b2a3;--a04:rgba(255,255,255,.04);--a08:rgba(255,255,255,.08);
-  --r:8px;--ease:cubic-bezier(.16,1,.3,1);
-  --mono:"JetBrains Mono",ui-monospace,monospace;
-  --body:"Zen Kaku Gothic New","KozGo",system-ui,sans-serif;
-  --disp:"Shippori Mincho","Rodin",serif}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--txt);font:14px/1.6 var(--body);min-height:100dvh;-webkit-font-smoothing:antialiased}
+body{min-height:100dvh;background:var(--library-ground);color:var(--card-ink);font:14px/1.5 var(--body);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
-.topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:0 20px}
-.topinner{max-width:1280px;margin:0 auto;height:54px;display:flex;align-items:center;gap:14px}
-.logo{font:700 17px var(--disp);letter-spacing:-.3px;white-space:nowrap}
-.logo span{color:var(--pk)}
-.wrap{max-width:1280px;margin:0 auto;padding:26px 20px 90px}
-h1{font:800 30px/1.2 var(--disp);letter-spacing:-.5px}
-h1 .jp{color:var(--pk);font-weight:600}
-.lede{color:var(--muted);font-size:13px;margin:6px 0 8px;max-width:70ch}
-/* section header — editorial serif + hairline, j-asmr featured-collection vibe */
-.sec{margin-top:34px}
-.sech{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
-.sech h2{font:700 20px var(--disp);letter-spacing:-.3px}
-.sech .why{font:11px var(--mono);color:var(--dim)}
-.sech::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent);transform:translateY(-4px)}
-.secsub{color:var(--muted);font-size:12.5px;margin-bottom:14px}
-/* asmr.one-style dense responsive grid */
-.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 12px}
-/* ============ the asmr.one work card, on Sasayaki tokens ============ */
-.wcard{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;
-  transition:transform .22s var(--ease),border-color .2s,box-shadow .25s;cursor:pointer}
-.wcard:hover{transform:translateY(-4px);border-color:var(--pk3);box-shadow:0 10px 26px rgba(0,0,0,.55),0 0 16px var(--pk3)}
-.wcov{position:relative;aspect-ratio:4/3;background:var(--surf2);overflow:hidden}
-.wcov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .4s var(--ease)}
-.wcard:hover .wcov img{transform:scale(1.05)}
-.wcov .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 34px var(--disp);color:var(--dim)}
-/* corner chips — dense square, asmr.one brown-chip anatomy */
-.cchip{position:absolute;font:700 9.5px var(--mono);letter-spacing:.03em;padding:3px 7px;border-radius:4px;background:rgba(12,12,13,.78);color:#fff;backdrop-filter:blur(2px)}
-.cchip.tl{top:7px;left:7px}
-.cchip.br{bottom:7px;right:7px}
-.cchip.reason{top:7px;right:7px;background:color-mix(in srgb,var(--pk) 82%,#000);max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wbody{padding:10px 11px 8px;display:flex;flex-direction:column;gap:7px;flex:1}
-.wtitle{font:500 13.5px/1.42 var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
-/* creator = teal square chip (asmr.one VA chip) */
-.wva{display:flex;flex-wrap:wrap;gap:5px}
-.vachip{font:600 10px var(--mono);padding:3px 8px;border-radius:4px;background:rgba(56,178,163,.16);color:var(--teal);border:1px solid rgba(56,178,163,.25);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vachip:hover{background:rgba(56,178,163,.28)}
-/* rating row — amber stars + grey count, mono */
-.wmeta{display:flex;align-items:center;gap:7px;font:11px var(--mono);color:var(--dim);min-height:16px}
-.stars{color:var(--amber);letter-spacing:1px;font-size:11px}
-.wmeta .dl{color:var(--muted)}
-.wmeta .dur{margin-left:auto}
-.wsep{height:1px;background:var(--line);margin:1px 0}
-/* tag chips — dense square, wrapping */
-.wtags{display:flex;flex-wrap:wrap;gap:4px;padding:0 11px 11px}
-.tchip{font:10px var(--mono);padding:2.5px 7px;border-radius:4px;background:var(--a04);color:var(--muted);border:1px solid var(--line)}
-.tchip:hover{color:var(--pk2);border-color:var(--pk3)}
-.empty{color:var(--dim);font:12px var(--mono);padding:30px;text-align:center;border:1px dashed var(--line2);border-radius:10px}
-.toolrow{display:flex;align-items:center;gap:10px;margin-top:18px}
-.reroll{font:700 11px var(--mono);letter-spacing:.05em;padding:8px 16px;border-radius:18px;background:transparent;border:1px solid var(--line2);color:var(--muted);cursor:pointer;transition:.18s}
-.reroll:hover{color:#fff;background:var(--pk);border-color:var(--pk)}
-.reroll:disabled{opacity:.45;cursor:default;background:transparent;border-color:var(--line2);color:var(--muted)}
-.empty a{color:var(--pk2);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:560px){.dgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+:is(a,button):focus-visible{outline:2px solid var(--pk);outline-offset:2px}
+.topbar{position:sticky;top:0;z-index:50;background:var(--library-ground);border-bottom:1px solid var(--line);padding:0 18px}
+.topinner{max-width:1280px;margin:auto;min-height:54px;display:flex;align-items:center;gap:14px}
+.logo{font:700 16px var(--logo);white-space:nowrap;letter-spacing:-.3px}
+.logo span{color:var(--pk);font:600 16px var(--disp)}
+.wrap{max-width:1280px;margin:auto;padding:0 20px 64px}
+.intro{display:grid;justify-items:start;gap:8px}
+.jp{color:var(--accent-ink)}
+.lede{max-width:70ch;font-size:15px;color:var(--creator-ink)}
+.toolrow,.sech{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.toolrow{margin-top:4px}
+.reroll{min-height:36px}
+.reroll:disabled{opacity:.5;cursor:default}
+
+.sec{margin-top:28px}
+.sech{margin-bottom:4px}
+.sech .shelf-h{margin:0;overflow-wrap:anywhere}
+.secsub{margin-bottom:12px;color:var(--creator-ink)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:24px 18px;align-items:start}
+.wcard .art{display:block;cursor:pointer}
+.fallback{position:absolute;inset:0 0 0 var(--obi);display:grid;place-items:center;font:700 32px var(--disp);color:var(--date-ink)}
+.wcard>.art>.dur-badge{position:absolute;inset:8px 8px auto auto;z-index:2}
+.wcard>.art>.reason.sub-chips{bottom:8px;max-width:calc(100% - var(--obi) - 16px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wmeta:not(:has(span)){display:none}
+.wtags{margin-left:-7px}
+.wtags .ctag::before{content:none} /* Discover's translated labels already include the hash. */
+.empty{margin-top:20px;padding:24px;border:1px solid var(--card-rule);border-radius:var(--r);background:var(--paper);color:var(--creator-ink);text-align:center}
+.empty a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){
+  .wrap{padding-inline:12px}
+  .dgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+}
 </style></head><body>
 <div class="topbar"><div class="topinner">
   <a class="logo" href="/" data-realm-home>Sasayaki<span>//囁き</span></a>
-  <div id="realmnav" data-theme-host></div><script src="/realm.js"></script>
+  <div id="realmnav" data-theme-host></div><script src="/realm.js?v=20261229"></script>
 </div></div>
 
 <div class="wrap">
-  <h1>Discover <span class="jp">発見</span></h1>
-  <div class="lede">Fresh picks from your own shelves — related works, creators like the ones you collect, and a
-    themed collection. Every card says <b>why</b> it's here.</div>
-  <div class="toolrow"><button class="reroll" id="reroll" disabled>↻ re-roll picks</button><button class="reroll" id="discoverRefresh" type="button">↻ Refresh library</button><span id="stat" role="status" style="font:10px var(--mono);color:var(--dim)"></span></div>
-  <p id="catalogStatus" role="status" style="font:11px var(--mono);color:var(--muted)">Checking your library…</p>
+  <div class="intro meta-strip">
+  <h1 class="mast-title">Discover <span class="jp">発見</span></h1>
+  <div class="lede">Explore your library by shared tags, similar creators and listening history.</div>
+  <div class="toolrow"><button class="reroll dbtn play" id="reroll" disabled>Re-roll picks</button><button class="reroll plbtn" id="discoverRefresh" type="button">Refresh library</button><span class="count-label" id="stat" role="status"></span></div>
+  <p class="count-label" id="catalogStatus" role="status">Checking your library…</p>
+  </div>
   <div id="sections" aria-live="polite" aria-busy="true"><div class="empty" data-state="loading">Loading your library…</div></div>
 </div>
 
@@ -96,32 +67,33 @@ function rng(lane){let s=(SEED*2654435761)>>>0;for(const c of lane)s=Math.imul(s
 function picker(lane){const R=rng(lane);return(arr,n)=>{const a=[...arr];for(let i=a.length-1;i>0;i--){const j=(R()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,n);};}
 function txTag(t){try{const c=(TAGMAP.map||{})[t]||t;const e=((TAGMAP.canonical||{})[c]||{}).en;return e||t;}catch(x){return t;}}
 function stars(r){const f=Math.round(r);return '★'.repeat(Math.min(5,f))+'☆'.repeat(Math.max(0,5-f));}
-function fmtDur(s){if(!s)return'';const m=Math.round(s/60);return m>=60?(m/60).toFixed(1)+'h':m+'m';}
+function fmtDur(s){return window.sasaRuntime(s);}
 function overlap(a,b){const B=new Set(b);return (a||[]).filter(t=>B.has(t));}
 
 function card(w,reason,reasonTag){
   const tags=(w.tags||[]).slice(0,4);
-  return `<a class="wcard" href="/library?play=${encodeURIComponent(w.id)}">
-    <div class="wcov">
+  const play=`/library?play=${encodeURIComponent(w.id)}`,latin=window.sasaSpine?window.sasaSpine(w.creator).latin:'';
+  return `<div class="wcard card">
+    <a class="wcov art" href="${play}" tabindex="-1" aria-hidden="true">
       <div class="fallback">${esc((w.creator||'?').charAt(0))}</div>
-      <img loading="lazy" decoding="async" src="/thumb?id=${encodeURIComponent(w.id)}" onerror="this.remove()" alt="">
-      ${w.dur?`<span class="cchip tl">${fmtDur(w.dur)}</span>`:''}
-      ${reason?`<span class="cchip reason" ${reasonTag?`data-reason-tag="${esc(reasonTag)}"`:''} title="${esc(reason)}">${esc(reason)}</span>`:''}
-    </div>
-    <div class="wbody">
-      <div class="wtitle">${esc(w.title||w.base)}</div>
-      <div class="wva"><span class="vachip">${esc(w.creator)}</span></div>
-      <div class="wmeta">${w.rating?`<span class="stars">${stars(w.rating)}</span><span>${w.rating.toFixed(1)}</span>`:''}
-        ${w.dlCount?`<span class="dl">${(w.dlCount/1000).toFixed(1)}k DL</span>`:''}
+      <img class="thumb on" loading="lazy" decoding="async" src="/thumb?id=${encodeURIComponent(w.id)}" onerror="this.remove()" alt="">
+      ${window.sasaObi?window.sasaObi(w.creator):''}
+      ${w.dur?`<span class="dur-badge">${fmtDur(w.dur)}</span>`:''}
+      ${reason?`<span class="reason sub-chips" ${reasonTag?`data-reason-tag="${esc(reasonTag)}"`:''} title="${esc(reason)}">${esc(reason)}</span>`:''}
+    </a>
+    <div class="cinfo">
+      <a class="ctitle" href="${play}">${esc(w.title||w.base)}</a>
+      <div class="card-meta"><a class="ccreator creator-name" href="${esc((window.realmUrl?window.realmUrl('/library?q='+encodeURIComponent('creator:"'+w.creator+'"')):'/library?q='+encodeURIComponent('creator:"'+w.creator+'"')))}" title="${esc(w.creator)} — filter to their works">${latin&&latin!==w.creator?esc(latin)+`<span class="cn-jp">${esc(w.creator.slice(latin.length))}</span>`:esc(w.creator)}</a></div>
+      <div class="wmeta crating">${w.rating?`<span class="cstars">${stars(w.rating)}</span><span class="crate-val">${w.rating.toFixed(1)}</span>`:''}
+        ${w.dlCount?`<span class="cdl">${(w.dlCount/1000).toFixed(1)}k DL</span>`:''}
       </div>
     </div>
-    <div class="wsep"></div>
-    <div class="wtags">${tags.map(t=>`<span class="tchip" data-tag="${esc(t)}">#${esc(txTag(t))}</span>`).join('')||'<span class="tchip" style="opacity:.4">—</span>'}</div>
-  </a>`;
+    ${(w.platform||'')==='dlsite'?`<div class="wtags ctags">${tags.map(t=>`<span class="ctag" data-tag="${esc(t)}">#${esc(txTag(t))}</span>`).join('')||'<span class="ctag" style="opacity:.4">—</span>'}</div>`:''}
+  </div>`;
 }
 function section(key,title,why,sub,cards,themeTag){
   if(!cards.length)return'';
-  return `<div class="sec" data-section="${key}"><div class="sech"><h2 ${themeTag?`data-theme-tag="${esc(themeTag)}"`:''}>${esc(title)}</h2><span class="why">${esc(why)}</span></div>
+  return `<div class="sec" data-section="${key}"><div class="sech"><h2 class="shelf-h" ${themeTag?`data-theme-tag="${esc(themeTag)}"`:''}>${esc(title)}</h2><span class="count-label">${esc(why)}</span></div>
     ${sub?`<div class="secsub">${esc(sub)}</div>`:''}
     <div class="dgrid">${cards.join('')}</div></div>`;
 }
@@ -226,7 +198,7 @@ const discoverFreshness=SasaCatalogRefresh.bind({window,document,realm:window.SA
     if(state==='checking')return;
     $('#sections').setAttribute('aria-busy',String(state==='loading'||state==='refreshing'));
     $('#catalogStatus').textContent=state==='error'?(initial?'Library unavailable — try Refresh library.':'Could not check for new files. Your current picks are still here — try Refresh library.'):
-      state==='loading'||state==='refreshing'?'Checking your library…':'Library up to date · checks automatically while this page is open.';
+      state==='loading'||state==='refreshing'?'Checking your library…':'Library up to date';
     if(state==='error'&&initial){READY=false;$('#reroll').disabled=true;
       $('#sections').innerHTML='<div class="empty" data-state="error">Could not load the library. Use Refresh library to retry.</div>';}
   }});

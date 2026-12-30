@@ -26,6 +26,7 @@ const {chromium}=require('playwright');
     await page.waitForFunction(()=>!document.getElementById('au').paused);
     await page.evaluate(()=>window.fixtureMedia=document.getElementById('au'));
     const before=await page.evaluate(()=>({src:fixtureMedia.src,time:fixtureMedia.currentTime}));
+    {const card=frame.locator('#grid .card').nth(1);await card.evaluate(e=>e.scrollIntoView({block:'center'}));await card.hover();await card.evaluate(e=>Promise.allSettled(e.getAnimations({subtree:true}).filter(a=>a.effect.getComputedTiming().iterations!==Infinity).map(a=>a.finished)));} // the cover buttons only take clicks while the card is hovered (UI-4)
     await frame.locator('#grid [data-layer-id]').nth(1).click();
     await page.waitForFunction(()=>{const s=SasaPlayer.getState();return s.B.id&&!s.B.paused;});
     await page.locator('#mixexpand').click();
@@ -42,6 +43,7 @@ const {chromium}=require('playwright');
     await page.keyboard.press('Escape');
     for(const route of ['/wiki','/settings','/stats','/import','/library']){
       frame=page.frames().find(f=>f.parentFrame());
+      if(route==='/stats')await frame.locator('#realmnav details').evaluate(d=>{d.open=true;}); // Stats moved into the TECHNICAL group (UI-5)
       await frame.locator('#realmnav a').filter({hasText:route==='/wiki'?'WIKI':route.slice(1).toUpperCase()}).click();
       await page.waitForFunction(route=>new URL(document.getElementById('stage').contentWindow.location).pathname===route,route);
       assert.equal(await page.evaluate(()=>fixtureMedia===document.getElementById('au')),true);
@@ -82,6 +84,10 @@ const {chromium}=require('playwright');
     const downloadPromise=page.waitForEvent('download');await page.locator('#mixDownload').click();
     const download=await downloadPromise;assert.ok(download.suggestedFilename().endsWith('.wav'));
     assert.equal(await page.evaluate(()=>SasaPlayer.getState().A.paused),false);
+    await page.locator('#mixBoth').click();
+    await page.waitForFunction(()=>SasaPlayer.getState().A.paused&&SasaPlayer.getState().B.paused);
+    await page.locator('#mixBoth').click();
+    await page.waitForFunction(()=>!SasaPlayer.getState().A.paused&&!SasaPlayer.getState().B.paused);
     await page.locator('#mixRemove').click();
     assert.equal(await page.evaluate(()=>SasaPlayer.getState().B.id),null);
     assert.equal(await page.evaluate(()=>SasaPlayer.getState().A.paused),false);
@@ -89,7 +95,8 @@ const {chromium}=require('playwright');
     await page.mouse.move(1,1);
     await page.screenshot({path:path.join(output,'player-phone.png')});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone has no horizontal page overflow');
-    await page.locator('#mixBoth').click();
+    assert.equal(await page.locator('#mixBoth').isVisible(),false,'single track has one play control');
+    await page.locator('#fppp').click();
     assert.equal(errors.length,0,'browser exceptions: '+errors.join('; '));
     assert.ok(beats.every(b=>b.id!==ids[1]),'B must not write listening beats');
     console.log(JSON.stringify({passed:true,browserErrors:errors,beatCount:beats.length,screenshots:output}));

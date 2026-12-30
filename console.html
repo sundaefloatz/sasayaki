@@ -1,24 +1,24 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en" data-tone="formal"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sasayaki 囁き // console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/sasa-theme.css">
 <style>
-:root{color-scheme:dark;
-  --bg:#111111;--surf:#1c1c1c;--surf2:#242424;--line:rgba(255,255,255,.07);
-  --txt:#f0f0f0;--muted:#999;--dim:#555;
-  --pk:#e4405f;--pk2:#ff6b8a;--pk3:rgba(228,64,95,.14);
-  --gold:#f5c518;--blue:#5b8cff;--teal:#2dd4bf;--red:#ff5b5b;--green:#3ecf6a;
-  --mono:"JetBrains Mono",ui-monospace,monospace;
-  --body:"Inter",system-ui,sans-serif}
+:root{/* page-local verdict accents only: neutrals/pk/gold/blue/teal/mono/body all come from sasa-theme.css,
+         and the light neutrals flip via realm.js. --red/--green aren't in the theme and are read by both
+         the stylesheet and the inline script (badge/status colors), so they stay here. */
+  --red:#ff5b5b;--green:#3ecf6a}
+html[data-theme="light"]{--red:#c0392b;--green:#0b7a4b}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--txt);font:14px/1.55 var(--body);overflow-x:hidden}
-.topbar{position:sticky;top:0;z-index:50;background:rgba(17,17,17,.94);backdrop-filter:blur(16px);
+.topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);
   border-bottom:1px solid var(--line);padding:14px 20px;display:flex;align-items:center;gap:16px}
+.topinner{display:flex;align-items:center;gap:16px;width:100%}
 .topbar h1{font-size:16px;font-weight:700;letter-spacing:.02em}
 .topbar h1 span{color:var(--pk)}
 .gpu-pill{margin-left:auto;font:12px/1 var(--mono);padding:6px 12px;border-radius:20px;border:1px solid var(--line);
-  display:flex;align-items:center;gap:6px}
+  display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap}
 .gpu-dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
 .gpu-pill.busy .gpu-dot{background:var(--red)}
 main{max-width:1400px;margin:0 auto;padding:20px}
@@ -59,10 +59,11 @@ tr:hover td{background:var(--surf2)}
 .count{color:var(--muted);font-size:12px;margin-left:auto}
 </style>
 </head><body>
-<div class="topbar">
+<div class="topbar"><div class="topinner">
   <h1>囁き <span>Console</span></h1>
+  <div id="realmnav"></div><script src="/realm.js"></script>
   <div class="gpu-pill" id="gpuPill"><span class="gpu-dot"></span><span id="gpuText">checking gpu...</span></div>
-</div>
+</div></div>
 <main>
 
   <div class="panel">

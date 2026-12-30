@@ -109,6 +109,22 @@ class ArtworkTests(unittest.TestCase):
         exact.write_bytes(b"\x89PNGfake")
         self.assertEqual(art.local_image(audio, dirs), exact)
 
+    def test_album_artwork_folder_supplies_cover_after_named_covers(self):
+        # an album with only an "artworks" folder used to show the placeholder; the first picture, in
+        # natural order (2 before 10), is the cover -- but a cover named after the work still wins
+        album = self.root / "Creator" / "Album"
+        (album / "artworks").mkdir(parents=True)
+        audio = album / "01 track.wav"
+        audio.write_bytes(b"fake")
+        for n in ("10_x.png", "2_x.png", "1_high.png"):
+            (album / "artworks" / n).write_bytes(b"pngfake")
+        dirs = art.search_dirs(audio, "Creator/Album/" + audio.name, self.root, self.data)
+        self.assertEqual(art.local_image(audio, dirs).name, "1_high.png")
+        self.assertEqual([p.name for p in art.album_images(album)], ["1_high.png", "2_x.png", "10_x.png"])
+        named = album / "cover.jpg"
+        named.write_bytes(b"jpgfake")
+        self.assertEqual(art.local_image(audio, dirs), named)
+
     def test_dlsite_cover_walk_stops_at_product(self):
         work_id = "DLsite/Audio/Circle/Product/Variant/mp3/track.mp3"
         audio = self.root / work_id

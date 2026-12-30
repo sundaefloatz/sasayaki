@@ -1,0 +1,315 @@
+/* Typography and palette */
+/* Self-hosted families get their own names so a page that also pulls the Google copy never mixes the two. */
+@font-face{font-family:"SasaZenMaru";src:url("fonts/ZenMaruGothic-Medium.ttf") format("truetype");font-weight:100 649;font-display:swap}
+@font-face{font-family:"SasaZenMaru";src:url("fonts/ZenMaruGothic-Black.ttf") format("truetype");font-weight:650 1000;font-display:swap}
+@font-face{font-family:"SasaKosugi";src:url("fonts/KosugiMaru-Regular.ttf") format("truetype");font-weight:100 1000;font-display:swap}
+:root{color-scheme:dark;
+  /* Token NAMES are the contract (--pk/--pk2/--pk3): realm.js overrides them for the sandbox realm and the
+     whole UI follows. The dark neutrals are mixed from the accent, so Core sits on wine and Sandbox on deep teal. */
+  --bg:color-mix(in oklab,var(--pk) 9%,#0c0a10);--surf:color-mix(in oklab,var(--pk) 9%,#1d1922);--surf2:color-mix(in oklab,var(--pk) 10%,#2a2530);
+  --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.14);
+  --a04:rgba(255,255,255,.04);--a08:rgba(255,255,255,.08);--a12:rgba(255,255,255,.12);
+  --txt:#f3edee;--muted:color-mix(in oklab,var(--pk) 9%,#b7b1b4);--dim:color-mix(in oklab,var(--pk) 10%,#8f888c);
+  --on-pk:#fff;--accent-ink:var(--pk2);
+  --pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);--pkg:rgba(228,64,95,.33);
+  --gold:#f5c518;--blue:#5b8cff;--teal:#2dd4bf;
+  --r:6px;
+  /* Three-font system (2026-12-10): playful = Zen Maru Gothic (logo, titles, buttons, pills),
+     in-between = Kosugi Maru (card titles, creators, nav, labels), formal = system fonts (body,
+     transcripts, forms). --data keeps a real monospace for clocks, counts, dates and code.
+     Technical pages carry <html data-tone="formal">: no Zen Maru there, labels go back to --data. */
+  --play:"SasaZenMaru",sans-serif;
+  --mid:"SasaKosugi",sans-serif;
+  --formal:"Zen Kaku Gothic New","Inter",system-ui,sans-serif;
+  --data:"JetBrains Mono",ui-monospace,monospace;
+  --mono:var(--mid);
+  --body:var(--formal);
+  --disp:var(--play);
+  --logo:var(--play);
+  --y2k:"NanoLine","Inter",sans-serif;
+  --subway:"NocturnalSubway",sans-serif;
+  --lcd:"Digitaldream","JetBrains Mono",monospace;
+  --ease:cubic-bezier(.16,1,.3,1)}
+:root{
+  --library-ground:color-mix(in oklab,var(--pk) 9%,#15111a);--paper:var(--surf);--card-rule:rgb(255 255 255 / .1);
+  --card-ink:#f7f2f3;--creator-ink:#ded6d9;--date-ink:color-mix(in oklab,var(--pk) 9%,#aca5a9)}
+html[data-realm="sandbox"]{--on-pk:#04252c}
+html[data-realm]:not([data-shell]) body{background:var(--library-ground)}
+html[data-theme="light"]{
+  --library-ground:color-mix(in oklab,var(--pk) 4%,#fbf9f9);--paper:#fff;--card-rule:rgb(0 0 0 / .11);
+  --accent-ink:color-mix(in oklab,var(--pk) 78%,black);
+  --card-ink:#1d1719;--creator-ink:#43393d;--date-ink:#6d6267}
+html[data-theme="light"][data-realm="sandbox"]{--accent-ink:color-mix(in oklab,var(--pk) 52%,black)}
+html[data-tone="formal"]{--play:var(--mid);--mono:var(--data)}
+html[data-tone="formal"] .wrap>h1{font:700 clamp(22px,2.3vw,30px)/1.3 var(--mid);text-transform:none;letter-spacing:-.02em;margin-bottom:6px}
+html[data-tone="formal"] .wrap>h1 .jp{color:var(--accent-ink);font-size:.82em}
+.wrap>.lede,.wrap>.intro>.lede{font:14px/1.55 var(--body);max-width:72ch;overflow-wrap:anywhere}
+body :where(button,a,summary,select):focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+@media(pointer:coarse){.wrap :is(button.submit,button.worker-button,.plbtn,.dbtn){min-height:40px}}
+/* Kosugi Maru has one weight; its face claims every weight (100-1000) so the browser never smears a fake bold onto it. */
+button,input,select,textarea{font-family:inherit}
+*{box-sizing:border-box;margin:0;padding:0}
+::selection{background:var(--pk);color:#fff}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--a12)}::-webkit-scrollbar-thumb:hover{background:var(--pk3)}
+
+/* Buttons, pills and chips */
+.plbtn{font:12px var(--play);padding:7px 12px;border-radius:var(--r);background:var(--a08);border:1px solid transparent;
+  color:var(--muted);cursor:pointer;transition:.15s;white-space:nowrap}
+.plbtn:hover{color:var(--txt);background:var(--a12)}
+.sp{font:12.5px var(--play);padding:6px 10px;border-radius:var(--r);background:transparent;border:0;
+  color:var(--muted);cursor:pointer;transition:.18s var(--ease)}
+.sp:hover{color:var(--txt);background:var(--a08)}
+.sp.on{color:var(--accent-ink);font-weight:900}
+.afpill{font:12px var(--play);padding:4px 11px;border-radius:var(--r);background:var(--pk);color:var(--on-pk);border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.afpill.neg{background:var(--blue)}
+.afpill span{opacity:.75;font-size:13px;line-height:1}
+.afclear{font:12px var(--mono);padding:4px 11px;border-radius:var(--r);background:transparent;
+  color:var(--dim);border:1px solid var(--line2);cursor:pointer}
+.afclear:hover{color:var(--pk2);border-color:var(--pk3)}
+.tagtoggle{font:12.5px var(--play);padding:6px 11px;border-radius:var(--r);background:var(--a08);border:1px solid transparent;color:var(--muted);cursor:pointer;transition:.18s var(--ease);white-space:nowrap;margin-left:auto}
+.tagtoggle:hover{color:var(--txt);background:var(--a12)}
+.tagtoggle b{display:inline-block;transition:transform .2s var(--ease);font-size:9px;font-weight:400}
+.radio-badge.on{color:var(--pk2);border-color:var(--pk);background:var(--pk3);animation:radiopulse 2s ease-in-out infinite}
+@keyframes radiopulse{0%,100%{opacity:1}50%{opacity:.6}}
+@media (prefers-reduced-motion: reduce){.radio-badge.on{animation:none}}
+.schip{font:12.5px var(--play);padding:6px 11px;border-radius:var(--r);background:transparent;
+  border:1px solid transparent;color:var(--muted);cursor:pointer;transition:.18s var(--ease)}
+.schip:hover{color:var(--txt);background:var(--a08)}
+.schip.on{color:var(--txt);background:var(--a12);font-weight:900}
+.schip i{font-style:normal;font-size:10px;opacity:.65;margin-left:5px}
+.tchip{font:12px var(--play);padding:4px 10px;border-radius:var(--r);background:transparent;border:1px solid transparent;
+  color:var(--muted);cursor:pointer;transition:.18s var(--ease)}
+.tchip::before{content:'#';color:var(--dim);margin-right:3px;opacity:.7}
+.tchip:hover{color:var(--pk2);background:var(--pk3)}
+.tchip.on{color:var(--accent-ink);background:var(--pk3);border-color:var(--pk3)}
+.tchip.exc,.achip.exc{color:var(--dim);background:transparent;border-color:var(--line2);text-decoration:line-through}
+.tchip i{color:var(--dim);font-style:normal;font-size:10px;margin-left:4px}
+.achip{font:12px var(--play);padding:4px 10px;border-radius:var(--r);background:transparent;border:1px solid transparent;
+  color:var(--muted);cursor:pointer;transition:.18s var(--ease)}
+.achip::before{content:'#';color:var(--dim);margin-right:3px;opacity:.7}
+.achip:hover{color:var(--pk2);background:var(--pk3)}
+.achip.on{color:var(--accent-ink);background:var(--pk3);border-color:var(--pk3)}
+
+/* Headings. No frame: the page ground carries the title and one row of quiet tools. */
+.meta-strip{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin:26px 0 18px;color:var(--card-ink)}
+.meta-strip[hidden]{display:none}
+.mast-title{font:900 clamp(28px,3vw,38px)/1.15 var(--play);letter-spacing:-.005em;text-wrap:balance}
+.count-label{font:500 13px var(--body);color:var(--date-ink)}
+.count-label b{font:700 13px var(--data);font-variant-numeric:tabular-nums;color:var(--creator-ink)}
+.shelf-h{font:900 20px/1.3 var(--play);letter-spacing:-.01em;color:var(--card-ink);margin-bottom:10px;display:flex;align-items:center;gap:9px}
+.shelf-reroll{background:var(--a08);border:0;color:var(--muted);width:26px;height:26px;
+  border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
+.shelf-reroll:hover{color:var(--txt);background:var(--a12)}
+
+/* Creator spines. Every creator keeps one colour (realm.js hashes it from the name into --hue; lightness
+   and chroma stay fixed so white text always reads). It is the paper strip (obi) down the left of a cover,
+   the CD spine on the shelf, and the bar in the wiki list. */
+.obi,.spine,.pcard,.card{--spine:oklch(.44 .098 var(--hue,350));--spine-ink:#fff}
+.obi{position:absolute;inset:0 auto 0 0;z-index:3;width:var(--obi);display:flex;flex-direction:column;align-items:center;
+  overflow:hidden;pointer-events:none;background:var(--spine);color:var(--spine-ink);
+  box-shadow:1px 0 0 rgb(0 0 0 / .3),3px 0 8px rgb(0 0 0 / .22);transition:background-color .2s}
+.obi-av{position:relative;flex:none;width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;
+  background:rgb(0 0 0 / .2);font:900 13px/1 var(--play)}
+.obi-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.obi-name{flex:1;min-height:0;writing-mode:vertical-rl;font:900 12.5px/1.2 var(--play);letter-spacing:.05em;
+  padding-inline:7px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spines{display:flex;align-items:flex-end;gap:2px;height:180px;padding-top:16px;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:thin;scrollbar-color:var(--a18,var(--a12)) transparent;margin-bottom:22px}
+.spines[hidden]{display:none}
+.spines:empty{align-items:stretch;overflow:hidden}
+.spines:empty::before{content:"";flex:1;border-radius:3px 3px 0 0;background:repeating-linear-gradient(90deg,var(--surf2) 0 38px,transparent 38px 40px)} /* while the library loads */
+.spine{flex:1 0 var(--w,34px);max-width:calc(var(--w,34px) * 1.7);height:158px;display:flex;flex-direction:column;align-items:center;padding:0;
+  border:0;border-radius:3px 3px 0 0;overflow:hidden;cursor:pointer;text-decoration:none;background:var(--spine);color:var(--spine-ink);
+  box-shadow:inset 1px 0 0 rgb(255 255 255 / .16),inset -1px 0 0 rgb(0 0 0 / .22);
+  transition:transform .25s var(--ease),opacity .2s,filter .2s}
+.spine .obi-av{aspect-ratio:auto;height:var(--w,34px);max-height:42px}
+.spine .obi-name{font-size:13px;padding-inline:8px 2px;letter-spacing:.03em}
+.spine i{flex:none;font:700 10px/1 var(--data);padding-bottom:8px;opacity:.82}
+.spines.picked .spine:not(.on){opacity:.42}
+.spine:hover,.spines.picked .spine:hover{transform:translateY(-7px);opacity:1}
+.spine.on{transform:translateY(-14px)}
+.spine:focus-visible{outline:2px solid var(--txt);outline-offset:-3px}
+@media(max-width:600px){.spines{height:158px;margin-inline:-12px;padding-inline:12px}.spine{height:134px}.spine .obi-av{max-height:36px}.spine i{display:none}}
+@media(prefers-reduced-motion:reduce){.spine{transition:none}}
+
+/* Shelf card controls */
+.shelf-remain{position:absolute;left:calc(var(--obi) + 8px);bottom:8px;z-index:2;pointer-events:none;
+  padding:1px 6px;border-radius:3px;background:rgb(16 12 14 / .84);color:white;font:10px/16px var(--data)}
+.shelf-dismiss{position:absolute;top:8px;left:calc(var(--obi) + 8px);z-index:5;width:26px;height:26px;border-radius:6px;border:none;
+  background:rgb(16 12 14 / .7);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  opacity:0;transition:.15s var(--ease);font-size:15px;line-height:1;padding:0}
+.shelfcard:is(:hover,:focus-within) .shelf-dismiss{opacity:.85}
+.shelf-dismiss:hover{opacity:1!important;background:var(--pk)}
+body.manage .shelf-dismiss{left:calc(var(--obi) + 41px)}
+
+@media(max-width:600px){
+  .meta-strip{margin:18px 0 14px}
+  .sp{flex:none;padding:8px 11px}.schip{flex:none}
+  .pgbtn{min-height:40px}.shelf-dismiss{opacity:.85}
+}
+
+/* ---- card: a CD case with its obi, the title and byline set on the page ground ---- */
+.card,.loading-card{min-width:0}
+.card{--obi:0px;position:relative;cursor:default;border-radius:6px;animation:sasarise .4s var(--ease) backwards}
+.card:has(>.art>.obi),.hcase{--obi:28px}
+@keyframes sasarise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.card:focus-within{outline:2px solid color-mix(in srgb,var(--pk) 55%,transparent);outline-offset:5px}
+.art,.loading-art{width:100%;aspect-ratio:5/3;overflow:hidden;background:var(--surf2);border-radius:5px}
+.art{position:relative;padding-left:var(--obi);box-shadow:0 1px 2px rgb(0 0 0 / .3);transition:transform .3s var(--ease),box-shadow .3s}
+.card:hover>.art{transform:translateY(-4px);box-shadow:0 14px 26px -8px rgb(0 0 0 / .55)}
+.card.active>.art{box-shadow:0 0 0 2px var(--pk)}
+.card.active .obi{background:var(--pk);color:var(--on-pk)}
+.card.active .ctitle{color:var(--accent-ink)}
+.art canvas{width:100%;height:100%;display:block}
+.art .thumb{position:absolute;inset:0 0 0 var(--obi);width:calc(100% - var(--obi));height:100%;object-fit:cover;display:none;z-index:1}
+.art .thumb.on{display:block}
+.art .play{position:absolute;inset:50% auto auto calc(50% + var(--obi) / 2);transform:translate(-50%,-50%);z-index:2;
+  display:grid;place-items:center;cursor:pointer;border:0;padding:0;background:none;border-radius:50%}
+.art .play svg{width:42px;height:42px;color:var(--on-pk);padding:9px 8px 9px 11px;background:var(--pk);border-radius:50%}
+@media(prefers-reduced-motion:reduce){
+  .card,.art{animation:none;transition:none}
+  .card:hover>.art{transform:none}}
+.dur-badge,.sub-chips{pointer-events:none;padding:2px 6px;border-radius:3px;
+  font:700 10px/15px var(--data);letter-spacing:.02em;color:white}
+.dur-badge{display:inline-block;background:rgb(16 12 14 / .84)}
+.player-creator{display:block;max-width:100%;background:none;border:0;padding:3px 0;cursor:pointer;text-align:inherit}
+.player-creator:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+.player-creator:empty{display:none}
+.card>.art>.dur-badge{position:absolute;left:calc(var(--obi) + 8px);bottom:8px;z-index:2;font-size:11px;font-variant-numeric:tabular-nums}
+.card>.art:has(>.dur-badge)>:is(.shelf-remain,.sub-chips){bottom:30px}
+.card>.art:has(>.dur-badge)>.layer-action{max-width:calc(100% - var(--obi) - 92px)}
+.sub-chips{position:absolute;left:calc(var(--obi) + 8px);bottom:8px;z-index:2;background:rgb(16 12 14 / .84)}
+.obi .sub-chips{position:static;flex:none;width:100%;padding:4px 0 5px;border-radius:0;background:rgb(0 0 0 / .3);
+  display:grid;justify-items:center;font:700 9.5px/12px var(--data);letter-spacing:.02em}
+.obi .sub-chips s{position:absolute;opacity:0;font-size:0}
+.pend-badge{position:absolute;left:calc(var(--obi) + 8px);top:43px;z-index:2;font:10px/15px var(--mid);color:var(--on-pk);
+  background:var(--pk);padding:2px 7px;border-radius:3px}
+.card.pending .c-art,.card.pending .art{opacity:.82}
+.card.pending .ctitle{color:var(--muted)}
+.done-badge{position:absolute;right:7px;bottom:7px;z-index:2;width:20px;height:20px;border-radius:50%;
+  background:rgb(16 12 14 / .78);color:var(--teal);font:700 11px var(--mono);display:flex;align-items:center;justify-content:center}
+.cprogbar{position:absolute;left:var(--obi);right:0;bottom:0;z-index:2;height:4px;background:rgb(0 0 0 / .45)}
+.cprogfill{height:100%;background:var(--pk)}
+.cheart{position:absolute;top:8px;right:44px;z-index:5;width:24px;height:24px;border-radius:6px;border:none;
+  background:rgb(16 12 14 / .7);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  opacity:.9;transition:.15s var(--ease);padding:0}
+.cheart svg{width:14px;height:14px}
+.cheart:hover{opacity:1}
+.cheart.on{color:var(--pk);opacity:1;background:rgba(0,0,0,.6)}
+body.manage .cheart{display:none}
+.crating.myr .cstars{color:var(--pk2)}
+.crating.myr .crate-val{color:var(--date-ink)}
+/* card info */
+.cinfo{padding:9px 1px 0}
+.ctitle{font:400 15px/1.375 var(--mid);letter-spacing:-.02em;color:var(--card-ink);
+  padding:0;border:0;background:none;text-align:start;cursor:pointer;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.ctitle:hover{color:var(--accent-ink)}
+.card-meta{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+.ccreator{min-width:0;font:400 12.5px/17px var(--mid);color:var(--date-ink);text-decoration:none}
+.ccreator:hover{color:var(--card-ink);text-decoration:underline;text-underline-offset:3px}
+.creator-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card:has(>.art>.obi) .cn-jp{display:none} /* the obi already carries the Japanese name */
+.cdate{margin-left:auto;white-space:nowrap;font:500 11.5px/1.35 var(--data);font-variant-numeric:tabular-nums;color:var(--date-ink)}
+.cva{font:10px var(--mono);color:var(--muted);margin-top:5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cva:empty{display:none}
+.ctags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+.ctags:empty{display:none}
+.ctag{font:10px var(--mono);padding:2px 8px;border-radius:16px;background:transparent;border:none;
+  color:var(--muted);cursor:pointer;transition:.15s;letter-spacing:.03em;white-space:nowrap}
+.ctags>.ctag{white-space:normal;overflow-wrap:anywhere}
+.ctag::before{content:'#';opacity:.5;margin-right:2px}
+.ctag:hover{background:var(--pk3);color:var(--pk2)}
+/* two-tier tags (#106): a DLsite-official genre is marked ONLY by a small accent ◆ prefix (an
+   authority mark). It deliberately does NOT fill the chip — the filled-accent look is reserved for
+   the SELECTED (.on) state, so an official tag never looks like it's currently filtering. */
+.ctag.dl::before{content:'◆ ';color:var(--pk);font-size:7px;vertical-align:1px;opacity:.9;margin-right:1px}
+.tchip.dl::before{content:'◆ ';color:var(--pk);font-size:7px;vertical-align:1px;opacity:.9;margin-right:2px}
+.ctag.b,.ctag.t{color:var(--creator-ink)}
+/* trigger-event chips (CLAP binaural detections): these mark TIMED SOUND EVENTS within the work
+   (seconds-per-class), not descriptive genre tags -- so they get their own filled, squared-off badge
+   instead of the tags' transparent pill, with a play-glyph prefix instead of '#'/'◆'. */
+.ctag.trig{background:rgba(245,197,24,.14);border:1px solid rgba(245,197,24,.32);border-radius:5px;color:var(--gold)}
+.ctag.trig::before{content:'▶ ';opacity:.85;margin-right:2px;font-size:8px}
+.ctag.trig:hover{background:rgba(245,197,24,.28);color:var(--gold)}
+.crating{display:flex;align-items:center;gap:5px;margin-top:6px}
+.cstars{color:var(--gold);font-size:11px;letter-spacing:-1px}
+.crate-val{font:10px var(--mono);color:var(--muted)}
+.cdl{font:9px var(--mono);color:var(--dim);margin-left:auto}
+.cwiki{display:inline-block;margin-top:7px;font:10px var(--mono);color:var(--date-ink);text-decoration:none;transition:color .12s}
+.cwiki:hover{color:var(--pk)}
+
+/* Detail action buttons */
+.dbtn{font:12px var(--play);padding:8px 14px;border-radius:var(--r);border:1px solid var(--line2);background:var(--surf);color:var(--txt);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:.18s;font-weight:700}
+.dbtn:hover{border-color:var(--pk);color:var(--pk2)}
+.dbtn.play{background:var(--pk);color:var(--on-pk);border-color:var(--pk)}
+.dbtn.play:hover{background:color-mix(in oklab,var(--pk) 86%,white);border-color:transparent;color:var(--on-pk)}
+
+/* Cover controls and reveal panel */
+.layer-action{font:600 10px var(--mono);border:1px solid var(--line2);border-radius:8px;background:var(--surf);color:var(--txt);padding:7px 9px;cursor:pointer;flex-shrink:0}
+.layer-action.on-cover{position:absolute;bottom:10px;right:10px;z-index:8;background:rgb(16 12 14 / .84);color:#fff;border-color:transparent;max-width:calc(100% - 20px)}
+.layer-action:disabled{color:var(--muted);cursor:default}.layer-action:focus-visible{outline:2px solid var(--pk2);outline-offset:3px}
+/* In the browsing grid, keep the jacket and byline still. Extras open over the
+   next row, not in the grid track, so inspecting a tag doesn't move its target. */
+#grid .card{align-self:start;z-index:0}
+#grid .card-extra{display:none;position:absolute;top:calc(100% + 2px);inset-inline:-8px;
+  padding:8px 12px 12px;border-radius:6px;background:var(--surf2);
+  box-shadow:0 14px 28px rgb(0 0 0 / .4)}
+#grid .card:is(:hover,:focus-within){z-index:2}
+/* The reveal is a pointer affordance: on touch a tap leaves focus on the options
+   button, which would pin the panel open over the next row (the touch menu is the
+   floating .cardmenu, not this panel). */
+@media(hover:hover){
+  #grid .card:is(:hover,:focus-within) .card-extra{display:block}
+}
+/* Manage has no use for the panel, and a card keeps focus after a tick, so an
+   open panel would sit over the next row's checkbox. */
+body.manage #grid .card:is(:hover,:focus-within) .card-extra{display:none}
+#grid .card-extra .ctag{max-width:100%}
+.card :is(.cheart,.cdots){transition:background-color .15s}
+.card:not(:hover):not(:focus-within) :where(.play,.cheart:not(.on),.cdots,.layer-action){opacity:0;pointer-events:none}
+.card :is(.pend-badge,.grp-badge){top:8px;left:calc(var(--obi) + 8px);right:auto}
+.card .done-badge{top:8px;right:8px;bottom:auto}
+.card:is(:hover,:focus-within) .done-badge{top:auto;right:auto;bottom:31px;left:calc(var(--obi) + 8px)}
+.card.sel :is(.pend-badge,.grp-badge),body.manage .card :is(.pend-badge,.grp-badge){top:43px}
+.shelfcard:has(.shelf-dismiss) .pend-badge{top:43px}
+body:not(.manage) .card:not(.sel) .cselect,body.manage .card .art .play{display:none}
+@media(hover:none){
+  .card:not(:hover):not(:focus-within) :is(.play,.cdots,.source-action){opacity:1;pointer-events:auto}
+  .card .art .play{inset:auto 8px 6px auto;width:40px;height:40px;transform:none}
+  .card .art .play svg{width:36px;height:36px}
+  .card .done-badge{top:auto;right:auto;bottom:31px;left:calc(var(--obi) + 8px)}
+  .card .layer-action:not(.source-action){display:none} /* available in options and details */
+  .shelf-dismiss{opacity:.85}
+}
+
+body.manage .layer-action{display:none}
+
+/* Pagination */
+  .pgbtn{font:700 12px var(--play);padding:7px 14px;border-radius:var(--r);background:var(--a08);border:1px solid transparent;color:var(--txt);cursor:pointer;transition:.18s var(--ease)}
+  .pgbtn:hover:not(:disabled){background:var(--a12)}
+  .pgbtn:disabled{opacity:.35;cursor:default}
+
+/* Manage, groups and options */
+    .mgbtn{font:12.5px var(--play);padding:6px 10px;border-radius:var(--r);background:transparent;border:0;color:var(--muted);cursor:pointer;transition:.16s var(--ease);white-space:nowrap}
+    .mgbtn:hover{color:var(--txt);background:var(--a08)}
+    .mgbtn.on{color:var(--on-pk);background:var(--pk)}
+    .mgbtn i{font-style:normal;opacity:.7;margin-left:3px}
+    .cselect{position:absolute;top:8px;left:calc(var(--obi) + 8px);z-index:6;width:26px;height:26px;margin:0;accent-color:var(--pk);cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+    .cselect:focus-visible{outline:3px solid var(--pk2);outline-offset:3px}
+    body.manage .card{cursor:pointer}
+    .card.sel{outline:2px solid var(--pk);outline-offset:5px}
+    .card.whid .art{opacity:.5;filter:grayscale(.5)}
+    .card.whid .art::after{content:"hidden";position:absolute;top:8px;right:8px;font:600 9px var(--mono);background:rgba(0,0,0,.6);color:#fff;padding:2px 7px;border-radius:5px;z-index:4}
+    /* A group is a stack of cases: the next two show behind the cover in the creator's colour. Shadow only. */
+    .card.grp>.art{box-shadow:4px -4px 0 -1px color-mix(in oklab,var(--spine) 78%,black),8px -8px 0 -2px color-mix(in oklab,var(--spine) 52%,black)}
+    .grp-badge{position:absolute;top:8px;right:45px;z-index:3;font:700 10px var(--mono);background:rgb(16 12 14 / .84);color:#fff;padding:3px 8px;border-radius:3px}
+    .ctag.grp-count{background:var(--pk3);color:var(--pk2);border:none}
+    .cdots{position:absolute;top:8px;right:8px;z-index:5;width:30px;height:30px;border-radius:6px;
+      border:none;background:rgb(16 12 14 / .7);color:#fff;display:flex;align-items:center;justify-content:center;
+      cursor:pointer;opacity:.75;transition:.15s var(--ease);padding:0}
+    .cdots svg{width:14px;height:14px}
+    .cdots:hover{opacity:1;background:var(--pk)}
+    body.manage .cdots{display:none}

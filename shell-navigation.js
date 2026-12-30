@@ -5,7 +5,7 @@
   else root.SasaNavigation=api;
 })(typeof window==='undefined'?globalThis:window,function(){
   'use strict';
-  const PAGES=new Set(['/','/home','/library','/discover','/wiki','/ai-chat','/import','/stats','/health','/metrics','/debug','/settings','/sandbox','/ai-outputs']);
+  const PAGES=new Set(['/','/home','/library','/discover','/gallery','/wiki','/ai-chat','/import','/stats','/dashboard','/health','/metrics','/debug','/settings','/sandbox','/ai-outputs']);
   function contentPath(value,origin){
     if(typeof value!=='string'||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u001f]/.test(value))return null;
     try{

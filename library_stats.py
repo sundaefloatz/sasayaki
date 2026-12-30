@@ -70,9 +70,13 @@ def _build(root, out, data, wiki, durations, include_dlsite, before):
     versioned_keys = {key.rsplit('|', 1)[0] for key in dur_cache
                       if isinstance(key, str) and len(key.rsplit('|', 2)) == 3}
     works = []
+    # LIB-6: top-level folders named in settings.json `containers` are collections, not creators;
+    # resolve the real creator inside them (folder/filename/tags, else "Unsorted (<container>)").
+    # Only the displayed/grouped creator changes -- ids and derived paths stay keyed to the folder.
+    containers = paths.load_containers(data)
     for rel, stamp in before['files'].items():
         f = os.path.join(root, *rel.split('/'))
-        creator = rel.split('/')[0]
+        creator, creator_src = paths.resolve_creator(rel, containers)
         ext = os.path.splitext(f)[1].lower()
         base = os.path.splitext(f)[0]
         name = os.path.basename(base)
@@ -107,7 +111,7 @@ def _build(root, out, data, wiki, durations, include_dlsite, before):
             os.path.exists(os.path.join(os.path.dirname(f), name + '.srt'))
         )
         works.append({
-            'creator': creator, 'name': name, 'year': year,
+            'creator': creator, 'creatorSrc': creator_src, 'name': name, 'year': year,
             'kind': 'video' if ext in VID else 'audio', 'bytes': sz, 'dur': dur,
             'ja': bool(ja_p) and os.path.getsize(ja_p) > 0 and cues(ja_p) > 3,
             'en': bool(en_p) and os.path.getsize(en_p) > 0,

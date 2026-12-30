@@ -28,6 +28,7 @@ const {chromium}=require('playwright');
     assert.equal(await frame.locator('#sourcePlaylist').inputValue(),playlist);
     assert.equal(new URL(new URL(page.url()).searchParams.get('p'),base).searchParams.get('sourcePlaylist'),playlist);
     assert.equal(await frame.locator('#grid [data-layer-id]').count(),0,'remote bookmarks cannot layer');
+    await frame.locator('#grid .card').first().hover(); // UI-4 tucks .cdots (pointer-events:none) until the card is hovered; a cold click lands on the art canvas
     await frame.locator('#grid .cdots').first().click();
     assert.equal(await frame.locator('.cardmenu [data-act="source"]').count(),1);
     assert.equal(await frame.locator('.cardmenu [data-act="next"]').count(),0);

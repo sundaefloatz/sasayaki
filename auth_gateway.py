@@ -77,24 +77,32 @@ NDJSON = "application/x-ndjson; charset=utf-8"
 
 # ------------------------------------------------------------------------ policy
 
-PAGE_PATHS = ("/", "/index.html", "/app", "/home", "/library", "/discover", "/wiki",
-              "/ai-chat", "/import", "/stats", "/health", "/metrics", "/debug", "/settings",
+PAGE_PATHS = ("/", "/index.html", "/app", "/home", "/library", "/discover", "/gallery", "/wiki",
+              "/ai-chat", "/import", "/stats", "/dashboard", "/health", "/metrics", "/debug", "/settings",
               "/sandbox", "/ai-outputs", "/account")
 _PAGE_SET = frozenset(PAGE_PATHS)
 NEXT_PATHS = _PAGE_SET               # where a post-login `next` may point (safe_next's set)
 SIDE_EFFECT_GETS = frozenset(("/xstream", "/wikitr", "/worksearch", "/segsearch"))
 
-USER_PAGES = frozenset(("/app", "/home", "/library", "/discover", "/wiki", "/stats",
-                        "/account"))
+USER_PAGES = frozenset(("/", "/index.html", "/app", "/home", "/library",
+                        "/discover", "/gallery", "/wiki", "/stats", "/account"))
 # Every script and stylesheet the listener's pages load. A page that gains a <script src> needs
 # its file added here, or that page breaks for a listener (found 2026-10-08: four scripts added
 # to app/library/discover after this list was written).
+# The webfonts sasa-theme.css links (three-font system, 2026-12-10): public, needed by /login too.
+FONT_ASSETS = frozenset(("/fonts/zenmarugothic-medium.ttf", "/fonts/zenmarugothic-black.ttf",
+                         "/fonts/kosugimaru-regular.ttf"))
 USER_ASSETS = frozenset(("/realm.js", "/artwork-retry.js", "/listening-lease.js",
                          "/player-engine.js", "/player-shell.js", "/shell-navigation.js",
-                         "/player.css", "/player-tools.js", "/player-tools.css",
-                         "/player-radio.js", "/transcript-window.js", "/catalog-refresh.js",
-                         "/creator-art-cache.js", "/search-suggestions.js", "/favicon.ico"))
-USER_MEDIA = frozenset(("/audio", "/download", "/subs", "/triggers", "/peaks", "/loudness", "/thumb",
+                         "/sasa-theme.css", "/player.css", "/player-tools.js", "/player-tools.css",
+                         "/player-radio.js", "/player-queue.js", "/player-queue.css",
+                         "/transcript-window.js", "/catalog-refresh.js",
+                         "/creator-art-cache.js", "/search-suggestions.js", "/favicon.ico")) | FONT_ASSETS
+# Assets that must answer before anyone signs in: the login page links the shared theme, and
+# decide() sends every anonymous non-navigation request to 401 — without this /login renders
+# unstyled (cp3 QA 2026-12-08).
+ANON_ASSETS = frozenset(("/sasa-theme.css",)) | FONT_ASSETS
+USER_MEDIA = frozenset(("/audio", "/download", "/subs", "/triggers", "/peaks", "/loudness", "/gallery.json", "/galimg", "/thumb",
                         "/pfp", "/wikimg", "/dlimg", "/wikinote", "/wikitr"))
 MEDIA_ID_PATHS = frozenset(("/audio", "/download"))
 MEDIA_EXTENSIONS = (".mp3", ".m4a", ".flac", ".wav", ".opus", ".ogg", ".aac", ".wma",
@@ -449,8 +457,6 @@ def _user_policy(method, lpath, query, html):
     """The read-only listener (3.4). Everything not listed - unknown paths too - is
     refused."""
     if method in ("GET", "HEAD"):
-        if lpath in ("/", "/index.html"):
-            return _redirect("/app")                     # the ops dashboard is admin-only
         if lpath in OWNER_STATE_OBJECTS:
             return _answer(200, {})
         if lpath == LISTEN_MONTHS:
@@ -500,6 +506,10 @@ def decide(method, path, query, headers, identity):
         if read and html:
             target = path if query is None else path + "?" + query
             return _redirect("/login?next=" + quote(target, safe=""))
+        # 2b. the login page is itself anonymous: its assets must load before sign-in,
+        # or /login renders unstyled behind the redirect (cp3 QA 2026-12-08).
+        if read and lpath in ANON_ASSETS:
+            return _proxy()
         return _answer(401, {"error": "auth_required"}, _AUTH_REQUIRED)
     if identity.kind == "session":
         host = _first(headers, "host")

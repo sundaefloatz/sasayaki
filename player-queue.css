@@ -1,0 +1,46 @@
+/* Playback drawer. The title and actions stay put while long lists scroll. */
+#trackdrawer{max-height:min(76dvh,720px);box-shadow:0 12px 40px #0005}
+@media(min-width:1024px){#trackdrawer{width:clamp(360px,31vw,446px);max-height:none}}
+#trackdrawer .tdhead{padding:12px 12px 10px 18px;border-bottom:0;gap:10px}
+#trackdrawer .tdt{font:700 18px/1.3 var(--mid)}
+#trackdrawer .tdn{font:500 11px var(--data)}
+#trackdrawer button{cursor:pointer}
+#trackdrawer button:focus-visible{outline:2px solid var(--pk2);outline-offset:-2px}
+#trackdrawer button:disabled{cursor:default;opacity:.38}
+#trackdrawer .tdsave,#trackdrawer .tdx,#tdviews button,.tdactions button{
+  min-height:36px;font:600 12px var(--mid);border-radius:8px;padding:0 10px;letter-spacing:0}
+#trackdrawer .tdx{font:22px var(--body);width:36px;padding:0}
+#trackdrawer .tdx:hover,.tdactions button:not(:disabled):hover,#tdviews button:hover{background:var(--a04);color:var(--txt)}
+#tdviews{display:flex;gap:4px;padding:0 14px 10px;border-bottom:1px solid var(--line)}
+#tdviews button,.tdactions button,#tdbody button{background:none;border:0;color:var(--muted)}
+#tdviews [aria-pressed=true]{background:var(--pk3);color:var(--pk2)}
+#tdstatus:not(:empty){padding:10px 18px 4px;color:var(--muted);font:12px/1.45 var(--mid)}
+#tdbody{position:relative;overscroll-behavior:contain;scrollbar-width:thin;min-height:0}
+#tdbody .tdrow{padding:0 12px 0 8px;gap:0;flex-wrap:wrap;min-width:0}
+#tdbody button.tdrow{width:100%;padding:12px 18px;color:var(--txt);gap:8px;text-align:left}
+#tdbody .tdrow[draggable=true] .tdi{cursor:grab}
+@media(hover:hover){#tdbody .tdrow[draggable=true]:hover .tdi{color:transparent;
+  background:radial-gradient(circle,var(--muted) 1.15px,transparent 1.4px) center / 6px 6px;
+  clip-path:inset(0 7px);min-height:18px}}
+#tdbody .tdtrack{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:12px 6px 12px 0;text-align:left;color:var(--txt)}
+#tdbody .tdi{min-width:26px;text-align:center}
+#tdbody .tdti{font:500 14px/1.4 var(--mid)}
+#tdbody .tdti>*{display:block;overflow:hidden;text-overflow:ellipsis}
+#tdbody .tdti small{font:12px/1.4 var(--mid);color:var(--muted);margin-top:2px}
+#tdbody .tdrow.on .tdti small,#tdbody .tdrow.on .tdi{color:var(--pk2)}
+#tdbody [data-action=options]{width:40px;height:40px;border-radius:50%;letter-spacing:1px}
+#tdbody [data-action=options]:is(:hover,[aria-expanded=true]){color:var(--pk2);background:var(--pk3)}
+#tdbody .tdactions:not([hidden]){width:100%;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding-bottom:9px}
+#tdbody .tdactions button{border:1px solid var(--line2);min-width:38px;color:var(--txt)}
+#tdbody .tdactions button[data-action=remove]{color:var(--pk2)}
+#tdbody .td-drag{opacity:.48}
+#tdbody .td-below{box-shadow:inset 0 -2px var(--pk2)}
+#tdbody .td-above{box-shadow:inset 0 2px var(--pk2)}
+@media(max-width:440px){
+  #trackdrawer .tdhead{gap:6px;padding-inline:12px 6px}
+  #trackdrawer .tdpager{gap:5px;padding-inline:4px}
+  #trackdrawer .tdpager button,#trackdrawer .tdactions button,#tdviews button{min-height:40px}
+  #trackdrawer .tdpager button{min-width:34px}
+  #trackdrawer .tdpager input{width:44px}
+}
+@media(prefers-reduced-motion:reduce){#trackdrawer{transition:none}}

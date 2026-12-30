@@ -119,7 +119,9 @@
         const refused=!e||e.name==='NotAllowedError';
         const why=refused?'':'This file cannot be played in this browser'+(e&&e.name?' ('+e.name+')':'')+'.';
         if(name==='B'){status='paused';error=refused?'Tap Layer B play to start audio.':why;}
-        notice(!refused?why:name==='B'?'Layer B is ready. Tap its play button to start.':'Audio is ready. Tap the main play button to start.');
+        // The shell already shows a persistent retry action for main media errors.
+        if(!(name==='A'&&d.el.error&&options.inlineMainErrors))
+          notice(!refused?why:name==='B'?'Layer B is ready. Tap its play button to start.':'Audio is ready. Tap the main play button to start.');
         change();return false;
       });
     }

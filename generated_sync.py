@@ -57,6 +57,8 @@ def allowed(relative):
         return False
     if parts[1].startswith("_"):
         return False
+    if "_gallery" in parts[2:-1]:
+        return False                     # each host collects its own gallery from its own media, like the statistics above
     if parts[1] == "thumbs":
         return len(parts) == 3 and PurePosixPath(parts[-1]).suffix.lower() == ".jpg"
     return (PurePosixPath(parts[-1]).suffix.lower() in (".md", ".txt", ".jpg", ".jpeg", ".png", ".webp")

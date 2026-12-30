@@ -19,6 +19,7 @@ const wav=(()=>{const rate=8000,seconds=180,n=rate*seconds,b=Buffer.alloc(44+n*2
   await context.route('**/*',async route=>{
    const request=route.request(),u=new URL(request.url());if(u.origin!==new URL(base).origin)return route.abort();
    if(['/player-tools.js','/player-tools.css','/player-radio.js'].includes(u.pathname))return route.fulfill({contentType:u.pathname.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync(path.join(root,u.pathname.slice(1)))});
+   if(u.pathname==='/library/revision')return route.fulfill({json:{revision:'fixture'}});
    if(u.pathname==='/library.json')return route.fulfill({json:works});
    if(u.pathname==='/audio')return route.fulfill({contentType:'audio/wav',body:wav,headers:{'Accept-Ranges':'bytes'}});
    if(u.pathname==='/subs')return route.fulfill({json:{cues,lang:'en'}});

@@ -13,9 +13,66 @@
     }
     return candidates.sort((a,b)=>b.length-a.length)[0]?.product||null;
   }
+  // Both players retry the same media element. A format error can also mean a
+  // temporary server failure, so keep Retry available alongside the original.
+  function playbackFeedback(doc,adapter){
+    const audio=adapter.audio,work=adapter.work;
+    const notices=[...doc.querySelectorAll('#seek,#fpseek')].map(input=>{
+      const row=doc.createElement('div');row.className='playback-feedback';row.hidden=true;
+      row.innerHTML='<span role="status"></span><button type="button">Retry</button><a download hidden>Download original</a>';
+      row.querySelector('button').onclick=retry;
+      input.closest('.pseek,.fpseek').before(row);
+      return row;
+    });
+    if(!notices.length)return;
+    let timer,failedAt=0,resume=null;
+    function show(message='',failed=false){
+      clearTimeout(timer);
+      const item=failed&&work();
+      const original=item?.id&&!item.remoteOnly&&item.canDownload!==false&&[3,4].includes(audio.error?.code);
+      for(const row of notices){
+        row.hidden=!message;row.firstElementChild.textContent=message;
+        row.querySelector('button').hidden=!failed;
+        const link=row.querySelector('a');link.hidden=!original;
+        if(original)link.href='/download?id='+encodeURIComponent(item.id);
+        else link.removeAttribute('href');
+      }
+    }
+    function waiting(){
+      clearTimeout(timer);
+      timer=setTimeout(()=>{
+        if(audio.getAttribute('src')&&!audio.error&&!audio.paused&&audio.readyState<3)
+          show(audio.currentTime?'Buffering…':'Loading media…');
+      },500);
+    }
+    function retry(){
+      if(!audio.getAttribute('src')||!work())return;
+      resume={id:work().id,position:failedAt,rate:audio.playbackRate};
+      show('Reconnecting…');audio.load();
+      if(adapter.playMain)adapter.playMain();
+      else audio.play().catch(()=>{if(!audio.error&&audio.paused)show('Press Play to resume.');});
+    }
+    audio.addEventListener('loadedmetadata',()=>{
+      const last=resume;resume=null;
+      if(!last||last.id!==work()?.id)return;
+      audio.playbackRate=last.rate;
+      if(last.position>0&&last.position<audio.duration)audio.currentTime=last.position;
+    });
+    audio.addEventListener('loadstart',()=>{if(resume?.id!==work()?.id)resume=null;show();waiting();});
+    for(const event of ['waiting','stalled'])audio.addEventListener(event,waiting);
+    for(const event of ['playing','canplay','emptied','pause','ended'])
+      audio.addEventListener(event,()=>{if(!audio.error)show();});
+    audio.addEventListener('error',()=>{
+      if(!audio.getAttribute('src')||!audio.error)return;
+      failedAt=audio.currentTime||resume?.position||root._resumeSnapTarget||0;
+      const avi=audio.error.code===4&&/\.avi$/i.test(work()?.id||'');
+      show(avi?'This browser couldn’t play the AVI file.':audio.error.code===3?'Couldn’t decode this file.':'Couldn’t load this track.',true);
+    });
+  }
   function mount(adapter){
     const doc=adapter.document||document,audio=adapter.audio,$=id=>doc.getElementById(id);
     const work=()=>adapter.work(),cues=()=>adapter.cues()||[],fmt=adapter.format;
+    playbackFeedback(doc,adapter);
     const title=w=>w?adapter.title(w):'Nothing playing';
     const getPref=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch(e){return fallback;}};
     const setPref=(key,value)=>{try{localStorage.setItem(key,value);}catch(e){}};
@@ -42,9 +99,23 @@
     }
     const hub=dialog('tools','Player tools','<div class="sasa-tool-grid">'+[
       ['bookmarks','Bookmarks & clips'],['eq','Equalizer · Main A'],['search','Search transcript'],['radio','Vibe radio'],
-      ['reading','Reading mode'],['bedside','Bedside mode'],['gallery','Companion gallery']
+      ['reading','Reading mode'],['bedside','Bedside mode'],['gallery','Companion gallery'],
+      ...(adapter.shell?[['shortcuts','Keyboard shortcuts  ?']]:[])
     ].map(([key,label])=>'<button type="button" data-tool="'+key+'">'+label+'</button>').join('')+'</div><p>These tools keep your current mix playing while you browse.</p><details><summary>Playback recovery</summary><p>Switching to the classic library stops this mix. Audio in the classic player stops when you browse to another page.</p><a id="sasa-classic-link">Switch to classic player</a></details>');
     hub.querySelectorAll('[data-tool]').forEach(button=>button.onclick=()=>open(button.dataset.tool));
+    if(adapter.shell){
+      const bindings=[
+        ['Play or pause','Space','K'],['Back or forward 15 seconds','J','L'],
+        ['Back or forward 30 seconds','Shift + J','Shift + L'],['Previous or next track','←','→'],
+        ['Volume down or up','↓','↑'],['Mute or unmute','M'],['Up next','T'],
+        ['Shuffle','S'],['Cycle repeat mode','R'],['Show transcript','C'],
+        ['Search transcript',/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ + K':'Ctrl + K'],
+        ['Bookmark this moment','A'],['Loop current cue','O'],['Close panel','Esc'],['Show shortcuts','?']
+      ];
+      dialog('shortcuts','Keyboard shortcuts','<dl class="sasa-keys">'+bindings.map(([label,...keys])=>
+        '<div><dt>'+label+'</dt><dd>'+keys.map(key=>'<kbd>'+key+'</kbd>').join(' ')+'</dd></div>'
+      ).join('')+'</dl>');
+    }
     const bmDialog=dialog('bookmarks','Bookmarks & clips','<p id="sasa-book-work"></p><label for="sasa-book-label">Bookmark label</label><input id="sasa-book-label" type="text" maxlength="500" placeholder="A note about this moment"><div class="sasa-actions"><button type="button" id="sasa-book-add">Bookmark current moment</button><button type="button" id="sasa-book-export">Export Markdown</button></div><div id="sasa-book-list"></div>');
     const eqDialog=dialog('eq','Equalizer · Main A','<p>Shape Main A without changing the volume or balance of Layer B.</p><div class="sasa-presets" id="sasa-eq-presets"></div>');
     $('sasa-eq-presets').innerHTML=adapter.eqPresets.map(([name])=>'<button type="button" data-eq="'+esc(name)+'">'+esc(name)+'</button>').join('');
@@ -101,6 +172,42 @@
       const url=URL.createObjectURL(new Blob([md],{type:'text/markdown'})),link=doc.createElement('a');link.href=url;link.download=(w.creator+' - '+title(w)).replace(/[\\/:*?"<>|]/g,'_').slice(0,120)+'.md';doc.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     $('sasa-book-export').onclick=exportBookmarks;
+    // Native range inputs own seeking. Previewing a time must not seek, resume
+    // the audio, or write listening progress.
+    const tip=doc.createElement('span');tip.id='seek-preview';tip.hidden=true;
+    tip.setAttribute('aria-hidden','true');doc.body.appendChild(tip);
+    let tipOwner;
+    function hidePreview(){tip.hidden=true;tipOwner=null;}
+    doc.addEventListener('scroll',hidePreview,true);
+    root.addEventListener('resize',hidePreview);
+    function bindTimeline(slider,media){
+      if(!slider||!media)return;
+      const update=()=>{
+        const duration=media.duration;
+        const ratio=slider.value/slider.max;
+        slider.style.setProperty('--played',ratio*100+'%');
+        if(Number.isFinite(duration)&&duration>0)slider.setAttribute('aria-valuetext',fmt(duration*ratio)+' of '+fmt(duration));
+        else slider.removeAttribute('aria-valuetext');
+      };
+      const preview=event=>{
+        if(!Number.isFinite(media.duration)||!media.duration)return;
+        const box=slider.getBoundingClientRect();
+        const ratio=event.type==='input'?slider.value/slider.max:
+          Math.max(0,Math.min(1,(event.clientX-box.left-6)/Math.max(1,box.width-12)));
+        tipOwner=slider;tip.hidden=false;tip.textContent=fmt(ratio*media.duration);
+        tip.style.left=Math.max(46,Math.min(innerWidth-46,box.left+6+ratio*(box.width-12)))+'px';
+        tip.style.top=Math.max(34,box.top-5)+'px';
+      };
+      const hide=()=>{if(tipOwner===slider)hidePreview();};
+      for(const event of ['pointermove','pointerdown'])slider.addEventListener(event,preview);
+      slider.addEventListener('input',event=>{update();preview(event);});
+      for(const event of ['pointerleave','pointercancel','pointerup','blur','change'])slider.addEventListener(event,hide);
+      for(const event of ['timeupdate','loadedmetadata','durationchange','emptied'])media.addEventListener(event,update);
+      media.addEventListener('emptied',hide);
+      update();
+    }
+    for(const id of ['seek','fpseek'])bindTimeline($(id),audio);
+    for(const id of ['mixMiniSeek','mixLayerSeek'])bindTimeline($(id),adapter.layerAudio);
     const markerHosts=['seek','fpseek'].map(id=>{const input=$(id);if(!input)return null;const host=doc.createElement('div');host.className='sasa-book-markers';input.parentNode.appendChild(host);return host;}).filter(Boolean);
     function renderMarkers(){const w=work(),dur=audio.duration,rows=w?listFor(w.id):[];
       for(const host of markerHosts){host.innerHTML=Number.isFinite(dur)&&dur>0?rows.map(b=>{
@@ -155,20 +262,29 @@
       reading.querySelectorAll('[data-language]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.language===readLanguage)));
       if(index!==readIndex||readWork!==work()?.id||readCues!==list){readIndex=index;readWork=work()?.id;readCues=list;
         $('sasa-reading-lines').innerHTML=list.length?[-2,-1,0,1,2].map(offset=>index+offset).filter(i=>i>=0&&i<list.length).map(i=>{const c=list[i];let text='';
-          if(['ja','both','blurred'].includes(readLanguage))text+='<span class="sasa-reading-ja">'+esc(c.ja||c.text||'')+'</span>';
-          if(['en','both','blurred'].includes(readLanguage))text+='<span class="sasa-reading-en'+(readLanguage==='blurred'&&!readReveal?' blurred':'')+'">'+esc(c.en||'')+'</span>';
-          if(readLanguage==='ko')text+='<span>'+esc(c.ko||'No Korean line')+'</span>';
+          if(['ja','both','blurred'].includes(readLanguage))text+='<span class="sasa-reading-ja">'+esc(c.ja||c.text||'').replace(/\n/g,'<br>')+'</span>';
+          if(['en','both','blurred'].includes(readLanguage))text+='<span class="sasa-reading-en'+(readLanguage==='blurred'&&!readReveal?' blurred':'')+'">'+esc(c.en||'').replace(/\n/g,'<br>')+'</span>';
+          if(readLanguage==='ko')text+='<span>'+esc(c.ko||'No Korean line').replace(/\n/g,'<br>')+'</span>';
           return '<button class="sasa-reading-line'+(i===index?' current':'')+'" data-cue="'+i+'">'+text+'</button>';
         }).join(''):'<p>No transcript for this work yet.</p>';
         $('sasa-reading-lines').querySelectorAll('[data-cue]').forEach(button=>button.onclick=e=>{if(e.target.closest('.blurred')){readReveal=true;readIndex=-2;renderReading();return;}adapter.seek(list[+button.dataset.cue].t0);});
       }
-      const cue=list[index],next=list[index+1],line=reading.querySelector('.current');if(cue&&line)line.style.setProperty('--read-progress',Math.max(0,Math.min(100,(audio.currentTime-cue.t0)/Math.max(.5,(cue.t1||next?.t0||cue.t0+8)-cue.t0)*100))+'%');
+      const cue=list[index],next=list[index+1],line=reading.querySelector('[data-cue="'+index+'"]');line?.classList.toggle('current',currentCue()<0||root.SasaTranscriptWindow.activeCueAt(list,audio.currentTime)>=0);if(cue&&line)line.style.setProperty('--read-progress',Math.max(0,Math.min(100,(audio.currentTime-cue.t0)/Math.max(.5,(cue.t1||next?.t0||cue.t0+8)-cue.t0)*100))+'%');
     }
     function renderBedside(){if(!bedside.open)return;$('sasa-bed-title').textContent=title(work());$('sasa-bed-time').textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration||0);$('sasa-bed-toggle').textContent=audio.paused?'▶':'❚❚';$('sasa-bed-toggle').setAttribute('aria-label',(audio.paused?'Play':'Pause')+' Main A');}
     function loadProducts(){if(products)return Promise.resolve(products);if(productRequest)return productRequest;
       productRequest=fetch('/dlsite.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(data=>products=Array.isArray(data)?data:data.products||[]).finally(()=>{productRequest=null;});return productRequest;
     }
-    async function openGallery(product,revision=++openRevision){try{if(!product){const id=work()?.id;await loadProducts();if(id!==work()?.id||revision!==openRevision)return;product=productFor(work(),products);}if(!product){feedback('No companion images or scripts for this work.');return;}
+    async function gallerySet(w){
+      const id=String(w?.id||'').replace(/\\/g,'/'),d=await fetch('/gallery.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+      return (d?.index?.sets||[]).filter(s=>id.startsWith(s.prefix+'/')).sort((a,b)=>b.prefix.length-a.prefix.length)[0];
+    }
+    async function openGallery(product,revision=++openRevision){try{if(!product){const id=work()?.id;await loadProducts();if(id!==work()?.id||revision!==openRevision)return;product=productFor(work(),products);}if(!product){
+        const set=adapter.openPage&&await gallerySet(work());if(revision!==openRevision)return;
+        if(!set){feedback('No companion images or scripts for this work.');return;}
+        for(const d of dialogs.values())if(d.open)d.close();
+        adapter.openPage('/gallery#set='+set.id);return;
+      }
       galleryProduct=product;galleryTab=(product.images||[]).length?'images':'scripts';renderGallery();show('gallery');
     }catch(e){feedback('Companion gallery could not be loaded. Try again.');}}
     function renderGallery(){if(!galleryProduct)return;$('sasa-gallery-title').textContent=galleryProduct.title||'Companion files';

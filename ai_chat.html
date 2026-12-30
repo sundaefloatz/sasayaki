@@ -3,25 +3,14 @@
 <title>Sasayaki 囁き // AI chat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/sasa-theme.css">
 <style>
-@font-face{font-family:"KozGo";src:url("fonts/KozGoPr6N-Regular.otf");font-weight:400;font-display:swap}
-@font-face{font-family:"KozGo";src:url("fonts/KozGoPr6N-Medium.otf");font-weight:500;font-display:swap}
-@font-face{font-family:"KozGo";src:url("fonts/KozGoPr6N-Bold.otf");font-weight:700;font-display:swap}
-@font-face{font-family:"Klavika";src:url("fonts/klavika-bold.otf");font-weight:700;font-display:swap}
-:root{color-scheme:dark;
-  --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.11);
-  --txt:#e8e6e3;--muted:#9b958f;--dim:#5d5852;
-  --pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);
-  --green:#3fdc97;--amber:#f1c453;--blue:#5b8cff;
-  --r:8px;--ease:cubic-bezier(.16,1,.3,1);
-  --mono:"JetBrains Mono",ui-monospace,monospace;
-  --body:"KozGo","Inter",system-ui,sans-serif;
-  --logo:"Klavika","KozGo",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
+html[data-theme="light"]{color-scheme:light}
 body{background:var(--bg);color:var(--txt);font:14px/1.55 var(--body);overflow-x:hidden;min-height:100dvh;-webkit-font-smoothing:antialiased}
 #amb{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-#amb .wash{position:absolute;inset:-5%;background:radial-gradient(ellipse 60% 40% at 20% -5%,var(--pk3),transparent 60%),radial-gradient(ellipse 50% 35% at 90% 100%,rgba(228,64,95,.08),transparent 60%)}
+#amb .wash{position:absolute;inset:-5%;background:radial-gradient(ellipse 60% 40% at 20% -5%,var(--pk3),transparent 60%),radial-gradient(ellipse 50% 35% at 90% 100%,color-mix(in srgb,var(--pk) 8%,transparent),transparent 60%)}
 a{color:var(--pk2);text-decoration:none}a:hover{text-decoration:underline}
 .topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
   border-bottom:1px solid var(--line);padding:0 20px}
@@ -50,10 +39,10 @@ a{color:var(--pk2);text-decoration:none}a:hover{text-decoration:underline}
 .row.assistant{justify-content:flex-start}
 .bubble{max-width:80%;border-radius:14px;padding:12px 15px;font:13px/1.6 var(--mono);white-space:pre-wrap;word-wrap:break-word;
   border:1px solid var(--line);position:relative}
-.row.user .bubble{background:var(--pk3);border-color:rgba(228,64,95,.28);color:var(--txt);border-bottom-right-radius:5px}
+.row.user .bubble{background:var(--pk3);border-color:color-mix(in srgb,var(--pk) 28%,transparent);color:var(--txt);border-bottom-right-radius:5px}
 .row.assistant .bubble{background:var(--surf);color:var(--txt);border-bottom-left-radius:5px}
 .bubble b,.bubble strong{color:var(--pk2);font-weight:600}
-.bubble code{font-family:var(--mono);background:var(--surf2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--pk2);font-size:12px}
+.bubble code{font-family:var(--data);background:var(--surf2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--pk2);font-size:12px}
 .bubble a{color:var(--pk2)}
 .who{font:10px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin-bottom:5px}
 .row.user .who{text-align:right}
@@ -86,6 +75,7 @@ a{color:var(--pk2);text-decoration:none}a:hover{text-decoration:underline}
 .webtog:hover{border-color:var(--line2)}
 .webtog.on{border-color:var(--pk);background:var(--pk3);color:var(--pk2)}
 .webtog input{accent-color:var(--pk);margin:0}
+#webQuery{background:var(--surf);border:1px solid var(--line);border-radius:8px;color:var(--txt);font:12px var(--mono);padding:7px 10px;outline:none}
 .hint{color:var(--dim)}
 </style></head><body>
 <div id="amb"><div class="wash"></div></div>

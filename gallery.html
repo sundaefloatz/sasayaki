@@ -1,0 +1,303 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sasayaki 囁き // gallery</title>
+<link rel="stylesheet" href="/sasa-theme.css">
+<style>
+/* The pictures that came with the works: a wall of rows at one height, each creator's run filed behind their spine. */
+body{min-height:100dvh;background:var(--library-ground);color:var(--card-ink);font:14px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:is(a,button):focus-visible{outline:2px solid var(--pk);outline-offset:2px}
+.topbar{position:sticky;top:0;z-index:50;background:var(--library-ground);border-bottom:1px solid var(--line);padding:0 18px}
+.topinner{max-width:1500px;margin:auto;min-height:54px;display:flex;align-items:center;gap:14px}
+.logo{font:700 16px var(--logo);white-space:nowrap}.logo span{color:var(--pk);font:600 16px var(--disp)}
+.wrap{max-width:1500px;margin:auto;padding:0 20px 72px}
+.jp{color:var(--accent-ink)}
+.gstate:empty{display:none}
+.gbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 4px;margin:18px 0 16px}
+.gbar .views{display:flex;margin-right:12px;border-radius:var(--r);background:var(--a08)}
+.gbar .views .schip{padding-inline:13px}
+#kinds{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}#kinds .schip{flex:none;white-space:nowrap}
+.gnew{margin:0 0 14px}
+/* flex rows: every picture grows in step with its shape, so a row always ends flush and keeps one height */
+.wall{--h:180px;display:flex;flex-wrap:wrap;gap:6px}
+.wall::after{content:"";flex:1000000 1 0}
+.gt{position:relative;flex:var(--s) 1 calc(var(--s) * var(--h));aspect-ratio:var(--s);min-width:0;padding:0;border:0;border-radius:3px;
+  overflow:hidden;background:var(--surf2);cursor:zoom-in}
+.gt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gt span{position:absolute;inset:auto 0 0;padding:26px 10px 8px;text-align:left;color:#fff;font:700 12.5px/1.35 var(--play);
+  background:linear-gradient(transparent,rgb(12 8 10 / .82));opacity:0;transition:opacity .18s;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.gt:is(:hover,:focus-visible) span{opacity:1}
+.gt:focus-visible{outline-offset:-3px;outline-width:3px}
+.wsp{flex:none;width:34px;padding:0;border:0;background:none;cursor:pointer;contain:size;position:relative;border-radius:3px;overflow:hidden}
+.wsp .obi{--obi:34px}
+.wsp:hover .obi{filter:brightness(1.14)}
+.gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:26px 18px;align-items:start}
+.gcards .art{display:block;border:0;cursor:zoom-in;aspect-ratio:1;text-align:left}
+.gcards .art .thumb{object-position:50% 22%}
+.gcards .dur-badge{position:absolute;top:8px;right:8px;z-index:2}
+.empty{margin-top:20px;padding:28px;border-radius:var(--r);background:var(--paper);color:var(--creator-ink);text-align:center;text-wrap:balance}
+.empty a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){.wrap{padding-inline:12px}.wall{--h:88px;gap:4px}.wsp{width:28px}.wsp .obi{--obi:28px}
+  .gcards{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}.schip{min-height:38px}}
+
+/* full-size viewer: the opened case again, with the creator's spine down the left */
+#gv{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:#f6f0f2;
+  background:color-mix(in oklab,var(--pk) 7%,#0b080b);overflow:hidden;overscroll-behavior:contain}
+#gv[open]{display:grid;grid-template:minmax(0,1fr) auto / 52px minmax(0,1fr)}
+#gv::backdrop{background:#0b080b}
+.gvobi{position:relative;grid-row:1/3}.gvobi .obi{--obi:52px}.gvobi .obi-name{font-size:17px}
+.gvfig{position:relative;margin:0;min-width:0;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;outline:0;padding:18px 74px 10px;touch-action:pan-y pinch-zoom}
+.gvfig img{grid-area:1/1;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:3px;user-select:none}
+.gvb{position:absolute;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:rgb(255 255 255 / .1);color:#fff;cursor:pointer}
+.gvb:hover{background:rgb(255 255 255 / .2)}.gvb:disabled{opacity:.25;cursor:default}
+.gvb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.gvp{left:16px;top:50%;translate:0 -50%}.gvn{right:16px;top:50%;translate:0 -50%}.gvx{right:16px;top:16px;z-index:2}
+.gvfoot{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-items:center;padding:10px 20px 16px}
+.gvt{font:900 17px/1.35 var(--play);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.gvs{font:500 13px var(--body);color:#c6babf}.gvs b{font:700 13px var(--data);color:#fff}
+.gvact{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.gvact [hidden]{display:none}
+.gvact .plbtn{background:rgb(255 255 255 / .1);color:#fff;font-size:12.5px;padding:9px 14px}.gvact .dbtn{padding:9px 16px}
+.gvstrip{grid-column:1/-1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgb(255 255 255 / .25) transparent;padding-bottom:4px}
+.gvstrip:empty{display:none}
+.gvstrip button{flex:none;height:58px;padding:0;border:0;border-radius:2px;background:rgb(255 255 255 / .08);overflow:hidden;opacity:.5;cursor:pointer}
+.gvstrip img{height:100%;width:auto;display:block}
+.gvstrip button:is(:hover,.on){opacity:1}.gvstrip .on{box-shadow:inset 0 0 0 2px var(--pk);outline:2px solid var(--pk);outline-offset:-2px}
+/* Inside the app the player floats over the page and reports its height. The caption goes beside it, on a phone above it. */
+@media(min-width:721px){html[data-embedded] .gvfoot{padding-bottom:54px;align-content:start;min-height:var(--shell-chrome-bottom,0px);
+  padding-right:calc(20px + min(456px,var(--shell-chrome-bottom,0px) * 100))}}
+@media(max-width:720px){
+  #gv[open]{grid-template:auto minmax(0,1fr) auto / minmax(0,1fr)}
+  .gvobi{display:none}.gvfig{grid-row:2;padding:4px 0}.gvp,.gvn{top:auto;bottom:10px;translate:none}.gvp{left:12px}.gvn{right:12px}
+  .gvx{position:relative;right:auto;top:auto;justify-self:end;margin:10px 12px 0}
+  .gvfoot{grid-row:3;grid-template-columns:minmax(0,1fr);padding:10px 14px calc(12px + env(safe-area-inset-bottom) + var(--shell-chrome-bottom,0px));gap:10px}
+  .gvact{justify-content:flex-start}.gvstrip button{height:48px}
+}
+/* before anything plays, the app's player-tools button takes the bottom corner instead */
+@media(max-width:720px){html[data-embedded] .gvfoot{padding-bottom:max(56px,calc(12px + var(--shell-chrome-bottom,0px)))}}
+@media(max-width:720px) and (max-height:740px){html[data-embedded] .gvstrip{display:none}}
+@media(prefers-reduced-motion:reduce){.gt span{transition:none}}
+</style></head><body>
+<div class="topbar"><div class="topinner">
+  <a class="logo" href="/" data-realm-home>Sasayaki<span>//囁き</span></a>
+  <div id="realmnav" data-theme-host></div><script src="/realm.js"></script>
+</div></div>
+
+<div class="wrap">
+  <div class="meta-strip">
+    <h1 class="mast-title">Gallery <span class="jp" lang="ja">画集</span></h1>
+    <span class="count-label" id="count" aria-live="polite"></span>
+    <span class="count-label gstate" id="state" role="status"></span>
+  </div>
+  <div class="spines" id="spines" role="group" aria-label="Creators"></div>
+  <div class="gbar" id="bar" hidden>
+    <div class="views" role="group" aria-label="View">
+      <button type="button" class="schip" data-view="wall">Wall</button><button type="button" class="schip" data-view="works">By work</button>
+    </div>
+    <span id="kinds" role="group" aria-label="Where the pictures came from"></span>
+  </div>
+  <button type="button" class="plbtn gnew" id="fresh" hidden></button>
+  <div id="out"><div class="empty">Loading the gallery…</div></div>
+  <div id="more" aria-hidden="true"></div>
+</div>
+
+<dialog id="gv" role="dialog" aria-labelledby="gvt">
+  <button type="button" class="gvb gvx" id="gvx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <div class="gvobi" id="gvobi"></div>
+  <figure class="gvfig" id="gvfig" tabindex="-1" autofocus><img id="gvimg" alt="">
+    <button type="button" class="gvb gvp" id="gvp" aria-label="Previous picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+    <button type="button" class="gvb gvn" id="gvn" aria-label="Next picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button>
+  </figure>
+  <div class="gvfoot">
+    <div><div class="gvt" id="gvt"></div><div class="gvs" id="gvs" aria-live="polite"></div></div>
+    <div class="gvact"><a class="dbtn play" id="gvplay">Play this work</a><span id="gvq" hidden></span><a class="plbtn" id="gvlib"></a></div>
+    <div class="gvstrip" id="gvstrip"></div>
+  </div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const R=u=>window.realmUrl?window.realmUrl(u):u;
+const KINDS=[['dlsite','DLsite'],['work','Albums'],['art','Illustrations'],['cien','ci-en posts']];
+const NAMES={'イラスト':'Illustrations','Fanbox':'FANBOX pictures','FANBOX':'FANBOX pictures'};
+const CHUNK=90;
+let SETS=[],ROWS=[],COUNT=0,LIST=[],SHOWN=[],DONE=0,AT=-1,NEXT=null,TIMER=0;
+
+/* what is filtered lives in the address, so Back, reload and links from other pages land on the same pictures */
+const hash=()=>new URLSearchParams(location.hash.slice(1));
+const STATE={creator:hash().get('creator')||'',kind:hash().get('kind')||'',view:hash().get('view')==='works'?'works':'wall'};
+function address(set){
+  const q=new URLSearchParams();
+  if(STATE.creator)q.set('creator',STATE.creator);if(STATE.kind)q.set('kind',STATE.kind);if(STATE.view!=='wall')q.set('view',STATE.view);if(set)q.set('set',set);
+  const h=q.toString();return location.pathname+location.search+(h?'#'+h:'');
+}
+const pic=(s,id,size)=>'/galimg?creator='+encodeURIComponent(s.creator)+'&f='+id+'_'+size+'.jpg';
+const title=s=>NAMES[s.title]||String(s.title).replace(/^\(\d+\+\)\s*/,'').replace(/^\[ASMR\]\s*/i,'').trim()||s.title;
+const plural=(n,w)=>'<b>'+n.toLocaleString()+'</b> '+w+(n===1?'':'s');
+const visible=s=>(!STATE.creator||s.who===STATE.creator)&&(!STATE.kind||s.kind===STATE.kind);
+
+/* the tracks a set belongs to, and with them the creator the library files it under (packs inside a container folder) */
+function link(){
+  const by=new Map();
+  ROWS.forEach(w=>{const id=String(w.id).replace(/\\/g,'/');let i=id.indexOf('/');while(i>0){const p=id.slice(0,i);if(!by.has(p))by.set(p,[]);by.get(p).push(w);i=id.indexOf('/',i+1);}});
+  let moved=false;
+  SETS.forEach(s=>{
+    s.tracks=(by.get(s.prefix)||[]).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+    const who=(s.tracks[0]&&s.tracks[0].creator)||s.creator;if(who!==s.who){s.who=who;moved=true;}
+  });
+  return moved;
+}
+
+function draw(){
+  const shown=SETS.filter(visible),all=SETS.reduce((n,s)=>n+s.images.length,0);
+  SHOWN=shown;LIST=[];shown.forEach(s=>s.images.forEach((im,i)=>LIST.push({s,i})));
+  $('count').innerHTML=all?plural(LIST.length,'picture')+' from '+plural(shown.length,'work'):'';
+  $('bar').hidden=!all;$('spines').hidden=!all;
+  window.sasaSpines($('spines'),SETS.flatMap(s=>s.images.map(()=>({creator:s.who}))),
+    {noun:'picture',picked:STATE.creator?[STATE.creator]:[],pick:n=>set({creator:STATE.creator===n?'':n})});
+  const mine=SETS.filter(s=>!STATE.creator||s.who===STATE.creator),n={};
+  mine.forEach(s=>n[s.kind]=(n[s.kind]||0)+s.images.length);
+  const kinds=KINDS.filter(k=>n[k[0]]||STATE.kind===k[0]);
+  $('kinds').innerHTML=kinds.length<2&&!STATE.kind?'':[['','All']].concat(kinds).map(k=>'<button type="button" class="schip'+(STATE.kind===k[0]?' on':'')+'" data-kind="'+k[0]+'" aria-pressed="'+(STATE.kind===k[0])+'">'+
+    k[1]+(k[0]?'<i>'+(n[k[0]]||0)+'</i>':'')+'</button>').join('');
+  document.querySelectorAll('[data-view]').forEach(b=>{const on=b.dataset.view===STATE.view;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+  DONE=0;
+  if(!LIST.length){$('out').innerHTML='<div class="empty">'+emptyText(all)+'</div>';return;}
+  $('out').innerHTML='<div class="'+(STATE.view==='wall'?'wall':'gcards')+'" id="grid"></div>';
+  grow();
+}
+function emptyText(all){
+  if(window.SASA_REALM==='sandbox')return 'The gallery covers your Core library. Switch to Core to see it.';
+  if(all)return 'Nothing here with these filters. <a href="'+esc(location.pathname+location.search)+'" id="clear">Show everything</a>';
+  if($('state').textContent)return 'Collecting the pictures that came with your works. They appear here as they are ready.';
+  return 'No pictures yet. When a work you download comes with artwork in its folder, it shows up here by itself.';
+}
+/* rows are added as you scroll: the wall can hold thousands of pictures */
+function grow(){
+  const grid=$('grid');if(!grid)return;
+  const wall=STATE.view==='wall',src=wall?LIST:SHOWN,end=Math.min(src.length,DONE+CHUNK);
+  let h='';
+  for(let k=DONE;k<end;k++)h+=wall?tile(src[k],k):card(src[k],k);
+  DONE=end;grid.insertAdjacentHTML('beforeend',h);
+}
+function tile(x,k){
+  const [id,w,h]=x.s.images[x.i],shape=Math.min(2.3,Math.max(.5,w/h)),before=k?LIST[k-1].s.who:null;
+  return (!STATE.creator&&x.s.who!==before?'<button type="button" class="wsp" data-who="'+esc(x.s.who)+'" title="'+esc(x.s.who)+'" aria-label="Only '+esc(x.s.who)+'">'+window.sasaObi(x.s.who)+'</button>':'')+
+    '<button type="button" class="gt" data-k="'+k+'" style="--s:'+shape.toFixed(3)+'" aria-label="'+esc(title(x.s))+', picture '+(x.i+1)+' of '+x.s.images.length+'">'+
+    '<img src="'+esc(pic(x.s,id,'t'))+'" alt="" loading="lazy" decoding="async"><span aria-hidden="true">'+esc(title(x.s))+'</span></button>';
+}
+function card(s,k){
+  const n=s.images.length,t=esc(title(s));
+  return '<div class="card"><button type="button" class="art" data-set="'+s.id+'" aria-label="'+t+', '+n+' picture'+(n===1?'':'s')+'"><img class="thumb on" src="'+esc(pic(s,s.images[0][0],'t'))+'" alt="" loading="lazy" decoding="async">'+
+    window.sasaObi(s.who)+(n>1?'<span class="dur-badge">'+n+'</span>':'')+'</button><div class="cinfo"><span class="ctitle" title="'+t+'">'+t+'</span>'+
+    '<div class="card-meta"><span class="ccreator creator-name">'+esc(s.who)+'</span><span class="cdate">'+esc(s.date)+'</span></div></div></div>';
+}
+function set(change){Object.assign(STATE,change);history.replaceState(history.state,'',address());draw();}
+
+$('out').addEventListener('click',e=>{
+  const t=e.target.closest('[data-k],[data-set],[data-who],#clear');if(!t)return;
+  if(t.id==='clear'){e.preventDefault();return set({creator:'',kind:''});}
+  if(t.dataset.who!=null){scrollTo({top:0});return set({creator:t.dataset.who});}
+  open(t.dataset.k!=null?+t.dataset.k:LIST.findIndex(x=>x.s.id===t.dataset.set),true);
+});
+$('bar').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.view)set({view:t.dataset.view});else if(t.dataset.kind!=null)set({kind:t.dataset.kind});
+});
+new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)&&DONE)grow();},{rootMargin:'1400px 0px'}).observe($('more'));
+
+/* ---- viewer ---- */
+const gv=$('gv');
+function open(k,push){
+  if(!(k>=0&&k<LIST.length))return;
+  if(push)history.pushState({gv:1},'',address(LIST[k].s.id));
+  $('gvstrip')._set=null;
+  if(!gv.open)gv.showModal();
+  gv.setAttribute('aria-modal','true');                       // realm.js then leaves the arrow keys to the viewer instead of the player
+  show(k);
+}
+function show(k){
+  if(!LIST[k])return;
+  AT=k;const {s,i}=LIST[k],[id,w,h]=s.images[i],n=s.images.length,img=$('gvimg');
+  img.width=w;img.height=h;img.alt=title(s)+', picture '+(i+1)+' of '+n;
+  img.src=pic(s,id,'t');                                     // the wall already has this one: show it while the large copy loads
+  const big=new Image();big.onload=()=>{if(AT===k)img.src=big.src;};big.src=pic(s,id,'v');
+  [k+1,k-1].forEach(j=>{const o=LIST[j];if(o)new Image().src=pic(o.s,o.s.images[o.i][0],'v');});
+  $('gvp').disabled=k<=0;$('gvn').disabled=k>=LIST.length-1;
+  $('gvs').innerHTML=esc(s.who)+(s.date?' · '+esc(s.date):'')+(n>1?' · <b>'+(i+1)+'</b> of <b>'+n+'</b>':'');
+  const strip=$('gvstrip');
+  if(strip._set!==s){
+    strip._set=s;$('gvobi').innerHTML=window.sasaObi(s.who);$('gvt').textContent=title(s);
+    strip.innerHTML=n<2?'':s.images.map((im,j)=>'<button type="button" data-j="'+j+'" aria-label="Picture '+(j+1)+'"><img src="'+esc(pic(s,im[0],'t'))+'" width="'+im[1]+'" height="'+im[2]+'" alt="" loading="lazy" decoding="async"></button>').join('');
+    const t=s.tracks||[],href=w=>R('/library?play='+encodeURIComponent(w.id));
+    $('gvplay').hidden=!t.length;if(t.length)$('gvplay').href=href(t[0]);else $('gvplay').removeAttribute('href');
+    $('gvq').innerHTML=t.slice(0,300).map(w=>'<a href="'+esc(href(w))+'"></a>').join('');   // the player queues the links beside the one pressed: the whole album
+    $('gvlib').textContent='All works by '+(window.sasaSpine(s.who).short||s.who);
+    $('gvlib').href=R('/library?q='+encodeURIComponent('creator:"'+s.who+'"'));
+    history.replaceState(history.state,'',address(s.id));
+  }
+  Array.from(strip.children).forEach((b,j)=>{const on=j===i;b.classList.toggle('on',on);if(on){b.setAttribute('aria-current','true');strip.scrollLeft=b.offsetLeft-strip.offsetLeft-(strip.clientWidth-b.offsetWidth)/2;}else b.removeAttribute('aria-current');});
+}
+function shut(){if(history.state&&history.state.gv)history.back();else{gv.close();}}
+gv.addEventListener('close',()=>{
+  gv.removeAttribute('aria-modal');
+  const k=AT;AT=-1;$('gvimg').removeAttribute('src');history.replaceState(null,'',address());
+  while(STATE.view==='wall'&&k>=DONE&&DONE<LIST.length)grow();
+  const back=STATE.view==='wall'?document.querySelector('.gt[data-k="'+k+'"]'):LIST[k]&&document.querySelector('[data-set="'+LIST[k].s.id+'"]');
+  if(back){back.focus({preventScroll:true});back.scrollIntoView({block:'nearest'});}
+  if(NEXT)offer();
+});
+gv.addEventListener('cancel',e=>{e.preventDefault();shut();});
+$('gvx').onclick=shut;$('gvp').onclick=()=>show(AT-1);$('gvn').onclick=()=>show(AT+1);
+$('gvstrip').onclick=e=>{const b=e.target.closest('[data-j]');if(b)show(AT-LIST[AT].i+ +b.dataset.j);};
+$('gvfig').addEventListener('click',e=>{if(e.target===e.currentTarget)shut();});
+gv.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.code==='Space'&&window.SASA_EMBEDDED&&!e.target.closest('button,a')){e.preventDefault();window.top.postMessage({sasa:true,v:1,type:'key',code:'Space'},location.origin);return;}
+  if(e.key==='ArrowRight')show(AT+1);else if(e.key==='ArrowLeft')show(AT-1);else return;
+  e.preventDefault();
+});
+let tx=null,ty=0;
+$('gvfig').addEventListener('touchstart',e=>{tx=e.touches.length===1?e.touches[0].clientX:null;ty=e.touches[0].clientY;},{passive:true});
+$('gvfig').addEventListener('touchend',e=>{
+  if(tx===null||(window.visualViewport&&visualViewport.scale>1.05))return;           // zoomed in: the finger is panning
+  const t=e.changedTouches[0],dx=t.clientX-tx;tx=null;
+  if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(t.clientY-ty))show(AT+(dx<0?1:-1));
+},{passive:true});
+addEventListener('popstate',()=>{if(gv.open)gv.close();else fromAddress();});
+addEventListener('hashchange',()=>{if(!gv.open)fromAddress();});
+function fromAddress(first){
+  const q=hash(),next={creator:q.get('creator')||'',kind:q.get('kind')||'',view:q.get('view')==='works'?'works':'wall'};
+  // closing the viewer with Back also lands here: the wall stays as it is unless the filters really changed
+  if(first===true||Object.keys(next).some(k=>next[k]!==STATE[k])){Object.assign(STATE,next);draw();}
+  const k=q.get('set')?LIST.findIndex(x=>x.s.id===q.get('set')):-1;if(k>=0)open(k,false);
+}
+
+/* ---- data: the server answers with what it has and looks for new pictures in the background ---- */
+async function load(firstTime){
+  clearTimeout(TIMER);
+  let d=null;
+  if(window.SASA_REALM!=='sandbox')try{const r=await fetch('/gallery.json',{cache:'no-store'});if(r.ok)d=await r.json();}catch(e){}
+  const index=d&&d.index&&Array.isArray(d.index.sets)?d.index:{sets:[],count:0},n=index.sets.reduce((a,s)=>a+s.images.length,0);
+  $('state').textContent=d&&d.building?'Looking for new pictures…':window.SASA_REALM!=='sandbox'&&!d?'The gallery could not be loaded. Reload to try again.':'';
+  if(firstTime){SETS=index.sets;COUNT=n;link();fromAddress(true);}
+  else if(d&&(n!==COUNT||index.sets.length!==(NEXT||SETS).length)){
+    NEXT=index.sets;const more=n-COUNT;COUNT=n;
+    if(!gv.open&&(scrollY<160||!SETS.length||more<=0))take();else offer();
+  }else if(!SETS.length)draw();
+  if(d&&d.building)TIMER=setTimeout(load,4000);
+}
+function offer(){const b=$('fresh'),had=SETS.reduce((a,s)=>a+s.images.length,0),more=COUNT-had;b.hidden=false;b.textContent=more>0?'Show '+more+' new picture'+(more===1?'':'s'):'Update the gallery';}
+function take(){SETS=NEXT;NEXT=null;$('fresh').hidden=true;link();draw();}
+$('fresh').onclick=()=>{take();scrollTo({top:0});};
+
+load(true).then(()=>window.SASA_REALM==='sandbox'||!window.sasaLoadCatalog?[]:window.sasaLoadCatalog('core')).then(rows=>{
+  ROWS=Array.isArray(rows)?rows:(rows&&rows.works)||[];
+  const moved=link();
+  if(gv.open){const s=LIST[AT].s;$('gvstrip')._set=null;show(LIST.findIndex(x=>x.s===s)+LIST[AT].i);}
+  else if(moved&&scrollY<160)draw();
+}).catch(()=>{});
+</script>
+</body></html>

@@ -1,5 +1,27 @@
 .sasa-tools-dialog{color:var(--txt);background:var(--bg);border:1px solid var(--line2);border-radius:14px;padding:24px;width:min(600px,calc(100vw - 24px));max-height:90dvh;overflow:auto;box-sizing:border-box;font:14px/1.6 var(--body);margin:auto}
 .sasa-tools-dialog::backdrop{background:#000a;backdrop-filter:blur(6px)}
+.sasa-keys{margin:0}.sasa-keys>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.sasa-keys dd{margin:0;display:flex;gap:5px}.sasa-keys kbd{font:600 12px var(--data);white-space:nowrap;padding:4px 7px;min-width:24px;text-align:center;background:var(--surf);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px}
+.playback-feedback:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;grid-column:1/-1;font:13px var(--mid);color:var(--txt)}
+.playback-feedback:has(a[href]) span{flex-basis:100%;text-align:center}
+.playback-feedback a{color:var(--txt);text-underline-offset:3px;padding:7px 4px}
+.playback-feedback a:is(:hover,:focus-visible){color:var(--pk2)}
+.playback-feedback button{cursor:pointer;background:var(--pk3);color:var(--accent-ink);border:1px solid var(--line2);border-radius:8px;padding:7px 12px;font:inherit}
+.playback-feedback:has(button[hidden]) span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border:2px solid var(--line2);border-top-color:var(--pk);border-radius:50%;vertical-align:-2px}
+@media(prefers-reduced-motion:no-preference){.playback-feedback:has(button[hidden]) span::before{animation:player-wait 1s linear infinite}}
+@keyframes player-wait{to{transform:rotate(1turn)}}
+#seek-preview{position:fixed;z-index:10010;pointer-events:none;transform:translate(-50%,-100%);background:var(--txt);color:var(--bg);padding:5px 9px;border-radius:6px;font:600 12px var(--data);font-variant-numeric:tabular-nums;box-shadow:0 3px 12px #0003}
+#player :is(#seek,#mixMiniSeek),#fullplayer :is(#fpseek,#mixLayerSeek){height:22px;box-sizing:border-box;border:solid transparent;border-width:9px 0;border-radius:0;background:linear-gradient(to right,var(--seek-color,var(--pk)) var(--played,0%),var(--a12) var(--played,0%)) padding-box;touch-action:pan-y}
+#mixMiniSeek,#mixLayerSeek{--seek-color:#b49af3}
+/* Enlarge the hit area while keeping each visible track four pixels thick. */
+@media(pointer:coarse),(max-width:760px){
+  #player :is(#seek,#mixMiniSeek,#volrange),
+  #fullplayer :is(#fpseek,#mixLayerSeek,#fpvolrange,#mixGainA,#mixGainB){
+    height:32px;box-sizing:border-box;border:solid transparent;border-width:14px 0;
+    border-radius:0;background-clip:padding-box;touch-action:pan-y
+  }
+}
+.seekwrap .sasa-book-markers,.fpseekwrap .sasa-book-markers{inset:1px 0}
 .sasa-tools-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .sasa-tools-dialog h2{font-size:20px;margin:0}.sasa-tools-dialog h3{font-size:15px;margin:16px 0 6px}
 .sasa-tools-dialog button,.sasa-tools-dialog a{color:var(--txt);background:var(--surf);border:1px solid var(--line2);border-radius:8px;padding:9px 12px;font:600 12px var(--body);cursor:pointer;text-decoration:none}

@@ -1,23 +1,20 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en" data-tone="formal"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sasayaki 囁き // settings</title>
 <script src="/comparison-profiles.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/sasa-theme.css">
 <style>
-:root{color-scheme:dark;
-  --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.11);
-  --txt:#e8e6e3;--muted:#9b958f;--dim:#5d5852;
-  --pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);
-  --green:#3fdc97;--amber:#f1c453;--blue:#5b8cff;
-  --r:8px;--ease:cubic-bezier(.16,1,.3,1);
-  --mono:"JetBrains Mono",ui-monospace,monospace;
-  --body:"Zen Kaku Gothic New","KozGo",system-ui,sans-serif;
-  --logo:"Shippori Mincho","Rodin",serif}
+:root{/* page-local supplement: everything else comes from sasa-theme.css/realm.js */
+  --r2:12px;--green:#3fdc97}
+/* Light mode: neutrals flip via realm.js; --green is a page-local accent that sits on a light
+   surface (success receipts / worker freshness), so darken it for the light theme only. */
+html[data-theme="light"]{--green:#0b7a4b}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--txt);font:14px/1.55 var(--body);overflow-x:hidden;min-height:100dvh;-webkit-font-smoothing:antialiased}
 #amb{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-#amb .wash{position:absolute;inset:-5%;background:radial-gradient(ellipse 60% 40% at 20% -5%,var(--pk3),transparent 60%),radial-gradient(ellipse 50% 35% at 90% 100%,rgba(228,64,95,.08),transparent 60%)}
+#amb .wash{position:absolute;inset:-5%;background:radial-gradient(ellipse 60% 40% at 20% -5%,var(--pk3),transparent 60%),radial-gradient(ellipse 50% 35% at 90% 100%,color-mix(in srgb,var(--pk) 8%,transparent),transparent 60%)}
 #amb .dots{position:absolute;inset:0;opacity:.35;background-image:radial-gradient(circle,var(--a04) 1px,transparent 1.5px);background-size:22px 22px}
 a{color:var(--pk2);text-decoration:none}a:hover{text-decoration:underline}
 .topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
@@ -31,7 +28,9 @@ h1 .jp{color:var(--pk);font-weight:600}
 .lede{color:var(--muted);font-size:13px;margin-bottom:22px;max-width:62ch}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
 @media(max-width:760px){.grid{grid-template-columns:1fr}}
-.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r2);padding:20px;box-shadow:none;animation:none}
+.card:hover{transform:none;border-color:var(--line)}              /* form panels: drop the theme's reveal + hover-lift */
+.card:focus-within{outline:none}                                  /* the fields have their own rings; don't frame the whole panel */
 .vh{font:700 15px var(--logo);letter-spacing:-.2px;color:var(--txt);margin-bottom:13px;
   display:flex;align-items:baseline;gap:9px}
 .vh .en{font:10px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:400}
@@ -43,6 +42,7 @@ select,input[type=text],input[type=number]{width:100%;background:var(--surf);bor
 select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
 .hint{font-size:11.5px;color:var(--dim);margin-top:6px;line-height:1.5}
 .hint b{color:var(--muted);font-weight:600}
+.field-error{color:#ff9a97;overflow-wrap:anywhere}
 .runners{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .runners label{display:flex;gap:9px;align-items:flex-start;cursor:pointer;padding:9px 11px;border:1px solid var(--line);
   border-radius:var(--r);transition:.15s}
@@ -84,6 +84,20 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
 .comparison-connections>.hint{color:var(--muted);max-width:80ch}.comparison-connections .submit{width:auto;padding:10px 18px;margin:0}
 @media(max-width:760px){.connection-list{grid-template-columns:1fr}}
 @media(max-width:760px){.worker-list{grid-template-columns:1fr}.worker-actions .worker-button{align-self:flex-end}}
+/* LIB-6 containers: configured folder list + advisory suggestion rows (same card language) */
+.container-list,.sug-list{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.container-row,.sug-row{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);
+  border-radius:var(--r);background:var(--surf2);flex-wrap:wrap}
+.container-row .cname{flex:1;font:600 12px var(--mono);color:var(--txt);overflow-wrap:anywhere}
+.sug-row .sname{flex:none;font:600 12px var(--mono);color:var(--txt)}
+.sug-row .scopy{flex:1;min-width:180px;font-size:11.5px;color:var(--muted)}
+.container-row .crm,.sug-row .cad{flex:none;background:var(--surf);border:1px solid var(--line2);color:var(--muted);
+  border-radius:var(--r);padding:4px 10px;font:11px var(--mono);cursor:pointer;transition:.15s}
+.container-row .crm:hover{border-color:#f15a5f;color:#ff7a7a}
+.sug-row .cad:hover{border-color:var(--pk);color:var(--pk2)}
+.container-add{display:flex;gap:8px;margin-top:12px}
+.container-add input{flex:1}
+.container-add .worker-button{flex:none}
 </style></head><body>
 <div id="amb"><div class="wash"></div><div class="dots"></div></div>
 <div class="topbar"><div class="topinner">
@@ -96,6 +110,13 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
   <div class="lede">Server-side pipeline knobs, saved to <code>_data/settings.json</code>. Pipeline scripts read
     these as their default tier: <b>CLI flag &gt; env var &gt; settings.json &gt; built-in</b>. Playback prefs
     (theme, volume, language) live in your browser and are set from the player / nav directly.</div>
+
+  <div id="dirtyBar" role="status" aria-live="polite"
+       style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;background:#1b1420;border-top:1px solid #3a2c44;padding:10px 16px;align-items:center;gap:12px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 -6px 18px rgba(0,0,0,.35)">
+    <span id="dirtyText" style="flex:1;color:#e8dced">You have unsaved changes.</span>
+    <button id="dirtySave" type="button" style="background:#c8577f;color:#fff;border:0;border-radius:6px;padding:7px 14px;font:600 13px system-ui,sans-serif;cursor:pointer">Save settings</button>
+    <button id="dirtyDiscard" type="button" style="background:transparent;color:#b9a6c4;border:1px solid #3a2c44;border-radius:6px;padding:7px 12px;font:13px system-ui,sans-serif;cursor:pointer">Discard</button>
+  </div>
 
   <div class="grid">
     <div class="card">
@@ -156,9 +177,10 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
 
       <div class="vh" style="margin-top:22px">言語 <span class="en">Languages</span></div>
       <label class="fl" for="langs">Core subtitle lanes</label>
-      <input type="text" id="langs" spellcheck="false">
-      <div class="hint">Comma-separated. Audio detected outside these lanes is <b>quarantined for review</b>,
-        never silently mis-transcribed.</div>
+      <input type="text" id="langs" spellcheck="false" aria-describedby="langsHint langsError">
+      <div class="hint" id="langsHint">Use one or more of ja, en, zh, ko, separated by commas.
+        Audio outside your selected lanes is <b>quarantined for review</b>.</div>
+      <div class="hint field-error" id="langsError" aria-live="polite"></div>
     </div>
 
     <div class="card">
@@ -177,7 +199,11 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
       <label class="fl" for="zhModel">ZH lane model</label>
       <select id="zhModel" aria-describedby="modelsStatus"><option value="">Connect to list models</option></select>
       <label class="fl" for="asrModel">ASR model</label>
-      <input type="text" id="asrModel" spellcheck="false">
+      <select id="asrModel">
+        <option value="anime-whisper-ct2">Anime Whisper (CT2)</option>
+        <option value="large-v3">Whisper large-v3</option>
+        <option value="large-v3-turbo">Whisper large-v3-turbo</option>
+      </select>
       <label class="fl" for="resegMaxchars">Reseg max chars / cue</label>
       <input type="number" id="resegMaxchars" min="20" max="200">
 
@@ -219,6 +245,27 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
       <div class="receipt" id="relayReceipt"></div>
       <div class="hint" id="relayStatus"></div>
     </div>
+
+    <div class="card" aria-labelledby="containersHeading">
+      <div class="vh" id="containersHeading">容器 <span class="en">Containers · collection folders</span></div>
+      <div class="hint">Top-level folders that hold whole collections instead of one creator's works. Works inside a
+        listed container resolve to their real creator; anything the resolver can't place shows as
+        <b>Unsorted (container)</b> rather than the folder name.</div>
+      <div class="container-list" id="containerList" aria-label="Configured container folders"></div>
+      <div class="hint" id="containerEmpty" hidden>No container folders yet — folders like <b>Sample Collection</b>
+        that hold whole collections show as one fake creator until you list them here.</div>
+      <div class="container-add">
+        <input type="text" id="containerAdd" placeholder="folder name, e.g. Sample Collection" spellcheck="false" aria-label="Container folder name">
+        <button class="worker-button" id="containerAddBtn" type="button">Add</button>
+      </div>
+      <button class="submit" id="containerSave" type="button">Save containers</button>
+      <div class="receipt" id="containerReceipt" role="status"></div>
+
+      <div class="vh" style="margin-top:22px">提案 <span class="en">Suggestions · advisory</span></div>
+      <div class="hint">Folders that look like collections — nothing is listed until you add it.</div>
+      <div class="sug-list" id="containerSugs" aria-label="Suggested container folders"></div>
+      <div class="hint" id="sugEmpty" hidden>No folders look like collections right now.</div>
+    </div>
   </div>
 </div>
 
@@ -253,7 +300,23 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
     try{localStorage.setItem('sasa_shell','1');}catch(err){}
     if(window.SASA_EMBEDDED){e.preventDefault();window.sasaNavigate(window.realmUrl('/library'));}
   });
-  var S = {}, FIELDS = ["llmApi","llmModel","reviseModel","zhModel","asrModel","resegMaxchars","languages"];
+  var S = {}, FIELDS = ["llmApi","llmModel","reviseModel","zhModel","asrModel","resegMaxchars"];
+  const langs = document.getElementById('langs'), langsError = document.getElementById('langsError');
+  const supportedLanes = ['ja','en','zh','ko'];
+  function validateLanguages(){
+    const codes = langs.value.split(',').map(code => code.trim().toLowerCase());
+    let message = '';
+    if (codes.includes('')) message = 'Enter a language code in each position, or remove the extra comma.';
+    else {
+      const unknown = codes.find(code => !supportedLanes.includes(code));
+      if (unknown) message = 'Unknown language code “' + unknown + '”.';
+      else if (new Set(codes).size !== codes.length) message = 'List each language code only once.';
+    }
+    langsError.textContent = message ? message + ' Supported codes: ' + supportedLanes.join(', ') + '.' : '';
+    langs.setAttribute('aria-invalid', message ? 'true' : 'false');
+    return message ? null : codes.join(',');
+  }
+  langs.addEventListener('input', validateLanguages);
   function radio(group, val){
     var els = document.querySelectorAll('#'+group+' input');
     els.forEach(function(r){ r.checked = (r.value === val); r.closest('label').classList.toggle('sel', r.value === val); });
@@ -298,6 +361,7 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
       if(request!==modelRequest)return;
       if(!response.ok||!result.ok)throw new Error(result.error||'Could not list models.');
       fillModels(result.models||[]);
+      try { if (endpoint) localStorage.setItem('sasa_models::' + endpoint, JSON.stringify(result.models || [])); } catch (e) {}
       status.textContent=result.models&&result.models.length?('Connected · '+result.models.length+' models available. Choose models, then Save settings.'):'Connected, but the endpoint reported no models.';
     }catch(error){if(request===modelRequest)status.textContent=error.message||'Connection failed. Check the endpoint and try again.';}
     finally{button.disabled=false;}
@@ -305,16 +369,26 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
   function load(){
     fetch('/settings.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
       S = d.settings || {};
+      CONTAINERS = Array.isArray(S.containers) ? S.containers.map(String) : [];
+      SUGGESTIONS = (d.facts && Array.isArray(d.facts.containerSuggestions)) ? d.facts.containerSuggestions.map(String) : [];
+      renderContainers();
       radio('cmodeGrp', S.contentMode); radio('roleGrp', S.workerRole);
       // A browser preference chosen moments ago must not be reset by an older server value.
       var selectedNav=S.navLayout==='sidebar'?'sidebar':'topbar';
       try{var storedNav=localStorage.getItem('sasa_nav');if(storedNav==='sidebar'||storedNav==='topbar')selectedNav=storedNav;}catch(e){}
       radio('navGrp',selectedNav);
       if (window.setNav) window.setNav(selectedNav);
-      document.getElementById('langs').value = S.languages || '';
+      langs.value = S.languages || '';
+      validateLanguages();
       document.getElementById('watchPlaylistUrl').value = S.watchPlaylistUrl || '';
+      const asr = document.getElementById('asrModel');
+      if (S.asrModel && !Array.from(asr.options).some(option => option.value === S.asrModel))
+        asr.add(new Option(S.asrModel + ' (saved choice)', S.asrModel));
       FIELDS.slice(0,6).forEach(function(k){ var el = document.getElementById(k); if (el) el.value = S[k] != null ? S[k] : ''; });
-      fillModels([],S);
+      var cachedModels = [];
+      try { cachedModels = JSON.parse(localStorage.getItem('sasa_models::' + document.getElementById('llmApi').value.trim()) || '[]') || []; } catch (e) { cachedModels = []; }
+      fillModels(cachedModels, S);
+      if (cachedModels.length) document.getElementById('modelsStatus').textContent = 'Restored ' + cachedModels.length + ' models from your last connection. Connect to refresh the list.';
       var f = d.facts || {}, fx = document.getElementById('facts'); fx.innerHTML = '';
       [['library', f.libraryRoot], ['app data', f.dataRoot], ['settings', f.settingsFile]].forEach(function(p){
         if (!p[1]) return;
@@ -326,14 +400,22 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
     }).catch(function(){}).finally(function(){
       const endpoint=document.getElementById('llmApi');endpoint.dataset.settingsLoaded='1';
       endpoint.dispatchEvent(new Event('settingsloaded'));
+      markClean();
     });
   }
   document.getElementById('saveBtn').addEventListener('click', function(){
+    const languages = validateLanguages();
+    if (!languages) {
+      document.getElementById('receipt').className = 'receipt';
+      langs.focus();
+      return;
+    }
     var btn = this; btn.disabled = true;
     var body = { contentMode: radioVal('cmodeGrp'), workerRole: radioVal('roleGrp'),
-                 navLayout: radioVal('navGrp'), languages: document.getElementById('langs').value,
-                 watchPlaylistUrl: document.getElementById('watchPlaylistUrl').value };
-    ["llmApi","llmModel","reviseModel","zhModel","asrModel","resegMaxchars"].forEach(function(k){
+                 navLayout: radioVal('navGrp'), languages: languages,
+                 watchPlaylistUrl: document.getElementById('watchPlaylistUrl').value,
+                 containers: CONTAINERS };
+    FIELDS.forEach(function(k){
       body[k] = document.getElementById(k).value;
     });
     fetch('/settings/save', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })
@@ -341,6 +423,7 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
         var rc = document.getElementById('receipt');
         rc.className = 'receipt ' + (d.ok ? 'ok' : 'err');
         rc.textContent = d.ok ? ('saved' + (d.changed && d.changed.length ? ' — changed: ' + d.changed.join(', ') : ' — no changes')) : ('error: ' + d.error);
+        if (d.ok) markClean();
         btn.disabled = false;
       }).catch(function(e){
         var rc = document.getElementById('receipt');
@@ -370,8 +453,78 @@ select:focus,input:focus{border-color:var(--pk);box-shadow:0 0 0 2px var(--pk3)}
       var rc = document.getElementById('relayReceipt'); rc.className = 'receipt err'; rc.textContent = 'error: ' + e; btn.disabled = false;
     });
   });
+  // ---- unsaved-changes guard: a change is never lost silently -----------
+  var DIRTY_IDS=['llmApi','llmModel','reviseModel','zhModel','asrModel','resegMaxchars','langs','watchPlaylistUrl'];
+  var dirtyBar=document.getElementById('dirtyBar'),dirtyBaseline=null,dirtyNow=false;
+  function dirtySnapshot(){var o={};DIRTY_IDS.forEach(function(k){var el=document.getElementById(k);o[k]=el?el.value:'';});o.cmode=radioVal('cmodeGrp');o.wrole=radioVal('roleGrp');return JSON.stringify(o);}
+  function setDirty(on){if(dirtyNow===on)return;dirtyNow=on;dirtyBar.style.display=on?'flex':'none';}
+  function markClean(){dirtyBaseline=dirtySnapshot();setDirty(false);}
+  function dirtyCheck(){if(dirtyBaseline!==null)setDirty(dirtySnapshot()!==dirtyBaseline);}
+  DIRTY_IDS.forEach(function(k){var el=document.getElementById(k);if(!el)return;el.addEventListener('input',dirtyCheck);el.addEventListener('change',dirtyCheck);});
+  ['cmodeGrp','roleGrp'].forEach(function(g){document.getElementById(g).addEventListener('change',dirtyCheck);});
+  document.getElementById('dirtySave').addEventListener('click',function(){document.getElementById('saveBtn').click();});
+  document.getElementById('dirtyDiscard').addEventListener('click',function(){setDirty(false);dirtyBaseline=null;location.reload();});
+  window.addEventListener('beforeunload',function(e){if(dirtyNow){e.preventDefault();e.returnValue='';}});
   relayStatus();
   load();
+
+  /* ---- LIB-6 containers: configured list + advisory suggestions ---- */
+  var CONTAINERS = [], SUGGESTIONS = [];
+  function renderContainers(){
+    var list = document.getElementById('containerList');
+    list.replaceChildren();
+    CONTAINERS.forEach(function(name){
+      var row = document.createElement('div'); row.className = 'container-row';
+      var n = document.createElement('span'); n.className = 'cname'; n.textContent = name;
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'crm'; rm.textContent = 'remove';
+      rm.setAttribute('aria-label', 'Remove container ' + name);
+      rm.addEventListener('click', function(){
+        CONTAINERS = CONTAINERS.filter(function(x){ return x !== name; });
+        renderContainers();
+      });
+      row.append(n, rm); list.appendChild(row);
+    });
+    document.getElementById('containerEmpty').hidden = !!CONTAINERS.length;
+    var sugs = document.getElementById('containerSugs');
+    sugs.replaceChildren();
+    var open = SUGGESTIONS.filter(function(name){ return CONTAINERS.indexOf(name) < 0; });
+    open.forEach(function(name){
+      var row = document.createElement('div'); row.className = 'sug-row';
+      var n = document.createElement('span'); n.className = 'sname'; n.textContent = name;
+      var copy = document.createElement('span'); copy.className = 'scopy';
+      copy.textContent = 'looks like a collection folder — treat as container?';
+      var add = document.createElement('button'); add.type = 'button'; add.className = 'cad'; add.textContent = 'Add';
+      add.addEventListener('click', function(){
+        CONTAINERS.push(name);
+        renderContainers();
+      });
+      row.append(n, copy, add); sugs.appendChild(row);
+    });
+    document.getElementById('sugEmpty').hidden = !!open.length;
+  }
+  document.getElementById('containerAddBtn').addEventListener('click', function(){
+    var input = document.getElementById('containerAdd'), name = input.value.trim();
+    if (!name) return;
+    if (CONTAINERS.indexOf(name) < 0) CONTAINERS.push(name);
+    input.value = ''; renderContainers(); input.focus();
+  });
+  document.getElementById('containerAdd').addEventListener('keydown', function(e){
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('containerAddBtn').click(); }
+  });
+  document.getElementById('containerSave').addEventListener('click', function(){
+    var btn = this; btn.disabled = true;
+    fetch('/settings/save', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ containers: CONTAINERS }) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        var rc = document.getElementById('containerReceipt');
+        rc.className = 'receipt ' + (d.ok ? 'ok' : 'err');
+        rc.textContent = d.ok ? ('saved' + (d.changed && d.changed.length ? ' — changed: ' + d.changed.join(', ') : ' — no changes')) : ('error: ' + d.error);
+        btn.disabled = false;
+      }).catch(function(e){
+        var rc = document.getElementById('containerReceipt');
+        rc.className = 'receipt err'; rc.textContent = 'error: ' + e; btn.disabled = false;
+      });
+  });
 })();
 </script>
 <script>

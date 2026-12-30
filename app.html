@@ -4,7 +4,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
 <script src="/shell-navigation.js"></script>
-<script src="/realm.js"></script>
+<script src="/realm.js?v=20261229"></script>
+<link rel="stylesheet" href="/sasa-theme.css">
 <style>
 /* ================================================================================
    app.html -- the persistent player shell. Holds the one <video id="au"> that must
@@ -13,20 +14,10 @@
    this shell has none of its own, on purpose (see _brainstorm plan). Player chrome is styled by player.css; player-tools.js shares feature UI with
    the classic library. The shell remains the sole media and listening owner.
    ================================================================================ */
-:root{color-scheme:dark;
-  --bg:#181a1b;--surf:#1d1f20;--surf2:#232526;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.11);
-  --txt:#e8e6e3;--muted:#9b958f;--dim:#5d5852;
-  --pk:#e4405f;--pk2:#ff7a99;--pk3:rgba(228,64,95,.14);--pkg:rgba(228,64,95,.33);
-  --gold:#f5c518;--blue:#5b8cff;--teal:#2dd4bf;
-  --r:8px;
-  --mono:"JetBrains Mono",ui-monospace,monospace;
-  --body:"Zen Kaku Gothic New","Inter",system-ui,sans-serif;
-  --disp:"Shippori Mincho",serif;
-  --ease:cubic-bezier(.16,1,.3,1)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#0c0c10;overflow:hidden}
+html,body{height:100%;background:var(--bg);overflow:hidden}
 body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialiased}
-#stage{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:0;background:#0c0c10}
+#stage{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:0;background:var(--bg)}
 
 /* ---- mini player (lifted from library.html's .player, unchanged) ---- */
 .player{position:fixed;bottom:18px;right:18px;z-index:65;width:300px;
@@ -42,7 +33,7 @@ body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialias
 .pcov{width:44px;height:44px;border-radius:6px;flex:0 0 auto;overflow:hidden;background:var(--surf2)}
 .pcov canvas{width:100%;height:100%;display:block}
 .pmeta{flex:1;min-width:0}
-.pmeta .pti{font:600 12px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
+.pmeta .pti{font:400 12px var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
 .pmeta .pcr{font:10px var(--mono);color:var(--pk);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbtns{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .pbtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--muted);
@@ -51,14 +42,14 @@ body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialias
 .pbtn.big{width:34px;height:34px;background:var(--pk);border-color:var(--pk);color:#fff;box-shadow:0 0 12px var(--pk3)}
 .pbtn.big:hover{background:var(--pk2);color:#fff}
 .pbtn.on{color:var(--pk2);border-color:var(--pk)}
-.pbtn.cc{font:700 10px var(--mono);width:auto;padding:0 8px;letter-spacing:.04px}
+.pbtn.cc{font:700 10px var(--play);width:auto;padding:0 8px;letter-spacing:.04px}
 .pbtn.cc.on{color:var(--pk);border-color:var(--pk)}
 .pbtn svg{width:15px;height:15px}.pbtn.big svg{width:17px;height:17px}
 .pseek{display:flex;align-items:center;gap:8px}
-.ptime{font:10px var(--mono);color:var(--muted);flex:0 0 auto;width:36px}
+.ptime{font:10px var(--data);color:var(--muted);flex:0 0 auto;width:36px}
 .ptime.r{text-align:right}
 .seekwrap{position:relative;flex:1;display:flex;align-items:center}
-.prange{-webkit-appearance:none;appearance:none;flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.12);outline:none;cursor:pointer}
+.prange{-webkit-appearance:none;appearance:none;flex:1;height:3px;border-radius:2px;background:var(--a12);outline:none;cursor:pointer}
 .prange::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--pk);cursor:pointer;box-shadow:0 0 6px var(--pkg)}
 .prange::-moz-range-thumb{width:12px;height:12px;border:none;border-radius:50%;background:var(--pk);cursor:pointer}
 .pvol{position:relative;flex:0 0 auto}
@@ -111,11 +102,11 @@ body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialias
    of picture. Here the picture fills the screen and the transport floats over it. */
 @media (max-height:500px){
   #fullplayer[data-kind="video"]{padding:0}
-  #fullplayer[data-kind="video"] .fpmain{max-width:100vw;height:100%;justify-content:center}
+  #fullplayer[data-kind="video"]:not(.has-layer) .fpmain{max-width:100vw;height:100%;justify-content:center}
   #fullplayer[data-kind="video"] .fpcov{
     height:100vh;width:100vw;max-width:100vw;border-radius:0;aspect-ratio:auto}
-  #fullplayer[data-kind="video"] .fpti,
-  #fullplayer[data-kind="video"] .fpcr{display:none}
+  #fullplayer[data-kind="video"]:not(.has-layer) .fpti,
+  #fullplayer[data-kind="video"]:not(.has-layer) .fpcr{display:none}
   #fullplayer[data-kind="video"] .fpseek,
   #fullplayer[data-kind="video"] .fpctrl{position:absolute;left:0;right:0;z-index:4;margin:0;
     padding:0 16px;box-sizing:border-box}
@@ -149,7 +140,7 @@ body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialias
   max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fpcr{font:600 12px var(--mono);color:var(--pk2);text-transform:uppercase;letter-spacing:.08em;margin-top:9px}
 .fpseek{display:flex;align-items:center;gap:11px;width:100%;margin-top:26px}
-.fpseek .ptime{font:11px var(--mono);color:var(--muted);flex:none;width:40px;font-variant-numeric:tabular-nums}
+.fpseek .ptime{font:11px var(--data);color:var(--muted);flex:none;width:40px;font-variant-numeric:tabular-nums}
 .fpseek .ptime.r{text-align:right}
 .fpseekwrap{position:relative;flex:1;display:flex;align-items:center}
 .fprange{-webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.16);outline:none;cursor:pointer}
@@ -183,15 +174,14 @@ body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialias
 .fpsleeplbl{font:700 10px var(--mono);color:var(--pk2);min-width:0}
 .sleepext{display:flex;gap:4px}
 .sleepext button{background:transparent;border:1px solid var(--line2);border-radius:10px;color:var(--muted);
-  font:700 9px var(--mono);padding:2px 6px;cursor:pointer}
+  font:700 9px var(--play);padding:2px 6px;cursor:pointer}
 .sleepext button:hover{color:var(--pk2);border-color:var(--pk3)}
 .fpsleepmenu{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);
-  background:color-mix(in srgb,#0c0c10 96%,transparent);border:1px solid var(--line2);border-radius:12px;
+  background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line2);border-radius:12px;
   padding:5px;min-width:150px;display:none;box-shadow:0 12px 40px rgba(0,0,0,.7);z-index:5}
 .fpsleepwrap.open .fpsleepmenu{display:block}
-.fpsleepmenu b{display:block;font:12px var(--body);color:var(--txt);padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:500}
-.fpsleepmenu b:hover{background:var(--pk3);color:var(--pk2)}
-.fpsleepmenu b.on{color:var(--pk2);background:var(--pk3)}
+.fpsleepmenu button{display:block;width:100%;background:none;border:none;text-align:left;font:13px var(--body);color:var(--txt);padding:9px 12px;border-radius:8px;cursor:pointer}
+.fpsleepmenu button:is(:hover,:focus-visible){background:var(--pk3);color:var(--accent-ink)}
 .fpsleepmenu hr{border:none;border-top:1px solid var(--line);margin:4px 2px}
 
 /* ---- toast (ported from library.html:311-314). z-index is 70 there; here it must clear
@@ -208,25 +198,27 @@ body{color:var(--txt);font:14px/1.5 var(--body);-webkit-font-smoothing:antialias
    during normal use. z-index sits ABOVE #fullplayer (70) so it works over theater mode too. */
 #transcript{position:fixed;top:0;right:0;width:380px;max-width:88vw;height:100vh;background:var(--bg);
   border-left:1px solid var(--line2);z-index:75;transform:translateX(100%);
-  transition:transform .25s var(--ease);display:flex;flex-direction:column;
-  box-shadow:-18px 0 40px rgba(0,0,0,.45)}
-#transcript.up{transform:translateX(0)}
-.trhead{display:flex;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--line);
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease);display:flex;flex-direction:column}
+#transcript.up{transform:translateX(0);box-shadow:-18px 0 40px rgba(0,0,0,.45)}
+.trhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--line);
   font:600 12px var(--mono);color:var(--txt)}
 .trhead #trttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trhead .trx{cursor:pointer;color:var(--muted);font-size:19px;line-height:1}
 .trhead .trx:hover{color:var(--pk2)}
 .trlang{flex:none;font:700 9px var(--mono);color:var(--blue);opacity:.85}
+#trgap{flex-basis:100%;font:500 12px var(--body);color:var(--muted)}
+#trgap:empty{display:none}
 .trbody{flex:1;overflow-y:auto;padding:6px 0 40vh}
 .trcue{display:flex;gap:9px;padding:7px 15px;cursor:pointer;border-left:2px solid transparent;
   transition:background .15s}
 .trcue:hover{background:var(--surf)}
 .trcue.on{background:var(--pk3);border-left-color:var(--pk)}
-.trcue .tct{flex:none;font:700 10px var(--mono);color:var(--dim);min-width:46px;padding-top:2px}
+.trcue .tct{flex:none;font:700 10px var(--data);color:var(--dim);min-width:46px;padding-top:2px}
 .trcue.on .tct{color:var(--pk)}
 .trcue .tcb{flex:1;min-width:0}
 .trcue .tcj{font-size:12px;color:var(--muted);line-height:1.5}
 .trcue .tce{font-size:12.5px;color:var(--txt);line-height:1.45;margin-top:2px}
+.trcue .tcz{font-size:12.5px;color:#f4c879;line-height:1.45;margin-top:2px}   /* zh — amber */
 .trcue .tck{font-size:12.5px;color:#7dd3fc;line-height:1.45;margin-top:2px}   /* ko — cyan */
 .trnone{color:var(--dim);font-size:12px;padding:24px 16px;text-align:center}
 /* the docked mini player slides clear of the open drawer instead of hiding under it */
@@ -235,13 +227,9 @@ body.tr-open .player.up{right:calc(380px + 18px)}
 /* on a short viewport the drawer would bury the floating video transport -- go full-width sheet */
 @media (max-height:500px){#transcript{width:min(420px,100vw)}}
 
-/* ============ TRACK DRAWER + PLAYLIST PICKER (ported from library.html) ==================
-   Track drawer: DLsite product siblings when the playing work is part of a product, else the
-   current queue. Playlist picker: the shell can't reach the library page's nav, so it gets its
-   own compact entry point -- curation still happens on the library page, but LOADING a playlist
-   is a playback action and belongs where playback lives. */
-#trackdrawer{--tdbg:#0c0c10;position:fixed;z-index:72;
-  background:color-mix(in srgb,var(--tdbg) 97%,transparent);backdrop-filter:blur(16px);
+/* Playback order, album siblings and saved playlists share the same drawer. */
+#trackdrawer{position:fixed;z-index:72;
+  background:color-mix(in srgb,var(--bg) 97%,transparent);backdrop-filter:blur(16px);
   display:flex;flex-direction:column;transition:transform .32s var(--ease);color:var(--txt)}
 #trackdrawer{left:0;right:0;bottom:0;max-height:72vh;border-top:1px solid var(--line2);
   border-radius:16px 16px 0 0;transform:translateY(100%);padding-bottom:env(safe-area-inset-bottom)}
@@ -263,13 +251,13 @@ body.tr-open .player.up{right:calc(380px + 18px)}
 .tdpager[hidden]{display:none}.tdpager button,.tdpager input{background:var(--bg);color:var(--txt);border:1px solid var(--line2);border-radius:5px;padding:7px}
 .tdpager input{width:54px;text-align:center}.tdpager button{cursor:pointer}.tdpager button:disabled{opacity:.4;cursor:default}
 .tdrow{display:flex;align-items:center;gap:12px;padding:10px 17px;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
-.tdrow:hover{background:rgba(255,255,255,.05)}
-.tdrow.on{border-left-color:var(--pk);background:rgba(228,64,95,.1)}
-.tdrow .tdi{flex:none;font:700 11px var(--mono);color:var(--muted);min-width:22px;text-align:right}
+.tdrow:hover{background:var(--a04)}
+.tdrow.on{border-left-color:var(--pk);background:var(--pk3)}
+.tdrow .tdi{flex:none;font:700 11px var(--data);color:var(--muted);min-width:22px;text-align:right}
 .tdrow.on .tdi{color:var(--pk2)}
 .tdrow .tdti{flex:1;min-width:0;font:13px var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tdrow .tdd{flex:none;font:10px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
-.tdsec{font:700 9px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.12em;
+.tdrow .tdd{flex:none;font:10px var(--data);color:var(--muted);font-variant-numeric:tabular-nums}
+.tdsec{font:700 9px var(--data);color:var(--muted);text-transform:uppercase;letter-spacing:.12em;
   padding:12px 17px 5px;border-top:1px solid var(--line);margin-top:6px}
 .tdempty{color:var(--dim);font-size:12px;padding:18px 17px;text-align:center}
 @media(min-width:900px){.fpcov{width:300px}}
@@ -283,14 +271,16 @@ body.tr-open .player.up{right:calc(380px + 18px)}
   color:var(--txt);box-shadow:0 12px 32px rgba(0,0,0,.55)}
 #stagefail.show{display:flex}
 #stagefail button{border:1px solid var(--line2);background:transparent;color:var(--txt);
-  font:600 11px var(--mono);padding:5px 10px;border-radius:7px;cursor:pointer}
+  font:600 11px var(--play);padding:5px 10px;border-radius:7px;cursor:pointer}
 #stagefail button:hover{border-color:var(--pk);color:var(--pk2)}
 #hatch{position:fixed;left:10px;bottom:10px;z-index:64;border:1px solid var(--line);border-radius:7px;
   background:transparent;color:var(--dim);font:600 9px var(--mono);letter-spacing:.06em;
   padding:4px 8px;cursor:pointer;opacity:.55;transition:.15s}
+@media(min-width:721px){#hatch{left:52px;bottom:16px}}
 #hatch:hover{opacity:1;color:var(--muted);border-color:var(--line2)}
 </style>
 <link rel="stylesheet" href="/player.css">
+<link rel="stylesheet" href="/player-queue.css">
 <link rel="stylesheet" href="/player-tools.css">
 </head><body>
 
@@ -301,7 +291,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}
   <div class="pwrap">
     <div class="prow1">
       <div class="pcov"><canvas id="pcov" width="100" height="100"></canvas></div>
-      <div class="pmeta"><div class="pti" id="pti">—</div><div class="pcr" id="pcr"></div></div>
+      <div class="pmeta"><div class="pti" id="pti">—</div><button type="button" class="pcr player-creator" id="pcr" title="Show this creator’s works in Library"></button></div>
       <div class="pbtns">
         <button class="pbtn" id="prev" title="previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM20 6l-9 6 9 6z"/></svg></button>
         <button class="pbtn" id="rw" title="back 15s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 5 9l6 5"/><path d="M5 9h9a6 6 0 1 1 0 12H9"/></svg></button>
@@ -334,7 +324,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}
   <div class="fpdecks" id="fpdecks"><div class="fpmain" id="deckA">
     <div class="fpcov" id="fpcov"><video id="au" preload="none" playsinline></video><img id="fpcovimg" alt=""><div class="fpvidhint" id="fpvidhint"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div></div>
     <div class="fpti" id="fpti2">—</div>
-    <div class="fpcr" id="fpcr2"></div>
+    <button type="button" class="fpcr player-creator" id="fpcr2" title="Show this creator’s works in Library"></button>
     <div class="fpseek">
       <span class="ptime" id="fpcur">0:00</span>
       <div class="fpseekwrap"><input type="range" class="fprange" id="fpseek" min="0" max="1000" value="0" step="1"></div>
@@ -366,8 +356,8 @@ body.tr-open .player.up{right:calc(380px + 18px)}
           <button data-ext="15" title="add 15 minutes">+15</button><button data-ext="30" title="add 30 minutes">+30</button>
         </span>
         <div class="fpsleepmenu" id="fpsleepmenu">
-          <b data-min="15">15 min</b><b data-min="30">30 min</b><b data-min="45">45 min</b>
-          <b data-min="60">60 min</b><b data-min="eot">End of track</b><hr><b data-min="0">Cancel</b>
+          <button data-min="15">15 min</button><button data-min="30">30 min</button><button data-min="45">45 min</button>
+          <button data-min="60">60 min</button><button data-min="eot">End of track</button><hr><button data-min="0">Cancel timer</button>
         </div>
       </div>
       <button class="fps vidonly" id="fpfs" title="fullscreen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
@@ -380,21 +370,23 @@ body.tr-open .player.up{right:calc(380px + 18px)}
 
 <!-- subtitle / transcript drawer -->
 <div id="transcript">
-  <div class="trhead"><span id="trttl">—</span><span class="trlang" id="trlang"></span><span class="trx" id="trx">×</span></div>
+  <div class="trhead"><span id="trttl">—</span><span class="trlang" id="trlang"></span><span class="trx" id="trx">×</span><span id="trgap"></span></div>
   <div class="trbody" id="trbody"><div class="trnone">play a work, then hit CC to follow its subtitles</div></div>
 </div>
 
 <!-- track drawer: DLsite product siblings, else the current queue; plus playlists to load -->
-<div id="trackdrawer">
-  <div class="tdhead"><span class="tdt" id="tdtitle">Tracks</span><span class="tdn" id="tdcount"></span><button class="tdsave" id="tdsave" title="save this list as a playlist">+ playlist</button><button class="tdx" id="tdclose">×</button></div>
+<aside id="trackdrawer" aria-label="Playback queue" inert>
+  <div class="tdhead"><span class="tdt" id="tdtitle">Up next</span><span class="tdn" id="tdcount"></span><button class="tdsave" id="tdsave" title="Save this list as a playlist">Save playlist</button><button class="tdx" id="tdclose" aria-label="Close queue">×</button></div>
+  <div id="tdviews" role="group" aria-label="Track lists"><button data-view="queue" aria-pressed="true">Queue</button><button data-view="album" hidden>Album</button><button data-view="playlists">Playlists</button></div>
+  <div id="tdstatus" role="status" aria-live="polite"></div>
   <div class="tdbody" id="tdbody"></div>
   <div class="tdpager" id="tdpager" hidden><button id="tdprev" aria-label="Previous queue page">‹</button><label>Page <input id="tdpage" type="number" min="1" aria-label="Queue page"></label><span id="tdpages"></span><button id="tdnext" aria-label="Next queue page">›</button><button id="tdcurrent">Playing</button></div>
-</div>
+</aside>
 
 <!-- toast: minimal stub surface (SHELL-SPEC §4 row 50). The sleep port calls toast() from
      extendSleep and sleepActivityReset, and the au 'error' listener uses it; app.html had no
      error surface at all before this. The real surface is slice 9. -->
-<div class="ptoast" id="toast"></div>
+<div class="ptoast" id="toast" role="status"></div>
 
 <!-- slice 4 (SHELL-SPEC §1.6): the failed-navigation banner and the always-there way out.
      The hatch leaves for the standalone page WITHOUT reloading the shell first; it warns when
@@ -406,6 +398,7 @@ body.tr-open .player.up{right:calc(380px + 18px)}
 <script src="/listening-lease.js"></script>
 <script src="/player-engine.js"></script>
 <script src="/player-radio.js"></script>
+<script src="/player-queue.js"></script>
 <script src="/transcript-window.js"></script>
 <script src="/player-tools.js"></script>
 <script>
@@ -446,7 +439,7 @@ let ALL=[],WORK_BY_ID=new Map(),QUEUE=[],curId=null,_playRevision=0;
 let radioAdvancing=false,radioNeighbors={};
 let radioReady=null;
 function loadRadioNeighbors(){return radioReady||(radioReady=fetch('/similar_works.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{radioNeighbors=d&&d.works||{};}).catch(()=>{radioReady=null;}));}
-const shellRadio=SasaRadio.create({works:()=>ALL,neighbors:()=>radioNeighbors,progress:()=>SPROG,excludeIds:()=>playerMix.snapshot().B.id?[playerMix.snapshot().B.id]:[],changed:()=>{window.SasaTools?.changed();sendNow();}});
+const shellRadio=SasaRadio.create({works:()=>ALL,neighbors:()=>radioNeighbors,progress:()=>SPROG,excludeIds:()=>playerMix.snapshot().B.id?[playerMix.snapshot().B.id]:[],changed:()=>{window.SasaTools?.changed();if(tdOpen)buildTrackList();sendNow();}});
 let radioRequest=0;
 async function startShellRadio(id){const request=++radioRequest;await loadRadioNeighbors();const w=await findWork(id);if(w)await loadLibrary(w.realm);if(request!==radioRequest)return false;if(!shellRadio.start(w)){toast('No nearby playable tracks for this work yet');return false;}if(curId!==w.id){radioAdvancing=true;QUEUE=[w];playWork(w);}return true;}
 function advanceShellRadio(){if(!shellRadio.snapshot())return false;const next=shellRadio.next();if(!next){toast('Radio ran out of nearby playable tracks');return true;}radioAdvancing=true;if(!QUEUE.some(w=>w.id===next.id))QUEUE.push(next);QUEUE=QUEUE.slice(-40);playWork(next);return true;}
@@ -490,7 +483,8 @@ function loadLibrary(realm){
 // No eager core fetch: the visible page loads its realm, and playback can resolve
 // an id lazily even on pages that do not show a catalog.
 
-function curIndex(){return QUEUE.findIndex(w=>w.id===curId);}
+let playingSlot=-1;
+function curIndex(){return QUEUE[playingSlot]?.id===curId?playingSlot:QUEUE.findIndex(w=>w.id===curId);}
 function markActive(){}   // no grid here to highlight -- shell has no card list
 function ppIcon(){['pp','fppp'].forEach(id=>{const b=$(id);b.innerHTML=au.paused?ICON_PLAY:ICON_PAUSE;
   b.title=(au.paused?'Play':'Pause')+' Main A';b.setAttribute('aria-label',b.title);});}
@@ -557,7 +551,7 @@ async function playWorkById(id){
 }
 // rewind ladder for smart-resume: the longer you were away, the more context you've likely lost.
 function _resumeRewind(awaySec){return awaySec<300?3:awaySec<3600?15:60;}
-function playWork(w){if(!isPlayable(w)){toast('This item has no local audio. Open its source from the library.');return;}
+function playWork(w,slot=-1){if(!isPlayable(w)){toast('This item has no local audio. Open its source from the library.');return;}
   radioRequest++;
   if(shellRadio.snapshot()&&!radioAdvancing)shellRadio.stop();radioAdvancing=false;
   if(playerMix.snapshot().B.id===w.id){_layerLookup++;playerMix.removeLayer();}
@@ -565,6 +559,11 @@ function playWork(w){if(!isPlayable(w)){toast('This item has no local audio. Ope
   flushProgress(false);
   flushLedger();   // C9: the residue of the PREVIOUS track, flushed before the reset below zeroes it
   curId=w.id;
+  playingSlot=QUEUE[slot]?.id===curId?slot:QUEUE.findIndex(x=>x.id===curId);
+  if(SHUFFLE){
+    if(shufOrder.length!==QUEUE.length)buildShufOrder();
+    shufPos=shufOrder.indexOf(playingSlot);
+  }
   const revision=_playRevision;
   _heardAccum=0;_heardLastT=0;_ledgerAccum=0;_progLastWrite=0;   // fresh listening session for this work
   au.src='/audio?id='+encodeURIComponent(w.id);
@@ -590,7 +589,7 @@ function playWork(w){if(!isPlayable(w)){toast('This item has no local audio. Ope
   cover($('pcov'),w);markActive();refreshFull(w);syncMediaSession(w);loadSubs(w);
   if(typeof renderShellMix==='function')renderShellMix();
   if(plActive&&!(SPL[plActive]||[]).includes(w.id))plActive=null;   // stepped outside the playlist -> unpin
-  if(tdOpen)buildTrackList();   // queue replacement can keep the same context name; refresh its bounded page too
+  if(tdOpen)buildTrackList(true);
 }
 /* ---- track drawer + playlist picker (ported from library.html) -----------------------------
    Split ids on EITHER separator: they carry the indexing machine's os.sep, so a backslash-only
@@ -619,46 +618,102 @@ function playPlaylistByName(name){
   const ids=SPL[name]||[];
   const works=ids.map(id=>WORK_BY_ID.get(id)).filter(isPlayable);
   if(!works.length)return;
-  plActive=name;                        // pins the drawer to the playlist -- see buildTrackList
-  QUEUE=works;if(SHUFFLE)buildShufOrder();playWork(works[0]);
+  plActive=name;
+  tdView='queue';QUEUE=works;if(SHUFFLE)buildShufOrder(0);playWork(works[0],0);
 }
+let tdView='queue',tdReturn=null,tdState=null;
+function playbackOrder(){
+  if(SHUFFLE&&shufOrder.length!==QUEUE.length)buildShufOrder();
+  return SasaQueue.snapshot(QUEUE,curIndex(),SHUFFLE?shufOrder:null);
+}
+function applyQueueEdit(result){
+  QUEUE=result.queue;playingSlot=result.index;plActive=null;
+  if(result.order){shufOrder=result.order;shufPos=shufOrder.indexOf(playingSlot);}
+  if(tdOpen)buildTrackList();
+  writeSession();sendNow();
+}
+function editTrack(action,from,to){
+  if(tdView!=='queue')return;
+  if(shellRadio.snapshot()&&((action==='up'&&from===1)||to===0))return;
+  const result=SasaQueue.edit(tdState,action,from,to);
+  if(!result)return;
+  tdPage=Math.floor(result.focus/40)+1;
+  if(shellRadio.snapshot())shellRadio.replaceQueue(result.queue.slice(1).map(x=>x.id));
+  else applyQueueEdit(result);
+  const row=$('tdbody').querySelector('[data-position="'+result.focus+'"]');
+  (row?.querySelector('[data-action=options]')||row?.querySelector('button'))?.focus();
+  $('tdstatus').textContent=action==='remove'?'Removed from queue':action==='next'?'Plays next':'Moved to position '+(result.focus+1);
+}
+function jumpTrack(position){
+  const work=tdList[position];if(!work)return;
+  if(tdView==='album'){
+    tdView='queue';plActive=null;QUEUE=tdList.slice();
+    if(SHUFFLE)buildShufOrder(position);
+    playWork(work,position);
+  }else if(tdState.rows[position]===tdState.playing)playerMix.toggle('A');
+  else if(shellRadio.snapshot()){shellRadio.queue([work.id],true);advanceShellRadio();}
+  else if(WORK_BY_ID.has(work.id))playWork(work,tdState.rows[position].i);
+  else playWorkById(work.id);
+}
+// An older running server may serve this page before it knows the new asset route.
+// Keep playback available if the drawer script couldn't load.
+window.SasaQueue?.bind($('tdbody'),{edit:editTrack,jump:jumpTrack,playlist:playPlaylistByName});
+function queueReady(){
+  if(window.SasaQueue)return true;
+  toast('Up next couldn’t load. Refresh the page to try again.');
+  return false;
+}
+$('tdviews').onclick=e=>{
+  const v=e.target.closest('[data-view]');if(!v)return;
+  tdView=v.dataset.view;buildTrackList(true);v.focus();
+};
 function buildTrackList(focusCurrent=false){
-  const w=WORK_BY_ID.get(curId)||QUEUE.find(x=>x.id===curId);
-  /* a loaded playlist wins over the album view: without this, picking a 4-track playlist whose first
-     item happens to be a DLsite track rebuilt the drawer to that track's 94-track album instead. */
-  const sibs=(plActive||!w)?null:trackSiblings(w), list=sibs||QUEUE;
-  const isProduct=!!sibs;
-  const key=plActive?('__pl__'+plActive):((w?productKey(w.id):null)||'__queue__');
-  if(key!==tdKey||focusCurrent)tdPage=Math.floor(Math.max(0,list.findIndex(x=>x.id===curId))/40)+1;
-  tdKey=key;tdList=list;
-  $('tdtitle').textContent=plActive?plActive
-    :isProduct?(String(w.id).split(/[\\/]/)[3]||'Tracks'):'Now playing queue';
-  $('tdcount').textContent=list.length+(list.length===1?' track':' tracks');
-  const names=Object.keys(SPL),win=drawerWindow(list.length+names.length,tdPage);tdPage=win.page;
-  let h=list.slice(win.start,win.end).map((x,offset)=>{const i=win.start+offset;
-    const no=isProduct?(trackNo(x)!=null?String(trackNo(x)).padStart(2,'0'):(i+1)):(i+1);
-    return `<div class="tdrow${x.id===curId?' on':''}" data-id="${esc(x.id)}"><span class="tdi">${no}</span>`+
-      `<span class="tdti">${esc(titleOf(x))}</span>${x.dur?`<span class="tdd">${fmtT(x.dur)}</span>`:''}</div>`;
-  }).join('');
-  if(!list.length)h='<div class="tdempty">nothing queued yet</div>';
-  const visibleNames=names.slice(Math.max(0,win.start-list.length),Math.max(0,win.end-list.length));
-  if(visibleNames.length){
-    h+='<div class="tdsec">Playlists</div>'+visibleNames.map(n=>{
-      const cnt=(SPL[n]||[]).length;
-      return `<div class="tdrow${n===plActive?' on':''}" data-pl="${esc(n)}"><span class="tdi">&#9654;</span>`+
-        `<span class="tdti">${esc(n)}</span><span class="tdd">${cnt}</span></div>`;
-    }).join('');
-  }
-  $('tdbody').innerHTML=h;
-  $('tdbody').querySelectorAll('.tdrow[data-id]').forEach(r=>r.addEventListener('click',()=>{
-    const x=WORK_BY_ID.get(r.getAttribute('data-id'));if(x)playWork(x);   // drawer stays open
-  }));
-  $('tdbody').querySelectorAll('.tdrow[data-pl]').forEach(r=>r.addEventListener('click',()=>{
-    playPlaylistByName(r.getAttribute('data-pl'));buildTrackList();
-  }));
+  const w=WORK_BY_ID.get(curId)||QUEUE.find(x=>x.id===curId),radio=shellRadio.snapshot();
+  const album=w&&productKey(w.id);
+  if(!album&&tdView==='album')tdView='queue';
+  $('tdviews').querySelector('[data-view=album]').hidden=!album;
+  $('tdviews').querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===tdView)));
+  const isQueue=tdView==='queue',playlists=tdView==='playlists';
+  tdState=radio?SasaQueue.snapshot([w,...radio.manualIds.map(id=>WORK_BY_ID.get(id))].filter(isPlayable),0):playbackOrder();
+  const list=playlists?Object.keys(SPL):isQueue?tdState.rows.map(s=>s.work):trackSiblings(w).filter(isPlayable);
+  const current=playlists?list.indexOf(plActive):isQueue?tdState.rows.indexOf(tdState.playing):list.findIndex(x=>x.id===curId);
+  const key=tdView+(isQueue?(radio?'radio':'queue'):album||'');
+  if(key!==tdKey||focusCurrent)tdPage=Math.floor(Math.max(0,current)/40)+1;
+  tdKey=key;tdList=playlists?[]:list;
+  $('tdtitle').textContent=playlists?'Playlists':!isQueue?album.split('/').at(-1):radio?'Radio':plActive||'Up next';
+  $('tdcount').textContent=list.length+(playlists?' saved':list.length===1?' track':' tracks');
+  $('tdsave').hidden=playlists||!list.length;
+  $('tdstatus').textContent=!isQueue?'':radio?'Radio picks similar tracks after your selections.':SHUFFLE?'Shuffle order':'';
+  const win=drawerWindow(list.length,tdPage);tdPage=win.page;
+  $('tdbody').innerHTML=list.slice(win.start,win.end).map((x,offset)=>{
+    const i=win.start+offset,active=i===current;
+    if(playlists)return `<button class="tdrow${active?' on':''}" data-pl="${esc(x)}"><span class="tdti">${esc(x)}</span><span class="tdd">${SPL[x].length} tracks</span></button>`;
+    const title=esc(titleOf(x)||x.base||x.id),editable=isQueue&&!active;
+    const name=[active&&isQueue?'Now playing':isQueue&&i===current+1?'Next':'',esc(x.creator)].filter(Boolean).join(' · ');
+    const duration=x.dur||(active&&Number.isFinite(au.duration)?au.duration:0);
+    const index=active?'▶':(isQueue?i+1:(trackNo(x)??i+1));
+    return `<div class="tdrow${active?' on':''}" data-id="${esc(x.id)}" data-position="${i}" draggable="${editable}"${active?' aria-current="true"':''}>
+      <button class="tdtrack" data-action="play" title="${title}" aria-label="${active&&isQueue?'Play or pause':'Play'} ${title}">
+        <span class="tdi"${editable?' title="Drag to reorder"':''}>${index}</span>
+        <span class="tdti"><span>${title}</span><small>${name}</small></span>
+        <span class="tdd">${duration?hhmmss(duration):''}</span>
+      </button>
+      ${editable?`<button data-action="options" aria-expanded="false" aria-label="Options for ${title}" title="Queue options">•••</button><div class="tdactions" hidden>
+        <button data-action="next" ${i===current+1?'disabled':''}>Play next</button>
+        <button data-action="up" ${!i||radio&&i===1?'disabled':''} aria-label="Move up" title="Move up">↑</button>
+        <button data-action="down" ${i===list.length-1?'disabled':''} aria-label="Move down" title="Move down">↓</button>
+        <button data-action="remove">Remove</button></div>`:''}
+    </div>`;
+  }).join('')||'<div class="tdempty">'+(playlists?'Save a queue as a playlist to find it here.':'Nothing queued yet.')+'</div>';
   $('tdpager').hidden=win.pages===1;$('tdpager').dataset.page=String(win.page);
   $('tdpage').value=win.page;$('tdpage').max=win.pages;$('tdpages').textContent='of '+win.pages;
   $('tdprev').disabled=win.page===1;$('tdnext').disabled=win.page===win.pages;
+  $('tdcurrent').hidden=playlists&&current<0;
+  if(focusCurrent){
+    $('tdbody').scrollTop=0;
+    const row=$('tdbody').querySelector('.tdrow.on');
+    if(row)$('tdbody').scrollTop=row.offsetTop;
+  }
 }
 $('tdprev').onclick=()=>{tdPage--;buildTrackList();$('tdbody').scrollTop=0;};
 $('tdnext').onclick=()=>{tdPage++;buildTrackList();$('tdbody').scrollTop=0;};
@@ -666,9 +721,24 @@ $('tdpage').onchange=()=>{tdPage=$('tdpage').value;buildTrackList();$('tdbody').
 $('tdcurrent').onclick=()=>{buildTrackList(true);$('tdbody').querySelector('.tdrow.on')?.scrollIntoView({block:'nearest'});};
 /* render immediately from what's cached, then re-render once the playlist fetch lands (guarded, so a
    fast close doesn't get a drawer repainted underneath it) */
-function openDrawer(){if(!curId)return;tdOpen=true;buildTrackList(true);tdrawer.classList.add('up');
-  splLoad().then(()=>{if(tdOpen)buildTrackList();});}
-function closeDrawer(){tdOpen=false;tdList=[];tdrawer.classList.remove('up');}
+function markDrawerOpen(open){
+  tdOpen=open;tdrawer.inert=!open;tdrawer.classList.toggle('up',open);
+  for(const id of ['fptracks','mixQueue']){
+    const b=$(id);if(!b)continue;
+    b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-controls','trackdrawer');
+    b.classList.toggle('on',open);
+  }
+}
+function openDrawer(){
+  if(!curId||!queueReady())return;
+  tdReturn=document.activeElement;tdView='queue';markDrawerOpen(true);
+  buildTrackList(true);$('tdclose').focus({preventScroll:true});
+  splLoad().then(()=>{if(tdOpen&&tdView==='playlists')buildTrackList();});
+}
+function closeDrawer(){
+  tdList=[];tdState=null;markDrawerOpen(false);
+  tdReturn?.focus({preventScroll:true});tdReturn=null;
+}
 /* Save the complete drawer context, not just its visible page or the playlist picker. */
 /* READ-MODIFY-WRITE -- SHELL-SPEC §3.12 / §4 row 17. The other half of library.html's plSave fix,
    and the one place slice 1 touches a second file. /playlists/save is a whole-map replace with no
@@ -688,7 +758,7 @@ function splSave(p){
     headers:{'Content-Type':'application/json'},body:JSON.stringify({playlists:SPL})}).then(r=>r.json());});}
 $('tdsave').addEventListener('click',()=>{
   const btn=$('tdsave'),flash=(t,ok)=>{btn.textContent=t;btn.classList.toggle('ok',!!ok);
-    setTimeout(()=>{btn.textContent='+ playlist';btn.classList.remove('ok');},1900);};
+    setTimeout(()=>{btn.textContent='Save playlist';btn.classList.remove('ok');},1900);};
   const ids=tdList.map(w=>w.id);
   if(!ids.length){flash('nothing to save');return;}
   const n=(prompt('Save these '+ids.length+' tracks as:',plActive?plActive+' copy':($('tdtitle').textContent||'New playlist'))||'').trim();
@@ -697,8 +767,18 @@ $('tdsave').addEventListener('click',()=>{
   const next=Object.assign({},SPL);next[n]=ids;
   splSave(next).then(()=>{flash('saved ✓',true);if(tdOpen)buildTrackList();})
     .catch(()=>flash('save failed'));});
-$('fptracks').addEventListener('click',()=>{tdOpen?closeDrawer():openDrawer();$('fptracks').classList.toggle('on',tdOpen);});
-$('tdclose').addEventListener('click',()=>{closeDrawer();$('fptracks').classList.remove('on');});
+$('fptracks').addEventListener('click',()=>tdOpen?closeDrawer():openDrawer());
+$('tdclose').addEventListener('click',closeDrawer);
+tdrawer.addEventListener('keydown',event=>{
+  if(event.code==='KeyT'&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+    event.preventDefault();event.stopPropagation();closeDrawer();
+  }
+});
+au.addEventListener('loadedmetadata',()=>{
+  if(!tdOpen||tdView==='playlists'||!Number.isFinite(au.duration))return;
+  const active=$('tdbody').querySelector('.tdrow.on .tdd');
+  if(active)active.textContent=hhmmss(au.duration);
+});
 
 /* ---- subtitle / transcript drawer (ported from library.html) ------------------------------
    Cues come from /subs?id=, which shells out to subs_for.py -- so this needs no GPU and no
@@ -714,19 +794,20 @@ function loadSubs(w){
   const revision=++subsRevision;if(subsAbort)subsAbort.abort();subsAbort=new AbortController();
   CUES=[];curCue=-1;transcriptView.reset();window.SasaTools?.resetTranscript();
   
-  $('trttl').textContent=titleOf(w);$('trlang').textContent='';
+  $('trttl').textContent=titleOf(w);$('trlang').textContent='';$('trgap').textContent='';
   fetch('/subs?id='+encodeURIComponent(w.id),{signal:subsAbort.signal}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{
     if(revision!==subsRevision||w.id!==curId)return;
-    CUES=Array.isArray(d.cues)?d.cues:[];$('trlang').textContent=d.lang||'';
+    CUES=Array.isArray(d.cues)?d.cues:[];$('trlang').textContent=Object.entries(d.src||{}).map(([lane,source])=>lane.toUpperCase()+' '+source).join(' · ');
+    $('trgap').textContent=SasaTranscriptWindow.coverageGap(CUES);
     // Resume at a sentence boundary only while playback is still near the pending target.
     if(window._resumeSnapTarget!=null&&CUES.length){const i=cueIndexAt(window._resumeSnapTarget);
       if(i>=0&&Math.abs(au.currentTime-window._resumeSnapTarget)<5)try{au.currentTime=CUES[i].t0;}catch(e){}
       window._resumeSnapTarget=null;
     }
-    transcriptView.message('No subtitles for this work yet');syncCue();window.SasaTools?.applySearch(false);
+    transcriptView.message(d.why||'Not subtitled yet');syncCue();window.SasaTools?.applySearch(false);
   }).catch(error=>{if(revision===subsRevision&&w.id===curId&&error.name!=='AbortError')transcriptView.message('Could not load subtitles');});
 }
-function syncCue(){const idx=cueIndexAt(au.currentTime);if(idx===curCue)return;curCue=idx;transcriptView.setCurrent(idx);}
+function syncCue(){const idx=SasaTranscriptWindow.activeCueAt(CUES,au.currentTime);if(idx===curCue)return;curCue=idx;transcriptView.setCurrent(idx);}
 function toggleCC(){ccOpen=!ccOpen;$('transcript').classList.toggle('up',ccOpen);$('ccbtn').classList.toggle('on',ccOpen);
   $('fpcc2').classList.toggle('on',ccOpen);
   document.body.classList.toggle('tr-open',ccOpen);transcriptView.setOpen(ccOpen);
@@ -740,11 +821,20 @@ $('trx').addEventListener('click',toggleCC);
 $('fpcc2').addEventListener('click',toggleCC);
 au.addEventListener('timeupdate',syncCue);
 
-function openFull(){if(!curId)return;fpOpen=true;fp.classList.add('up');ppIcon();
+function openFull(){if(!curId)return;if(!fpOpen)fp.scrollTop=0;fpOpen=true;fp.classList.add('up');ppIcon();
   if(window.fpVideoWake)window.fpVideoWake();}
 function closeFull(){fpOpen=false;fp.classList.remove('up');fp.classList.remove('fp-idle');
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}
-$('pcov').addEventListener('click',openFull);$('pti').addEventListener('click',openFull);$('pcr').addEventListener('click',openFull);
+$('pcov').addEventListener('click',openFull);$('pti').addEventListener('click',openFull);
+function showPlayingCreator(work){
+  const creator=work?.creator||$('pcr').textContent;
+  if(!creator)return;
+  if(fpOpen)closeFull();
+  window.SasaPlayer?.makeRoomForResults?.();
+  const realm=work?.realm||(work?.sandbox?'sandbox':'core');
+  setStage('/library?'+new URLSearchParams({realm,inc_creator:creator}));
+}
+for(const id of ['pcr','fpcr2'])$(id).addEventListener('click',()=>showPlayingCreator(WORK_BY_ID.get(curId)||QUEUE.find(w=>w.id===curId)));
 $('fpclose').addEventListener('click',closeFull);
 /* ---- video theater behaviour: native aspect, click-to-toggle, fullscreen, PiP, idle-hide ----
    Ported from library.html (see that file for the full rationale comment). No SASA_EMBEDDED
@@ -754,6 +844,7 @@ $('fpclose').addEventListener('click',closeFull);
   const isVideo=()=>fp.dataset.kind==='video';
   function applyAspect(){
     const vw=au.videoWidth,vh=au.videoHeight;
+    fp.classList.toggle('portrait-video',!!vw&&vh>vw);
     if(vw&&vh){
       cov.style.setProperty('--vid-ar',vw+' / '+vh);
     }else if(fp.dataset.kind==='video'&&au.readyState>=1){
@@ -804,7 +895,7 @@ $('fpclose').addEventListener('click',closeFull);
   au.addEventListener('play',wake);
   window.fpVideoWake=wake;
   document.addEventListener('keydown',e=>{
-    if(!fpOpen||!isVideo()||e.target.tagName==='INPUT')return;
+    if(!fpOpen||!isVideo()||e.target.tagName==='INPUT'||window.SasaTools?.active()||e.ctrlKey||e.altKey||e.metaKey)return;
     if(e.code==='KeyF'){e.preventDefault();toggleFs();}
     else if(e.code==='KeyP'&&pipBtn){e.preventDefault();pipBtn.click();}
   });
@@ -815,12 +906,13 @@ let SHUFFLE=localStorage.getItem('sasa_shuffle')==='1';
 let REPEAT=localStorage.getItem('sasa_repeat')||'all';
 let shufOrder=[],shufPos=-1;
 const SHUF_BTNS=['shuffle','fpshuffle'],REPEAT_BTNS=['fprepeat'];
-function buildShufOrder(){shufOrder=QUEUE.map((_,i)=>i);
+function buildShufOrder(start=curIndex()){shufOrder=QUEUE.map((_,i)=>i);
   for(let i=shufOrder.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[shufOrder[i],shufOrder[j]]=[shufOrder[j],shufOrder[i]];}
-  shufPos=shufOrder.indexOf(curIndex());}
+  shufPos=shufOrder.indexOf(start);
+  if(shufPos>0){[shufOrder[0],shufOrder[shufPos]]=[shufOrder[shufPos],shufOrder[0]];shufPos=0;}}
 function shufIcon(){SHUF_BTNS.forEach(id=>{const b=$(id);if(b)b.classList.toggle('on',SHUFFLE);});}
 function repeatIcon(){REPEAT_BTNS.forEach(id=>{const b=$(id);if(!b)return;b.classList.toggle('on',REPEAT!=='off');b.classList.toggle('rep-one',REPEAT==='one');});}
-function setShuffle(v){SHUFFLE=v;localStorage.setItem('sasa_shuffle',v?'1':'0');if(v)buildShufOrder();shufIcon();}
+function setShuffle(v){SHUFFLE=v;localStorage.setItem('sasa_shuffle',v?'1':'0');if(v)buildShufOrder();shufIcon();if(tdOpen)buildTrackList(true);}
 function setRepeat(v){REPEAT=v;localStorage.setItem('sasa_repeat',v);repeatIcon();}
 function cycleRepeat(){setRepeat(REPEAT==='off'?'all':REPEAT==='all'?'one':'off');}
 shufIcon();repeatIcon();
@@ -831,10 +923,10 @@ function step(d){
   if(SHUFFLE){
     if(shufOrder.length!==QUEUE.length)buildShufOrder();
     shufPos=(shufPos+d+shufOrder.length)%shufOrder.length;
-    playWork(QUEUE[shufOrder[shufPos]]);return;
+    const index=shufOrder[shufPos];playWork(QUEUE[index],index);return;
   }
   const i=curIndex();if(i<0){playWork(QUEUE[0]);return;}
-  playWork(QUEUE[(i+d+QUEUE.length)%QUEUE.length]);
+  const target=(i+d+QUEUE.length)%QUEUE.length;playWork(QUEUE[target],target);
 }
 $('pp').addEventListener('click',()=>{if(!au.getAttribute('src')&&QUEUE.length)playWork(QUEUE[0]);else playerMix.toggle('A');});
 $('fppp').addEventListener('click',()=>{if(!au.getAttribute('src')&&QUEUE.length)playWork(QUEUE[0]);else playerMix.toggle('A');});
@@ -1031,7 +1123,7 @@ window.addEventListener('beforeunload',()=>{_flushAll();ledgerLease.stop();});
 /* Layer events belong to player-engine.js and update B's view only. The accounting handlers
    above bind exclusively to au; B has no fetch/beacon dependency. A B timeline is intentional. */
 let savedMix={};try{savedMix=JSON.parse(localStorage.getItem('sasa_kasane')||'{}')||{};}catch(e){}
-const playerMix=SasaDeckEngine.create({main:au,saved:savedMix,
+const playerMix=SasaDeckEngine.create({main:au,saved:savedMix,inlineMainErrors:true,
   save:state=>{try{localStorage.setItem('sasa_kasane',JSON.stringify(state));}catch(e){}},
   onNotice:toast,onChange:()=>{if(typeof renderShellMix==='function')renderShellMix();}
 });
@@ -1159,20 +1251,11 @@ document.addEventListener('click',sleepActivityReset);
 document.addEventListener('keydown',sleepActivityReset);
 document.addEventListener('touchstart',sleepActivityReset,{passive:true});
 $('fpsleep').addEventListener('click',e=>{e.stopPropagation();$('fpsleep').parentNode.classList.toggle('open');});
-$('fpsleepmenu').addEventListener('click',e=>{const b=e.target.closest('b');if(!b)return;
+$('fpsleepmenu').addEventListener('click',e=>{const b=e.target.closest('[data-min]');if(!b)return;
   const m=b.getAttribute('data-min');setSleep(m==='eot'?'eot':(m==='0'?0:parseInt(m,10)));$('fpsleep').parentNode.classList.remove('open');});
 $('sleepExtWrap').addEventListener('click',e=>{const b=e.target.closest('[data-ext]');if(!b)return;extendSleep(parseInt(b.getAttribute('data-ext'),10));});
 document.addEventListener('click',e=>{if(!e.target.closest('.fpsleepwrap'))$('fpsleep').parentNode.classList.remove('open');});
 
-/* ---- au error surface. app.html had NO 'error' listener anywhere (SHELL-SPEC §4 row 50), so a
-   failed /audio stream was 100% silent. 'error' is not one of LAW2's four, and au is the legal
-   element in this document either way. ---- */
-au.addEventListener('error',()=>{
-  if(!au.getAttribute('src'))return;   // src cleared deliberately (slice 6 runspace release) is not a failure
-  const w=WORK_BY_ID.get(curId)||QUEUE.find(x=>x.id===curId);
-  console.error('[sasa] audio load failed',curId,au.error&&au.error.code);
-  toast('Could not load '+(w?titleOf(w):'this track'));
-});
 
 /* ---- Media Session API (hardware keys / lock-screen / OS mini-player) ---- */
 if('mediaSession' in navigator){
@@ -1201,10 +1284,11 @@ if('mediaSession' in navigator){
    die at the frame boundary. Returns true when the local caller should preventDefault. */
 function handleKey(k){
   if(window.SasaTools?.active())return false;
-  if(k.ctrl&&k.code==='KeyK'){window.SasaTools?.open('search');return true;}
+  if((k.ctrl||k.meta)&&k.code==='KeyK'){window.SasaTools?.open('search');return true;}
   if(k.code==='KeyA'&&!k.ctrl&&!k.meta&&!k.alt){window.SasaTools?.addBookmark();return true;}
   if(k.ctrl||k.meta||k.alt)return false;   // chords belong to the browser (realm.js filters too)
   switch(k.code){
+    case 'Help':window.SasaTools?.open('shortcuts');return true;
     case 'Escape':                                   // innermost layer first: CC, drawer, then overlay
       if(ccOpen){toggleCC();}
       else if(tdOpen){closeDrawer();$('fptracks').classList.remove('on');}
@@ -1213,21 +1297,22 @@ function handleKey(k){
     case 'KeyC':toggleCC();return true;
     case 'KeyT':$('fptracks').click();return true;
     case 'KeyO':window.SasaTools?.toggleCueLoop();return true;
-    case 'Space':$('pp').click();return true;
+    case 'KeyK':case 'Space':$('pp').click();return true;
     case 'ArrowRight':step(1);return false;
     case 'ArrowLeft':step(-1);return false;
     case 'ArrowUp':volSet(volMaster+.05);return true;    // volMaster, not au.volume:
     case 'ArrowDown':volSet(volMaster-.05);return true;  // au.volume carries sleepCoef
     case 'KeyM':volMuted=!volMuted;applyVol();return false;
-    case 'KeyJ':seekBy(-SEEK_STEP);return false;
-    case 'KeyL':seekBy(SEEK_STEP);return false;
+    case 'KeyJ':seekBy(k.shift?-30:-SEEK_STEP);return true;
+    case 'KeyL':seekBy(k.shift?30:SEEK_STEP);return true;
     case 'KeyS':setShuffle(!SHUFFLE);return false;
     case 'KeyR':cycleRepeat();return false;
   }
   return false;
 }
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT')return;
+  if(e.defaultPrevented||e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
+  if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){if(handleKey({code:'Help'}))e.preventDefault();return;}
   if(e.code!=='Escape'&&e.target.closest('button,a,select,textarea,[contenteditable="true"]'))return;
   if(handleKey({code:e.code,shift:e.shiftKey,ctrl:e.ctrlKey,alt:e.altKey,meta:e.metaKey}))e.preventDefault();
 });
@@ -1359,7 +1444,8 @@ window.addEventListener('message',e=>{
     const ids=Array.isArray(e.data.queueIds)&&e.data.queueIds.length?e.data.queueIds:[e.data.id];
     QUEUE=resolvePlaybackQueue(ids,WORK_BY_ID);
     if(!QUEUE.length)QUEUE=[{id:e.data.id}];   // resolved lazily by playWorkById's sandbox-retry below
-    if(SHUFFLE)buildShufOrder();
+    plActive=null;
+    if(SHUFFLE)buildShufOrder(QUEUE.findIndex(w=>w.id===e.data.id));
     playWorkById(e.data.id);
   }
   /* {type:'deeplink'} -- library.html's ?play= param when embedded (§3.11). Honoured ONLY when
@@ -1386,11 +1472,13 @@ window.addEventListener('message',e=>{
      only mirrors it into its own URL; sanitized because ?p= is attacker-influenceable. */
   else if(e.data.type==='nav'){window.SasaNavController?.message(e.data);}
   else if(e.data.type==='queueAdd'){
+    if(!queueReady())return;
     const ids=Array.isArray(e.data.ids)?e.data.ids:[],front=!!e.data.toFront;
     Promise.all(ids.filter(id=>typeof id==='string').map(findWork)).then(rows=>{
-      const valid=rows.filter(isPlayable);shellRadio.queue(valid.map(w=>w.id),front);for(const w of valid){QUEUE=QUEUE.filter(x=>x.id!==w.id);}
-      QUEUE.splice(front?Math.max(0,curIndex()+1):QUEUE.length,0,...valid);
-      if(SHUFFLE)buildShufOrder();if(tdOpen)buildTrackList();sendNow();toast(valid.length+' added to queue');
+      const valid=rows.filter(isPlayable);if(!valid.length)return;
+      applyQueueEdit(SasaQueue.insert(playbackOrder(),valid,front));
+      shellRadio.queue(valid.map(w=>w.id),front);
+      toast(valid.length+(front?' queued next':' added to queue'));
     });
   }
   /* {type:'pref'} -- localStorage is same-origin-shared so the VALUE is already saved by the
@@ -1416,6 +1504,7 @@ window.SasaNavController=SasaNavigation.install({window,frame:stage,
   replay:replayState,
   ready:data=>{
     helloSeen=true;
+    $('hatch').classList.toggle('in-mobile-menu',!!data.mobileTools);
     if(data.theme)window.setTheme(data.theme);
     document.documentElement.dataset.realm=data.realm==='sandbox'?'sandbox':'core';
   }
@@ -1431,7 +1520,8 @@ $('hatch').addEventListener('click',()=>window.SasaPlayer?.openTools());
 </script>
 <script src="/player-shell.js"></script>
 <script>
-window.SasaTools=SasaPlayerTools.mount({audio:au,work:()=>WORK_BY_ID.get(curId),cues:()=>CUES,transcript:transcriptView,title:titleOf,format:hhmmss,notice:toast,
+window.SasaTools=SasaPlayerTools.mount({shell:true,audio:au,layerAudio:playerMix.elements.B,openPage:setStage,work:()=>WORK_BY_ID.get(curId),cues:()=>CUES,transcript:transcriptView,title:titleOf,format:hhmmss,notice:toast,
+ playMain:()=>playerMix.play('A'),
  seek:t=>playerMix.seek('A',t),toggle:()=>playerMix.toggle('A'),openTranscript:()=>{if(!ccOpen)toggleCC();},
  eqPresets:SasaDeckEngine.EQ_PRESETS,getEQ:()=>playerMix.snapshot().eq,setEQ:name=>playerMix.setEQ(name),
  radioState:()=>shellRadio.snapshot(),startRadio:w=>startShellRadio(w.id),stopRadio:()=>shellRadio.stop(),
